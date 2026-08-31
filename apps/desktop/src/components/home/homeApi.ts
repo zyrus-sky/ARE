@@ -17,6 +17,7 @@ export interface AskSession {
   run_id: string | null; run: RunState | null; attempts: number;
   answer: string; caveats: string[]; backend: string; error: string | null;
   log: { t: number; text: string }[];
+  tailor?: { tool: string; name: string; request: string }[];
 }
 export type AskBrief = Pick<AskSession, 'id' | 'question' | 'title' | 'status' | 'created' | 'updated' | 'origin' | 'dataset_ids' | 'error'>;
 

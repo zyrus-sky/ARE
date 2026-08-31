@@ -5,7 +5,10 @@ No container engine needed: sandbox runs are replaced by fakes that follow the a
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -61,16 +64,29 @@ def fake_run(stage: Path, out: Path) -> verify.RunResult:
     return verify.RunResult("ok", 0, "done", "", 0.1)
 
 
+TRUTH_BOX = {"box": (16, 16, 48, 48)}     # where the "repository's" ground-truth mask marks the object
+
+
 @pytest.fixture
 def sandbox(monkeypatch, tmp_path):
     def run_in_block(image, command, inputs_dir, outputs_dir, **kw):
-        if command[:2] == ["python", "-c"]:          # copy the repo's example out of the "image"
+        if command[:2] == ["python", "-c"]:          # copy the repo's example (or its ground truth) out of the "image"
             outputs_dir.mkdir(parents=True, exist_ok=True)
-            (outputs_dir / "image").mkdir()
-            img = Image.new("RGB", (64, 64), (10, 10, 10))
-            img.paste((240, 240, 240), (16, 16, 48, 48))
-            img.save(outputs_dir / "image" / "dog.png")
+            for port in json.loads(command[3]) if len(command) > 3 else ["image"]:
+                (outputs_dir / port).mkdir()
+                if port == "truth":
+                    mask = Image.new("L", (64, 64), 0)
+                    mask.paste(255, TRUTH_BOX["box"])
+                    mask.save(outputs_dir / port / "dog.png")
+                else:
+                    img = Image.new("RGB", (64, 64), (10, 10, 10))
+                    img.paste((240, 240, 240), (16, 16, 48, 48))
+                    img.save(outputs_dir / port / "dog.png")
             return verify.RunResult("ok", 0, "", "", 0.1)
+        if command[1] == "/in/dice.py":              # the ground-truth comparison, run on the host
+            args = [str(inputs_dir) + a[3:] if a.startswith("/in") else a for a in command[1:]]
+            r = subprocess.run([sys.executable, *args], capture_output=True, text=True, timeout=60)
+            return verify.RunResult("ok" if r.returncode == 0 else "error", r.returncode, r.stdout, r.stderr, 0.1)
         return fake_run(Path(inputs_dir), Path(outputs_dir))
     monkeypatch.setattr(verify, "run_in_block", run_in_block)
     return tmp_path
@@ -145,6 +161,37 @@ def test_verify_runs_smoke_then_example(sandbox):
     assert v.trust == "smoke"
 
 
+def test_ground_truth_agreement_earns_example_trust(sandbox):
+    p, problems = wrap.check_proposal(proposal(example={"inputs": {"image": "assets/dog.png"}, "params": {"threshold": 60, "ghost": 1},
+                                                        "truth": {"output": "mask", "path": "assets/dog_mask.png"}}))
+    assert not problems and p["example"]["params"] == {"threshold": 60}
+    assert p["example"]["truth"] == {"output": "mask", "path": "/opt/block/src/assets/dog_mask.png"}
+    v = verify.verify("are-block/x:1", p["adapter"], p["inputs"], p["outputs"], {"threshold": 50}, sandbox / "w", p["example"])
+    l1 = v.levels[1]
+    assert (l1["status"], v.trust, l1["measured"]) == ("pass", "example", {"dog.png": 1.0})
+    assert "mean Dice 1.000 against the repository's ground truth" in l1["detail"]
+
+
+def test_output_that_contradicts_the_ground_truth_is_unverified(sandbox, monkeypatch):
+    monkeypatch.setitem(TRUTH_BOX, "box", (0, 0, 12, 12))     # the object is elsewhere: Dice 0
+    p, _ = wrap.check_proposal(proposal(example={"inputs": {"image": "assets/dog.png"}, "truth": {"output": "mask", "path": "m.png"}}))
+    v = verify.verify("are-block/x:1", p["adapter"], p["inputs"], p["outputs"], {"threshold": 50}, sandbox / "w", p["example"])
+    assert (v.levels[1]["status"], v.trust) == ("fail", "unverified") and "mean Dice 0.000" in v.levels[1]["detail"]
+    _, problems = wrap.check_proposal(proposal(example={"inputs": {"image": "a.png"}, "truth": {"output": "image", "path": "m.png"}}))
+    assert problems == ["example.truth needs a mask output port and either an example input port or a path"]
+
+
+def test_wrap_does_not_register_a_block_that_contradicts_the_ground_truth(sandbox, registry, monkeypatch):
+    monkeypatch.setitem(TRUTH_BOX, "box", (0, 0, 12, 12))
+    monkeypatch.setattr(wrap, "inspect_image", lambda image, want, docker=None: {
+        "tree": [], "readme": "", "python": "3.11", "files": {}, "weights": [], "packages": []})
+    bad = proposal(example={"inputs": {"image": "assets/dog.png"}, "truth": {"output": "mask", "path": "m.png"}})
+    model = Model(bad, bad, bad)
+    job = wrap.WrapStore(sandbox / "wraps", registry=registry, complete=model, docker_factory=lambda: None).submit("are-block/t:1", wait=True)
+    assert job.status == "failed" and "agreed with the repository's example" in job.error and "mean Dice 0.000" in job.error
+    assert "mean Dice 0.000" in model.prompts[1] and registry.list() == []
+
+
 class Model:
     def __init__(self, *answers):
         self.answers, self.prompts = list(answers), []
@@ -181,7 +228,7 @@ def test_wrap_gives_up_when_nothing_passes(sandbox, registry, monkeypatch):
     store = wrap.WrapStore(sandbox / "wraps", registry=registry, complete=Model(*[proposal(code=broken)] * 3),
                            docker_factory=lambda: None)
     job = store.submit("are-block/thresh:abc1234", wait=True)
-    assert job.status == "failed" and "never passed the smoke test" in job.error
+    assert job.status == "failed" and "passed the smoke test" in job.error
     assert registry.list() == []
 
 

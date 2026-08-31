@@ -12,7 +12,18 @@ export interface TestCase { case: string; status: 'pass' | 'fail'; problems: str
 export interface PackTool {
   id: string; key: string; name: string; description: string; runtime: string; inputs: PackPort[]; outputs: PackPort[];
   params: PackParam[]; references: Reference[]; tags: string[]; trust: 'tested' | 'failed' | 'untested';
-  tests: TestCase[]; tested_at: string | null;
+  tests: TestCase[]; tested_at: string | null; origin: ToolOrigin | null;
+}
+/** Where a tailored tool came from (tailor.json). */
+export interface ToolOrigin { derived_from: string; parent_hash: string; request: string; job: string }
+export interface ToolCode { key: string; files: Record<string, string>; lib: Record<string, string>; origin: ToolOrigin | null }
+/** An agent-proposed copy of a tool, tested in the sandbox and waiting for the user's review (services/packs/tailor.py). */
+export interface TailorJob {
+  id: string; tool: string; request: string; status: 'queued' | 'running' | 'review' | 'approved' | 'rejected' | 'failed'; stage: string;
+  log: { t: number; text: string }[]; parent_hash: string; variant_id: string | null; name: string | null; summary: string | null;
+  kept_cases: string[]; dropped_cases: Record<string, string>; diff: Record<string, string>;
+  tests: { status: 'pass' | 'fail' | 'none'; cases: TestCase[] } | null; trust: 'tested' | 'failed' | 'untested' | null;
+  image: string | null; backend: string | null; attempts: number; error: string | null; created_at: string; updated_at: string;
 }
 export interface PackRuntime {
   id: string; description: string; models: ModelInfo[]; requirements: string[];
@@ -22,6 +33,8 @@ export interface Pack {
   id: string; name: string; version: string; domain: string; description: string; icon: string; color: string; license: string;
   gated_models: ModelInfo[]; runtimes: PackRuntime[]; tools: PackTool[]; errors: string[];
   templates: { id: string; name: string; description: string }[]; playbook?: string;
+  third_party: boolean; source: { kind: string; url?: string; name?: string; ref?: string; sha256?: string; installed_at?: string } | null;
+  playbook_enabled: boolean;
 }
 export interface PackJob {
   id: string; kind: 'runtime' | 'test'; pack: string; target: string; status: 'queued' | 'running' | 'done' | 'failed';
@@ -48,6 +61,19 @@ export const packsApi = {
   build: (pack: string, runtime: string) => api<PackJob>(`/api/packs/${pack}/runtimes/${runtime}/build`, { method: 'POST' }),
   test: (pack: string, tool?: string) => api<PackJob>(`/api/packs/${pack}/test${tool ? `?tool=${encodeURIComponent(tool)}` : ''}`, { method: 'POST' }),
   jobs: () => api<PackJob[]>('/api/packs/jobs?limit=50'),
+  code: (key: string) => api<ToolCode>(`/api/packs/tools/${encodeURIComponent(key)}/code`),
+  tailor: (key: string, request: string) =>
+    api<TailorJob>(`/api/packs/tools/${encodeURIComponent(key)}/tailor`, { method: 'POST', body: JSON.stringify({ request }) }),
+  tailorJob: (id: string) => api<TailorJob>(`/api/packs/tailor/${id}`),
+  tailorJobs: (tool?: string) => api<TailorJob[]>(`/api/packs/tailor?limit=20${tool ? `&tool=${encodeURIComponent(tool)}` : ''}`),
+  review: (id: string, decision: 'approve' | 'reject') => api<TailorJob>(`/api/packs/tailor/${id}/${decision}`, { method: 'POST' }),
+  installZip: (file: File) => api<Pack>(`/api/packs/install/zip?name=${encodeURIComponent(file.name)}`,
+    { method: 'POST', body: file, headers: { 'Content-Type': 'application/zip' } }),
+  installGithub: (url: string) => api<Pack>('/api/packs/install/github', { method: 'POST', body: JSON.stringify({ url }) }),
+  uninstall: (id: string) => api<{ uninstalled: string }>(`/api/packs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  setPlaybook: (id: string, enabled: boolean) =>
+    api<{ playbook_enabled: boolean }>(`/api/packs/${encodeURIComponent(id)}/playbook`, { method: 'POST', body: JSON.stringify({ enabled }) }),
+  removeTool: (key: string) => api<{ removed: string }>(`/api/packs/tools/${encodeURIComponent(key)}`, { method: 'DELETE' }),
   templates: () => api<TemplateSummary[]>('/api/templates'),
   template: (id: string) => api<Template>(`/api/templates/${encodeURIComponent(id)}`),
 };

@@ -45,9 +45,8 @@ def execute(tool: Tool, image: str, params: dict[str, Any], stage_inputs: Callab
         shutil.rmtree(d, ignore_errors=True)
     stage.mkdir(parents=True)
     shutil.copytree(tool.folder, stage / ".are" / "tool", ignore=shutil.ignore_patterns("tests", "__pycache__"))
-    lib = tool.folder.parent.parent / "lib"          # the pack's shared helpers (e.g. are_io.py)
-    if lib.is_dir():
-        shutil.copytree(lib, stage / ".are" / "tool", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    if tool.lib:                                     # the pack's shared helpers (e.g. are_io.py)
+        shutil.copytree(tool.lib, stage / ".are" / "tool", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
     (stage / ".are" / "params.json").write_text(json.dumps(params, default=str), encoding="utf-8")
     stage_inputs(stage)
     if runner is run_in_block:

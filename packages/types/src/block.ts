@@ -73,6 +73,8 @@ export interface VerificationLevel {
   status: 'pass' | 'fail' | 'ran' | 'skipped';
   detail: string;
   seconds: number;
+  /** L1 against the repository's ground truth: Dice per ground-truth file (null when no output matched it). */
+  measured?: Record<string, number | null>;
 }
 
 /** verification.json of a registered block (services/blocks/wrap.py). */

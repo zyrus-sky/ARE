@@ -99,7 +99,7 @@ class TemplateInput(BaseModel):
 
 
 class TemplateSpec(BaseModel):
-    id: str = Field(pattern=r"^[a-z][a-z0-9_.]{0,80}$")
+    id: str = Field(pattern=r"^[a-z][a-z0-9_.-]{0,80}$")         # "<pack id>.<name>"; pack ids may contain dashes
     name: str
     description: str
     category: str = ""

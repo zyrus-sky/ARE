@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, GitBranch, Loader2, Square, Trash2, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, GitBranch, Loader2, Sparkles, Square, Trash2, X, XCircle } from 'lucide-react';
+import { packsApi, type PackTool } from '../packs/packsApi';
+import { TailorDialog } from '../packs/TailorDialog';
 import { OutputView } from '../flow/OutputView';
 import type { IncomingPipeline } from '../flow/FlowEditor';
 import { btn, errorBox } from '../data-sources/styles';
@@ -48,6 +50,10 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
   const [error, setError] = useState<string | null>(null);
   const [showLog, setShowLog] = useState(false);
   const [openSteps, setOpenSteps] = useState<Record<string, boolean>>({});
+  const [tailoring, setTailoring] = useState<{ tool: PackTool; request: string } | null>(null);
+  const openTailor = (key: string, request: string) => packsApi.get(key.split('.')[0])
+    .then(p => { const tool = p.tools.find(t => t.key === key); if (tool) setTailoring({ tool, request }); })
+    .catch(e => setError((e as Error).message));
 
   useEffect(() => {
     let alive = true, timer: ReturnType<typeof setTimeout> | undefined;
@@ -126,6 +132,19 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
           )}
         </div>
       )}
+
+      {(s.tailor ?? []).length > 0 && (
+        <div style={{ marginTop: 10, display: 'grid', gap: 6 }}>
+          {(s.tailor ?? []).map(t => (
+            <div key={t.tool + t.request} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 12px', borderRadius: 9, background: 'rgba(196,181,253,0.06)', border: '1px solid rgba(196,181,253,0.22)', fontSize: 12 }}>
+              <Sparkles size={13} color="#c4b5fd" />
+              <span style={{ flex: 1 }}><b>{t.name}</b> would fit better if changed: {t.request}</span>
+              <button style={btn('ghost')} onClick={() => openTailor(t.tool, t.request)}>Tailor…</button>
+            </div>
+          ))}
+        </div>
+      )}
+      {tailoring && <TailorDialog tool={tailoring.tool} initialRequest={tailoring.request} onClose={() => setTailoring(null)} onInstalled={() => undefined} />}
 
       {answerOutputs.length > 0 && (
         <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>

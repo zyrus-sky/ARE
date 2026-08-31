@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+import tempfile
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
 
 from services.data.api import require_client
+from services.packs import tailor
 from services.packs.jobs import PackJob, get_jobs
 from services.packs.registry import Pack, get_registry
+from services.packs.tailor import TailorJob
 
 router = APIRouter(tags=["packs"])
 
@@ -35,8 +41,10 @@ def _summary(p: Pack) -> dict:
         tools.append({"id": t.spec.id, "key": t.key, "name": t.spec.name, "description": t.spec.description, "runtime": t.spec.runtime,
                       "inputs": [x.model_dump() for x in t.spec.inputs], "outputs": [x.model_dump() for x in t.spec.outputs],
                       "params": [x.model_dump() for x in t.spec.params], "references": [x.model_dump() for x in t.spec.references],
-                      "tags": t.spec.tags, "trust": reg.tool_trust(t), "tests": st.get("cases", []), "tested_at": st.get("updated_at")})
-    return {**p.spec.model_dump(), "runtimes": runtimes, "tools": tools, "errors": p.errors,
+                      "tags": t.spec.tags, "trust": reg.tool_trust(t), "tests": st.get("cases", []), "tested_at": st.get("updated_at"),
+                      "origin": t.origin})
+    return {**p.spec.model_dump(), "runtimes": runtimes, "tools": tools, "errors": p.errors, "third_party": p.third_party,
+            "source": p.source, "playbook_enabled": reg.playbook_enabled(p),
             "templates": [{"id": t.id, "name": t.name, "description": t.description} for t in p.templates.values()]}
 
 
@@ -62,6 +70,125 @@ def get_job(job_id: str) -> PackJob:
 def reload_packs() -> list[dict]:
     get_registry().reload()
     return list_packs()
+
+
+# ─── third-party packs: install from a ZIP or GitHub, uninstall ──────────────
+
+def _install(fn) -> dict:
+    from services.orchestrator.plugin_install import PluginInstallError
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = fn(Path(tmp))
+    except PluginInstallError as e:
+        raise HTTPException(e.status_code, e.detail) from e
+    return _summary(pack)
+
+
+@router.post("/api/packs/install/zip", dependencies=[Depends(require_client)])
+async def install_pack_zip(request: Request, name: str = "upload.zip") -> dict:
+    from services.packs import install
+    body = await request.body()
+    return _install(lambda tmp: install.install_from_zip_bytes(body, get_registry(), tmp, name))
+
+
+class GitHubInstall(BaseModel):
+    url: str
+
+
+@router.post("/api/packs/install/github", dependencies=[Depends(require_client)])
+def install_pack_github(req: GitHubInstall) -> dict:
+    from services.packs import install
+    return _install(lambda tmp: install.install_from_github(req.url, get_registry(), tmp))
+
+
+@router.delete("/api/packs/{pack_id}", dependencies=[Depends(require_client)])
+def uninstall_pack(pack_id: str) -> dict:
+    from services.orchestrator.plugin_install import PluginInstallError
+    from services.packs import install
+    try:
+        install.uninstall(pack_id, get_registry())
+    except PluginInstallError as e:
+        raise HTTPException(e.status_code, e.detail) from e
+    return {"uninstalled": pack_id}
+
+
+class PlaybookSetting(BaseModel):
+    enabled: bool
+
+
+@router.post("/api/packs/{pack_id}/playbook", dependencies=[Depends(require_client)])
+def set_playbook(pack_id: str, req: PlaybookSetting) -> dict:
+    p = _pack(pack_id)
+    get_registry().set_playbook_enabled(p, req.enabled)
+    return {"pack": pack_id, "playbook_enabled": get_registry().playbook_enabled(p)}
+
+
+# ─── tools: code, tailoring (agent-proposed copies the user approves) ────────
+
+def _tool(key: str):
+    t = get_registry().tool(key)
+    if not t:
+        raise HTTPException(404, "tool not found")
+    return t
+
+
+@router.get("/api/packs/tools/{key}/code")
+def tool_code(key: str) -> dict:
+    """The tool's files (manifest, code, test cases) and the pack's helper modules, for reading and reuse."""
+    t = _tool(key)
+    files = {f.relative_to(t.folder).as_posix(): f.read_text(encoding="utf-8", errors="replace")
+             for f in sorted(t.folder.rglob("*")) if f.is_file() and f.suffix in (".py", ".json", ".r", ".R", ".md") and "__pycache__" not in f.parts}
+    lib = {f"lib/{f.name}": f.read_text(encoding="utf-8") for f in sorted(t.lib.glob("*.py"))} if t.lib else {}
+    return {"key": t.key, "files": files, "lib": lib, "origin": t.origin}
+
+
+class TailorStart(BaseModel):
+    request: str
+
+
+@router.post("/api/packs/tools/{key}/tailor", response_model=TailorJob, status_code=202, dependencies=[Depends(require_client)])
+def tailor_tool(key: str, req: TailorStart) -> TailorJob:
+    _tool(key)
+    try:
+        return tailor.get_store().submit(key, req.request)
+    except tailor.TailorError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.delete("/api/packs/tools/{key}", dependencies=[Depends(require_client)])
+def remove_tailored(key: str) -> dict:
+    _tool(key)
+    try:
+        tailor.get_store().remove_variant(key)
+    except tailor.TailorError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"removed": key}
+
+
+@router.get("/api/packs/tailor", response_model=list[TailorJob])
+def list_tailor_jobs(limit: int = 30, tool: str | None = None) -> list[TailorJob]:
+    return tailor.get_store().list(min(max(limit, 1), 200), tool)
+
+
+@router.get("/api/packs/tailor/{job_id}", response_model=TailorJob)
+def get_tailor_job(job_id: str) -> TailorJob:
+    j = tailor.get_store().get(job_id)
+    if not j:
+        raise HTTPException(404, "job not found")
+    return j
+
+
+@router.post("/api/packs/tailor/{job_id}/{decision}", response_model=TailorJob, dependencies=[Depends(require_client)])
+def review_tailor_job(job_id: str, decision: str) -> TailorJob:
+    store = tailor.get_store()
+    if decision not in ("approve", "reject"):
+        raise HTTPException(404, "unknown decision")
+    try:
+        return store.approve(job_id) if decision == "approve" else store.reject(job_id)
+    except KeyError as e:
+        raise HTTPException(404, "job not found") from e
+    except tailor.TailorError as e:
+        raise HTTPException(409, str(e)) from e
 
 
 @router.get("/api/packs/{pack_id}")

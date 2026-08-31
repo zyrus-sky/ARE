@@ -3,6 +3,11 @@
 First-party packs ship in the repository under ``packs/``. A pack folder holds ``pack.json``, ``runtimes/<id>/
 runtime.json``, ``tools/<id>/tool.json`` (+ code + ``tests/``), ``templates/*.json``, an optional playbook and
 knowledge files. State lives in ``data/packs/state.json``.
+
+Tailored tools (services/packs/tailor.py) are user-approved copies of a pack's tools, kept under
+``data/packs/variants/<pack>/tools/<id>/`` and loaded into their pack: they use its runtimes and helper library.
+Third-party packs (services/packs/install.py) are installed under ``data/packs/installed/<id>/``; their playbooks
+reach Ask only after the user turns that on.
 """
 
 from __future__ import annotations
@@ -48,6 +53,8 @@ class Tool:
     spec: ToolSpec
     folder: Path
     hash: str
+    lib: Path | None = None                   # the pack's shared helpers, staged next to the tool's code
+    origin: dict | None = None                # tailored tools: tailor.json (parent, request, job)
 
     @property
     def key(self) -> str:
@@ -74,11 +81,36 @@ class Pack:
     tools: dict[str, Tool] = field(default_factory=dict)
     templates: dict[str, TemplateSpec] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
+    third_party: bool = False
+    source: dict | None = None                # third-party packs: where it was installed from
 
     def playbook(self) -> str:
         if self.spec.playbook and (self.folder / self.spec.playbook).is_file():
             return (self.folder / self.spec.playbook).read_text(encoding="utf-8")
         return ""
+
+
+def make_tool(pack: str, spec: ToolSpec, folder: Path, lib: Path, origin: dict | None = None) -> Tool:
+    lib_ = lib if lib.is_dir() else None
+    h = dir_hash(folder) + (dir_hash(lib_) if lib_ else "")
+    return Tool(pack, spec, folder, hashlib.sha256(h.encode()).hexdigest(), lib_, origin)
+
+
+def _add_variants(pack: Pack, folder: Path) -> None:
+    """Tailored tools approved by the user for this pack."""
+    for f in sorted(folder.glob("tools/*/tool.json")):
+        try:
+            spec = ToolSpec.model_validate_json(f.read_text(encoding="utf-8"))
+            origin = json.loads((f.parent / "tailor.json").read_text(encoding="utf-8")) if (f.parent / "tailor.json").is_file() else {}
+        except (OSError, ValidationError, ValueError) as e:
+            pack.errors.append(f"tailored tool {f.parent.name}: {str(e)[:300]}")
+            continue
+        if spec.id in pack.tools:
+            pack.errors.append(f"tailored tool {spec.id}: a tool with this id already exists")
+        elif spec.runtime not in pack.runtimes and spec.runtime != "core":
+            pack.errors.append(f"tailored tool {spec.id}: unknown runtime {spec.runtime}")
+        else:
+            pack.tools[spec.id] = make_tool(pack.spec.id, spec, f.parent, pack.folder / "lib", origin)
 
 
 def _load(folder: Path) -> Pack | None:
@@ -98,9 +130,7 @@ def _load(folder: Path) -> Pack | None:
             if kind == "runtime":
                 pack.runtimes[item.id] = Runtime(spec.id, item, f.parent, hashlib.sha256(f.read_bytes()).hexdigest())
             else:
-                lib = folder / "lib"
-                h = dir_hash(f.parent) + (dir_hash(lib) if lib.is_dir() else "")
-                pack.tools[item.id] = Tool(spec.id, item, f.parent, hashlib.sha256(h.encode()).hexdigest())
+                pack.tools[item.id] = make_tool(spec.id, item, f.parent, folder / "lib")
     for t in pack.tools.values():
         if t.spec.runtime not in pack.runtimes and t.spec.runtime != "core":
             pack.errors.append(f"tool {t.spec.id}: unknown runtime {t.spec.runtime}")
@@ -131,12 +161,33 @@ class PackRegistry:
 
     def reload(self) -> None:
         packs: dict[str, Pack] = {}
-        if self.packs_dir.is_dir():
-            for d in sorted(self.packs_dir.iterdir()):
-                if (d / "pack.json").is_file() and (p := _load(d)):
-                    packs[p.spec.id] = p
+        for root, third_party in ((self.packs_dir, False), (self.installed_dir, True)):
+            if not root.is_dir():
+                continue
+            for d in sorted(root.iterdir()):
+                if d.name.startswith(".") or not (d / "pack.json").is_file() or not (p := _load(d)):
+                    continue
+                if p.spec.id in packs:
+                    log.warning("pack %s in %s: a pack with this id is already loaded", p.spec.id, root)
+                    continue
+                if third_party:
+                    p.third_party = True
+                    try:
+                        p.source = json.loads((d / ".are-source.json").read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        p.source = {}
+                _add_variants(p, self.variants_dir / p.spec.id)
+                packs[p.spec.id] = p
         self._packs = packs
         self.changed()
+
+    @property
+    def variants_dir(self) -> Path:
+        return self.data_dir / "variants"
+
+    @property
+    def installed_dir(self) -> Path:
+        return self.data_dir / "installed"
 
     def on_change(self, fn) -> None:
         self._listeners.append(fn)
@@ -180,6 +231,17 @@ class PackRegistry:
         with self._lock:
             st = self.state()
             st.setdefault("runtimes", {})[rt.key] = {**st.get("runtimes", {}).get(rt.key, {}), **fields, "updated_at": now()}
+            self._write_state(st)
+        self.changed()
+
+    def playbook_enabled(self, pack: Pack) -> bool:
+        """Whether Ask may follow this pack's playbook: always for packs shipped with ARE, by choice for third parties."""
+        return not pack.third_party or bool(self.state().get("packs", {}).get(pack.spec.id, {}).get("playbook_enabled"))
+
+    def set_playbook_enabled(self, pack: Pack, enabled: bool) -> None:
+        with self._lock:
+            st = self.state()
+            st.setdefault("packs", {}).setdefault(pack.spec.id, {})["playbook_enabled"] = bool(enabled)
             self._write_state(st)
         self.changed()
 

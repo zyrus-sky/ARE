@@ -238,9 +238,13 @@ _COPY_OUT = (
     "        print(f'missing: {src}', file=sys.stderr); sys.exit(3)\n"
     "    if kind == 'files':\n"
     "        dst = Path('/out') / port\n"
-    # copyfile, not copy: copying permission bits fails on some host mounts (e.g. Windows drives under Podman)
-    "        if s.is_dir(): shutil.copytree(s, dst, copy_function=shutil.copyfile)\n"
-    "        else: dst.mkdir(parents=True, exist_ok=True); shutil.copyfile(s, dst / s.name)\n"
+    # copyfile file by file, never copytree/copy: copying permission bits or times (copystat) fails on some host
+    # mounts (e.g. Windows drives under Podman)
+    "        files = [f for f in s.rglob('*') if f.is_file()] if s.is_dir() else [s]\n"
+    "        for f in files:\n"
+    "            t = dst / (f.relative_to(s) if s.is_dir() else f.name)\n"
+    "            t.parent.mkdir(parents=True, exist_ok=True)\n"
+    "            shutil.copyfile(f, t)\n"
     "    else:\n"
     "        shutil.copyfile(s, Path('/out') / (port + s.suffix))\n"
 )
@@ -261,6 +265,103 @@ def copy_from_image(image: str, mapping: dict[str, tuple[str, str]], dest: Path,
     return None
 
 
+# ─── agreement with the repository's ground truth (L1) ────────────────────────
+# Mean Dice against the authors' own ground-truth masks needed for "example" trust. It checks that the block segments
+# what the authors' data says is there; it is not the paper's reported score.
+TRUTH_MIN_DICE = 0.5
+
+_DICE = r"""
+import json, sys
+from pathlib import Path
+import numpy as np
+
+SUFFIXES = (".nii.gz", ".npz", ".npy", ".nii", ".mha", ".nrrd", ".png", ".tif", ".tiff", ".jpg", ".bmp")
+
+def stem(p):
+    n = p.name
+    return next((n[: -len(s)] for s in SUFFIXES if n.lower().endswith(s)), p.stem)
+
+def load(p, key=None):
+    n = p.name.lower()
+    if n.endswith(".npz"):
+        d = np.load(p, allow_pickle=False)
+        if key and key in d.files:
+            return d[key]
+        arrs = [d[k] for k in d.files if d[k].ndim >= 2]
+        return arrs[0] if arrs else None
+    if n.endswith(".npy"):
+        return np.load(p, allow_pickle=False)
+    if n.endswith((".nii", ".nii.gz", ".mha", ".nrrd")):
+        try:
+            import SimpleITK as sitk
+            return sitk.GetArrayFromImage(sitk.ReadImage(str(p)))
+        except ImportError:
+            import nibabel as nib
+            return np.asarray(nib.load(str(p)).dataobj).transpose()
+    from PIL import Image
+    return np.asarray(Image.open(p))
+
+seg_dir, truth_dir, key = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3] or None
+segs = {stem(p): p for p in seg_dir.rglob("*") if p.is_file()}
+res = {}
+for t in sorted(p for p in truth_dir.rglob("*") if p.is_file() and p.name.lower().endswith(SUFFIXES)):
+    s = segs.get(stem(t)) or next((p for k, p in segs.items() if k.startswith(stem(t)) or stem(t).startswith(k)), None)
+    a = load(s) if s else None
+    b = load(t, key)
+    if a is None or b is None or np.squeeze(a).shape != np.squeeze(b).shape:
+        res[t.name] = None
+        continue
+    a, b = np.squeeze(a) > 0, np.squeeze(b) > 0
+    res[t.name] = round(float(2 * (a & b).sum() / max(int(a.sum() + b.sum()), 1)), 4)
+print(json.dumps(res))
+"""
+
+
+def dice_against_truth(image: str, seg_dir: Path, truth_dir: Path, key: str | None, work: Path,
+                       docker: DockerCLI | None = None) -> tuple[dict[str, float | None], str | None]:
+    """Dice of each output mask against the ground truth with the same name, computed in the sandbox on the block's
+    image (which has the libraries that read its files). Returns ({truth file: Dice or None}, error)."""
+    shutil.rmtree(work, ignore_errors=True)
+    stage = work / "in"
+    stage.mkdir(parents=True)
+    shutil.copytree(seg_dir, stage / "seg")
+    shutil.copytree(truth_dir, stage / "truth")
+    (stage / "dice.py").write_text(_DICE, encoding="utf-8")
+    r = run_in_block(image, ["python", "/in/dice.py", "/in/seg", "/in/truth", key or ""], stage, None, limits=policy.RUN_LIMITS, docker=docker)
+    if r.status != "ok":
+        return {}, f"could not compare with the ground truth: {run_log(r)[-300:]}"
+    try:
+        return json.loads(r.stdout.strip().splitlines()[-1]), None
+    except (ValueError, IndexError):
+        return {}, "the ground-truth comparison printed no result"
+
+
+def _truth_level(image: str, out: Path, truth: dict, work: Path, docker: DockerCLI | None) -> tuple[str, str, dict]:
+    """(status, detail, measured) of the ground-truth check: pass, fail, or ran when it could not be computed."""
+    if truth.get("input"):
+        truth_dir = work / "l1-inputs" / truth["input"]
+    else:
+        err = copy_from_image(image, {"truth": (truth["path"], "files")}, work / "l1-truth", docker)
+        if err:
+            return "ran", err, {}
+        truth_dir = work / "l1-truth" / "truth"
+    try:
+        seg_dir = adapter.files_folder(out, truth["output"])
+    except adapter.OutputMissing as e:
+        return "fail", str(e), {}
+    per, err = dice_against_truth(image, seg_dir, truth_dir, truth.get("key"), work / "l1-dice", docker)
+    if err:
+        return "ran", err, {}
+    vals = [d for d in per.values() if d is not None]
+    missing = [k for k, d in per.items() if d is None]
+    if not vals:
+        return "fail", "no output matched the ground-truth files (by name and shape)", per
+    mean = float(np.mean(vals))
+    detail = (f"mean Dice {mean:.3f} against the repository's ground truth over {len(vals)} file(s) (lowest {min(vals):.3f})"
+              + (f"; no comparable output for {', '.join(missing[:3])}" if missing else ""))
+    return ("pass" if mean >= TRUTH_MIN_DICE and not missing else "fail"), detail, per
+
+
 # ─── verification ─────────────────────────────────────────────────────────────
 
 @dataclass
@@ -275,7 +376,9 @@ class Verification:
 
 def verify(image: str, code: str, inputs: list[dict], outputs: list[dict], params: dict[str, Any], work: Path,
            example: dict | None = None, docker: DockerCLI | None = None) -> Verification:
-    """L0 on synthetic inputs, then L1 on the repository's example (when the wrap proposal names one)."""
+    """L0 on synthetic inputs, then L1 on the repository's example (when the wrap proposal names one): with the
+    example's own parameters, compared with the repository's expected output or ground truth when it ships one.
+    A block whose output contradicts them is unverified, whatever L0 showed."""
     v = Verification()
     # L0
     t0 = time.monotonic()
@@ -311,11 +414,12 @@ def verify(image: str, code: str, inputs: list[dict], outputs: list[dict], param
     def stage_example(d: Path) -> None:
         for item in (work / "l1-inputs").iterdir():
             (shutil.copytree if item.is_dir() else shutil.copy)(item, d / item.name)
-    r, out = execute(image, code, params, stage_example, work / "l1", docker=docker)
+    r, out = execute(image, code, {**params, **((example or {}).get("params") or {})}, stage_example, work / "l1", docker=docker)
     problems = [f"run {r.status}: {run_log(r)[-600:]}"] if r.status != "ok" else \
         [e for o in outputs if not o.get("optional") and (e := check_output(o["type"], out, o["name"]))]
     expected = (example or {}).get("expected") or {}
-    status = "fail" if problems else "ran"
+    truth = (example or {}).get("truth")
+    status, measured, truth_detail = ("fail" if problems else "ran"), {}, ""
     if not problems and expected:
         err = copy_from_image(image, {k: (path, kinds.get(k, "files")) for k, path in expected.items()}, work / "l1-expected", docker)
         if err:
@@ -324,12 +428,20 @@ def verify(image: str, code: str, inputs: list[dict], outputs: list[dict], param
             diffs = [d for o in outputs if o["name"] in expected and (d := compare(o["type"], out, work / "l1-expected", o["name"]))]
             problems += diffs
             status = "fail" if diffs else "pass"
-    v.levels.append({"level": "L1", "status": status, "detail": "; ".join(problems)[:1500] or
-                     ("matches the repository's expected output" if status == "pass" else "ran on the repository's own example"),
-                     "seconds": round(time.monotonic() - t0, 1)})
+    if not problems and truth:
+        status, truth_detail, measured = _truth_level(image, out, truth, work, docker)
+        if status == "fail":
+            problems.append(truth_detail)
+    level = {"level": "L1", "status": status, "detail": "; ".join(problems)[:1500] or truth_detail or
+             ("matches the repository's expected output" if status == "pass" else "ran on the repository's own example"),
+             "seconds": round(time.monotonic() - t0, 1)}
+    if measured:
+        level["measured"] = measured
+    v.levels.append(level)
     if status == "pass":
         v.trust = "example"
     elif status == "fail":
+        v.trust = "unverified"          # it runs, but contradicts the authors' own example
         v.log = run_log(r)
     return v
 

@@ -183,9 +183,9 @@ should include the date, context, decision, and rationale.
 - Gated models (MedGemma, BiomedParse) are listed but never fetched, because ARE never passes tokens into a sandbox.
 
 Three things are not done here; each is a change at a trust boundary and goes to approval:
-- installing third-party packs from a zip or GitHub (needs `packages/plugin-sdk/validator.py` to accept `kind: "pack"`);
+- installing third-party packs from a zip or GitHub (needs `packages/plugin-sdk/validator.py` to accept `kind: "pack"`); see DECISION-018, the installer is built and the validator is proposed;
 - an R runtime (the builder installs pip packages only);
-- a writable `/dev/shm` in the run sandbox on Podman (Python multiprocessing, which nnU-Net/TotalSegmentator needs).
+- a writable `/dev/shm` in the run sandbox on Podman (Python multiprocessing, which nnU-Net/TotalSegmentator needs). Approved and applied 2026-10-02 as a bounded `noexec` tmpfs; TotalSegmentator now passes its reference-Dice test.
 
 **Rationale:** Running pack code in the run sandbox means a third-party or agent-modified tool can never reach the network or the host. Building runtimes through the same builder keeps one hardened path for every image. Golden tests with known answers are what "full proof and verified" can mean in practice, and the first real run caught three tool bugs (pingouin 0.7 labels, a lifelines attribute, split sub-word entities) before any user saw them.
 **Ref:** `services/packs/`, `services/flow/nodes_tools.py`, `packs/medical/`, `packs/core/`, `apps/desktop/src/components/packs/`
@@ -203,3 +203,23 @@ Three things are not done here; each is a change at a trust boundary and goes to
 
 **Rationale:** A simulator that cannot show it reproduces observed data is a guess. Each node's tests generate data from known parameters and require the fit to recover them; for example the Hawkes test recovers a branching ratio of 0.6 within 0.08 and passes the time-rescaling check.
 **Ref:** `services/flow/nodes_sim.py`, `tests/flow/test_sim.py`
+
+## DECISION-018: Agent-tailored tools and third-party packs are installed only after a check and the user's approval
+
+**Date:** 2026-10-02
+**Context:** The user asked that the agent can use and modify a pack's verified Python files for a task, and that packs can be added from a GitHub link or a zip (§13).
+**Decision:**
+- **Tailoring** (`services/packs/tailor.py`):
+  - The model (Claude → agy → Ollama) writes a changed copy of a tool: a new id, manifest and complete code. It also names which of the original's golden test cases must still pass, and why the others no longer apply.
+  - On the host the code is only parsed. Its imports are checked in the run sandbox on the original's runtime image, then the kept test cases run there; failures go back to the model, at most twice.
+  - The job then waits for review with the diff, the test results and the trust the copy would get. Approving installs exactly the tested files under `data/packs/variants/`. The copy is a separate Canvas node marked "tailored from …"; the original is never changed.
+  - Ask can suggest tailoring when a pack tool nearly fits; the suggestion opens the same review.
+- **Third-party packs** (`services/packs/install.py`):
+  - The ZIP and GitHub paths reuse the plugin installer's archive guards (traversal, symlinks, zip bombs, size limits).
+  - The pack is checked by `validate_pack_folder` in `packages/plugin-sdk/validator.py`, and then by ARE's own manifest models, before anything is copied. The check requires: requirements that are package names only; model files only from huggingface.co (pinned revision), github.com or zenodo.org (pinned sha256); Python tools; no binaries or symlinks.
+  - Third-party packs are installed under `data/packs/installed/`, cannot take a shipped pack's id, and their tools start untested.
+  - Their playbook reaches Ask only after the user turns it on.
+  - The validator function is a proposal (`docs/proposals/2026-10-02-plugin-sdk-pack-validator.diff`); until it is approved, every install is refused with a pointer to it.
+
+**Rationale:** Both paths put code the user did not write into ARE. Running it only in the run sandbox bounds the harm; the tests and the user's review of the diff bound the errors. The first live tailoring (Kaplan-Meier plus restricted mean survival time) passed the Freireich golden test on its first attempt. Its RMST matched lifelines' independent implementation exactly (17.909 and 8.667 weeks at τ = 23).
+**Ref:** `services/packs/{tailor,install}.py`, `apps/desktop/src/components/packs/{TailorDialog,AddPackPanel}.tsx`, `tests/packs/test_{tailor,install}.py`
