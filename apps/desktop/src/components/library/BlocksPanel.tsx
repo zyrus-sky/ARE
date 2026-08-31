@@ -79,7 +79,8 @@ function Levels({ v }: { v: BlockVerification | null | undefined }) {
         </div>
         {l.measured && Object.keys(l.measured).length > 0 && (
           <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', paddingLeft: 40 }}>
-            Dice against the authors' ground truth: {Object.entries(l.measured).map(([f, d]) => `${f} ${d === null ? 'no match' : d.toFixed(3)}`).join(' · ')}
+            {'precision' in l.measured ? "Against the authors' annotated boxes" : "Dice against the authors' ground truth"}:{' '}
+            {Object.entries(l.measured).map(([f, d]) => `${f} ${d === null ? 'no match' : Number.isInteger(d) ? d : d.toFixed(3)}`).join(' · ')}
           </div>
         )}
         </div>
