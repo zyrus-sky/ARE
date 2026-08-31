@@ -1,3 +1,4 @@
+# Applied 2026-10-02 with the user's approval (AGENTS.md §2).
 diff --git a/services/sandbox/container/builder.py b/services/sandbox/container/builder.py
 index 6bf242a..c36e5d8 100644
 --- a/services/sandbox/container/builder.py

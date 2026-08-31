@@ -55,6 +55,7 @@ class Limits:
     pids: int = 256
     timeout_s: float = 600.0
     tmpfs_size: str = "1g"
+    shm_size: str = "256m"         # /dev/shm: POSIX semaphores and shared memory (Python multiprocessing, PyTorch loaders)
 
 
 BUILD_LIMITS = Limits(memory="6g", cpus="4", pids=2048, timeout_s=1800.0, tmpfs_size="2g")
@@ -103,6 +104,10 @@ def run_args(spec: RunSpec, engine: str = "docker") -> list[str]:
         # Podman otherwise adds writable tmpfs mounts on /run, /var/tmp and /dev/shm to read-only containers
         *(["--read-only-tmpfs=false"] if engine == "podman" else []),
         "--tmpfs", f"/tmp:rw,nosuid,nodev,size={spec.limits.tmpfs_size}",
+        # Docker keeps a writable /dev/shm on read-only containers; Podman's --read-only-tmpfs=false removes it, which
+        # breaks multiprocessing (semaphores live there). Give both the same bounded, noexec /dev/shm.
+        *(["--tmpfs", f"/dev/shm:rw,nosuid,nodev,noexec,size={spec.limits.shm_size}"] if engine == "podman"
+          else ["--shm-size", spec.limits.shm_size]),
         "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges",
         "--pids-limit", str(spec.limits.pids),

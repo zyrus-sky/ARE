@@ -47,6 +47,7 @@ IMPORT_TO_PYPI: dict[str, str | None] = {
     "torch": "torch", "torchvision": "torchvision", "torchaudio": "torchaudio", "tqdm": "tqdm", "requests": "requests",
     "deepforest": "deepforest", "segment_anything": "segment-anything", "IPython": "ipython", "ipywidgets": "ipywidgets",
     "jupyter": None, "google": None, "setuptools": None, "pkg_resources": None, "distutils": None,
+    "qgis": None, "arcpy": None,   # desktop GIS applications, not installable from PyPI (optional plugins in GIS repos)
 }
 # Development-only tools that should never be installed into a block just because a script imports them
 DEV_ONLY = {"pytest", "flake8", "black", "isort", "mypy", "pylint", "sphinx", "setuptools", "pip", "wheel"}

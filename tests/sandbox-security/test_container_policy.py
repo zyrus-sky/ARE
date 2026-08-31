@@ -27,6 +27,14 @@ def _flag(args, name):
     return args[args.index(name) + 1]
 
 
+def test_run_gets_a_bounded_noexec_shm():
+    spec = policy.RunSpec(image="are-block/x:1", command=["python"], name="r")
+    podman, docker = policy.run_args(spec, engine="podman"), policy.run_args(spec, engine="docker")
+    shm = podman[podman.index("/dev/shm:rw,nosuid,nodev,noexec,size=256m") - 1]
+    assert shm == "--tmpfs" and podman.index("/dev/shm:rw,nosuid,nodev,noexec,size=256m") < podman.index("are-block/x:1")
+    assert docker[docker.index("--shm-size") + 1] == "256m" and not any(a.startswith("/dev/shm") for a in docker)
+
+
 def test_podman_run_gets_no_implicit_writable_tmpfs():
     spec = policy.RunSpec(image="are-block/x:1", command=["true"], name="are-run-1")
     podman, docker = policy.run_args(spec, engine="podman"), policy.run_args(spec)

@@ -81,6 +81,21 @@ def test_run_filesystem_is_read_only_except_out_and_tmp(docker, tmp_path):
     assert not (tmp_path / "in" / "pwn").exists()
 
 
+def test_run_supports_multiprocessing_but_shm_is_noexec(docker, tmp_path):
+    code = (
+        "import multiprocessing as mp, os, subprocess\n"
+        "lock = mp.Lock(); lock.acquire(); lock.release()\n"
+        "with mp.Pool(2) as pool: print(sum(pool.map(abs, [-1, -2, 3])))\n"
+        "open('/dev/shm/x.sh', 'w').write('#!/bin/sh\\necho RAN')\n"
+        "os.chmod('/dev/shm/x.sh', 0o755)\n"
+        "try:\n    print(subprocess.run(['/dev/shm/x.sh'], capture_output=True, text=True).stdout.strip() or 'noexec')\n"
+        "except PermissionError: print('noexec')\n"
+    )
+    r = _run(docker, code, tmp_path)
+    assert r.status == "ok", r.stderr
+    assert r.stdout.split() == ["6", "noexec"]
+
+
 def test_run_is_unprivileged_with_no_capabilities(docker, tmp_path):
     code = (
         "import os\n"
@@ -104,7 +119,7 @@ def test_run_sees_no_host_environment(docker, tmp_path, monkeypatch):
 def test_run_only_expected_mounts(docker, tmp_path):
     r = _run(docker, "print('\\n'.join(l.split()[1] + ' ' + l.split()[3].split(',')[0] for l in open('/proc/mounts')))", tmp_path)
     opts = dict(line.split() for line in r.stdout.splitlines())
-    expected = {"/", "/in", "/out", "/tmp", "/etc/hosts", "/etc/hostname", "/etc/resolv.conf"}
+    expected = {"/", "/in", "/out", "/tmp", "/etc/hosts", "/etc/hostname", "/etc/resolv.conf", "/dev/shm"}
     if docker.engine == "podman":
         # Podman's metadata (empty for unprivileged containers) and the machine's default mounts.conf entry
         # (public Red Hat subscription config and CA certificates), both read-only

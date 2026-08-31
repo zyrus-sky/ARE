@@ -117,6 +117,7 @@ class BuildResult:
     weights: dict = field(default_factory=dict)
     scan: dict = field(default_factory=dict)
     smoke: dict = field(default_factory=dict)  # {"modules": [...], "failed": {module: error}, "status": run status}
+    skipped_imports: list = field(default_factory=list)  # imported modules that cannot be installed here
     notes: list[str] = field(default_factory=list)
     duration_s: float = 0.0
 
@@ -530,9 +531,11 @@ class ContainerBuilder:
         if not missing:
             return imports
         reqs, unavailable = to_requirements(missing)
+        result.skipped_imports += unavailable
         if reqs:
             log.info("installing %d package(s) inferred from imports: %s", len(reqs), ", ".join(reqs))
             installed, failed = self._install_inferred(container, reqs, gpu)
+            result.skipped_imports += [m for m in missing if to_requirements([m])[0][:1] and to_requirements([m])[0][0] in failed]
             if installed:
                 result.env_spec = f"{env.kind}+imports"
                 result.notes.append("dependencies inferred from imports (the repository does not declare them): "
@@ -725,7 +728,8 @@ class ContainerBuilder:
                     return result
                 result.notes += [line[6:].strip() for line in install_log.splitlines() if line.startswith("[ARE] ")]
                 imports = self._infer_dependencies(builder, src, env, req.gpu, result)
-                smoke_modules = [*imports.packages, *core_modules(imports)]
+                # modules that could not be installed (optional desktop plugins, CUDA-only) are reported, not smoke-tested
+                smoke_modules = [m for m in (*imports.packages, *core_modules(imports)) if m not in result.skipped_imports]
                 if smoke_modules:
                     still = self._settle_imports(builder, smoke_modules, set(imports.counts), req.gpu, result)
                     if still and missing_system_libraries(still) and base.endswith("-slim"):
