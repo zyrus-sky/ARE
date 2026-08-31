@@ -110,7 +110,7 @@ Rules:
   adapter, and say so in notes.
 - Never make up information the method needs that the input does not carry (prompts such as boxes, points or RECIST
   marks, seed masks, labels, voxel spacing). Read it from an input port or from a field of the input file; if it is
-  missing, stop with an ERROR that says what is needed. A mode that takes prompts from ground-truth masks (as authors'
+  missing, print `NEEDS: <what>` to stderr and exit with code 3 (the adapter contract). A mode that takes prompts from ground-truth masks (as authors'
   evaluations often do) may exist only as an explicit parameter that says so (e.g. prompt_source with choices
   user and ground_truth), with the user's own prompts as the default.
 - example: if the repository ships an example input (e.g. an image in assets/ or examples/), map each input port to

@@ -68,13 +68,20 @@ function Levels({ v }: { v: BlockVerification | null | undefined }) {
   return (
     <div style={{ display: 'grid', gap: 3, marginTop: 6 }}>
       {v.levels.map(l => (
-        <div key={l.level} style={{ display: 'flex', gap: 6, fontSize: 12, alignItems: 'flex-start' }}>
+        <div key={l.level}>
+        <div style={{ display: 'flex', gap: 6, fontSize: 12, alignItems: 'flex-start' }}>
           {l.status === 'pass' || l.status === 'ran' ? <CheckCircle size={12} color="#34d399" style={{ marginTop: 2 }} />
             : l.status === 'fail' ? <XCircle size={12} color="#f87171" style={{ marginTop: 2 }} /> : <Circle size={12} color="#94a3b8" style={{ marginTop: 2 }} />}
           <span style={{ fontWeight: 700, minWidth: 22 }}>{l.level}</span>
           <span style={{ color: 'rgba(255,255,255,0.75)' }}>{l.level === 'L0' ? 'synthetic input' : 'repository example'}: {l.status}</span>
           <span style={{ color: 'rgba(255,255,255,0.45)', flex: 1, wordBreak: 'break-word' }}>{l.detail}</span>
           {l.seconds > 0 && <span style={{ color: 'rgba(255,255,255,0.4)' }}>{l.seconds} s</span>}
+        </div>
+        {l.measured && Object.keys(l.measured).length > 0 && (
+          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', paddingLeft: 40 }}>
+            Dice against the authors' ground truth: {Object.entries(l.measured).map(([f, d]) => `${f} ${d === null ? 'no match' : d.toFixed(3)}`).join(' · ')}
+          </div>
+        )}
         </div>
       ))}
     </div>

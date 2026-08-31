@@ -5,6 +5,8 @@ No container engine needed: sandbox runs are replaced by fakes that follow the a
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -60,8 +62,13 @@ def fake_run(stage: Path, out: Path) -> verify.RunResult:
     code = code.replace('"/in/', f'"{stage.as_posix()}/').replace('"/out/', f'"{out.as_posix()}/')
     out.mkdir(parents=True, exist_ok=True)
     ns: dict = {"__name__": "__main__"}
-    exec(compile(code, "are_block.py", "exec"), ns)
-    return verify.RunResult("ok", 0, "done", "", 0.1)
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            exec(compile(code, "are_block.py", "exec"), ns)
+    except SystemExit as e:
+        return verify.RunResult("error", int(e.code or 0), "", err.getvalue(), 0.1)
+    return verify.RunResult("ok", 0, "done", err.getvalue(), 0.1)
 
 
 TRUTH_BOX = {"box": (16, 16, 48, 48)}     # where the "repository's" ground-truth mask marks the object
@@ -190,6 +197,29 @@ def test_wrap_does_not_register_a_block_that_contradicts_the_ground_truth(sandbo
     job = wrap.WrapStore(sandbox / "wraps", registry=registry, complete=model, docker_factory=lambda: None).submit("are-block/t:1", wait=True)
     assert job.status == "failed" and "agreed with the repository's example" in job.error and "mean Dice 0.000" in job.error
     assert "mean Dice 0.000" in model.prompts[1] and registry.list() == []
+
+
+PROMPTED_ADAPTER = GOOD_ADAPTER.replace("""    params = json.load(open("/in/.are/params.json"))
+""", """    params = json.load(open("/in/.are/params.json"))
+    if params.get("prompt_source") != "ground_truth":
+        import sys
+        print("NEEDS: a box prompt for each object (prompt_source=ground_truth uses the example's masks)", file=sys.stderr)
+        sys.exit(3)
+""")
+
+
+def test_a_prompted_method_is_verified_on_the_authors_example_instead_of_synthetic_input(sandbox):
+    p, problems = wrap.check_proposal(proposal(
+        code=PROMPTED_ADAPTER,
+        params=[{"name": "prompt_source", "type": "enum", "default": "user", "choices": ["user", "ground_truth"], "doc": "where prompts come from"}],
+        example={"inputs": {"image": "assets/dog.png"}, "params": {"prompt_source": "ground_truth"}, "truth": {"output": "mask", "path": "m.png"}}))
+    assert not problems
+    v = verify.verify("are-block/x:1", p["adapter"], p["inputs"], p["outputs"], {"prompt_source": "user"}, sandbox / "w", p["example"])
+    (l0, l1) = v.levels
+    assert l0["status"] == "skipped" and "a box prompt for each object" in l0["detail"]
+    assert (l1["status"], v.trust) == ("pass", "example")
+    v = verify.verify("are-block/x:1", p["adapter"], p["inputs"], p["outputs"], {"prompt_source": "user"}, sandbox / "w2", None)
+    assert v.trust == "unverified"              # no example to stand in for the synthetic run: nothing shows it works
 
 
 class Model:
@@ -344,3 +374,16 @@ def test_files_from_table_and_converter_listing(sandbox, registry, flow_root, mo
     from services.flow.api import converters
     pairs = {(c["node"], c["from"]["type"], c["to"]["type"]) for c in converters()}
     assert ("files_from_table", "table", "files") in pairs and ("files_table", "files", "table") in pairs
+
+
+def test_dice_never_scores_the_ground_truth_an_output_passes_along(sandbox):
+    gt = np.zeros((4, 8, 8), np.uint8)
+    gt[:, 2:6, 2:6] = 1
+    pred = np.zeros_like(gt)
+    pred[:, 2:6, 2:4] = 1                                   # half the object: Dice 2*32/(32+64) = 0.667
+    (sandbox / "seg").mkdir()
+    (sandbox / "truth").mkdir()
+    np.savez(sandbox / "seg" / "case1.npz", gts=gt, segs=pred)  # the copy of the truth comes first in the file
+    np.savez(sandbox / "truth" / "case1.npz", imgs=gt * 100, gts=gt)
+    per, err = verify.dice_against_truth("img", sandbox / "seg", sandbox / "truth", "gts", sandbox / "d")
+    assert err is None and per == {"case1.npz": 0.6667}

@@ -281,13 +281,14 @@ def stem(p):
     n = p.name
     return next((n[: -len(s)] for s in SUFFIXES if n.lower().endswith(s)), p.stem)
 
-def load(p, key=None):
+def load(p, key=None, exclude=None):
     n = p.name.lower()
     if n.endswith(".npz"):
         d = np.load(p, allow_pickle=False)
         if key and key in d.files:
             return d[key]
-        arrs = [d[k] for k in d.files if d[k].ndim >= 2]
+        # an output file never counts by its copy of the ground truth (an adapter may pass the input's arrays along)
+        arrs = [d[k] for k in d.files if d[k].ndim >= 2 and k != exclude and k not in ("gts", "gt", "ground_truth", "label")]
         return arrs[0] if arrs else None
     if n.endswith(".npy"):
         return np.load(p, allow_pickle=False)
@@ -306,7 +307,7 @@ segs = {stem(p): p for p in seg_dir.rglob("*") if p.is_file()}
 res = {}
 for t in sorted(p for p in truth_dir.rglob("*") if p.is_file() and p.name.lower().endswith(SUFFIXES)):
     s = segs.get(stem(t)) or next((p for k, p in segs.items() if k.startswith(stem(t)) or stem(t).startswith(k)), None)
-    a = load(s) if s else None
+    a = load(s, exclude=key) if s else None
     b = load(t, key)
     if a is None or b is None or np.squeeze(a).shape != np.squeeze(b).shape:
         res[t.name] = None
@@ -315,6 +316,14 @@ for t in sorted(p for p in truth_dir.rglob("*") if p.is_file() and p.name.lower(
     res[t.name] = round(float(2 * (a & b).sum() / max(int(a.sum() + b.sum()), 1)), 4)
 print(json.dumps(res))
 """
+
+
+def needs_input(r: RunResult) -> str | None:
+    """What the adapter said it needs (``NEEDS: ...`` and exit code 3), if that is why it stopped."""
+    if r.exit_code != 3:
+        return None
+    line = next((ln for ln in reversed(f"{r.stderr}\n{r.stdout}".splitlines()) if ln.startswith("NEEDS:")), None)
+    return line[6:].strip()[:300] if line else None
 
 
 def dice_against_truth(image: str, seg_dir: Path, truth_dir: Path, key: str | None, work: Path,
@@ -391,14 +400,19 @@ def verify(image: str, code: str, inputs: list[dict], outputs: list[dict], param
                 if not p.get("optional"):
                     synthesize(p["type"], d, p["name"])
         r, out = execute(image, code, params, stage, work / "l0", docker=docker)
-        problems = [f"run {r.status}: {run_log(r)[-600:]}"] if r.status != "ok" else \
-            [e for o in outputs if not o.get("optional") and (e := check_output(o["type"], out, o["name"]))]
-        v.levels.append({"level": "L0", "status": "fail" if problems else "pass", "detail": "; ".join(problems)[:1500],
-                         "seconds": round(time.monotonic() - t0, 1)})
-        if problems:
-            v.log = run_log(r)
-            return v
-        v.trust = "smoke"
+        needs = needs_input(r)
+        if needs:   # e.g. a prompt: synthetic input cannot carry it, so the repository's example has to show the block works
+            v.levels.append({"level": "L0", "status": "skipped", "detail": f"needs input that synthetic data cannot carry: {needs}",
+                             "seconds": round(time.monotonic() - t0, 1)})
+        else:
+            problems = [f"run {r.status}: {run_log(r)[-600:]}"] if r.status != "ok" else \
+                [e for o in outputs if not o.get("optional") and (e := check_output(o["type"], out, o["name"]))]
+            v.levels.append({"level": "L0", "status": "fail" if problems else "pass", "detail": "; ".join(problems)[:1500],
+                             "seconds": round(time.monotonic() - t0, 1)})
+            if problems:
+                v.log = run_log(r)
+                return v
+            v.trust = "smoke"
     # L1
     ex_inputs = (example or {}).get("inputs") or {}
     if not ex_inputs:
@@ -440,6 +454,8 @@ def verify(image: str, code: str, inputs: list[dict], outputs: list[dict], param
     v.levels.append(level)
     if status == "pass":
         v.trust = "example"
+    elif status == "ran":
+        v.trust = "smoke"               # ran end to end on the authors' own example (with or without a passing L0)
     elif status == "fail":
         v.trust = "unverified"          # it runs, but contradicts the authors' own example
         v.log = run_log(r)

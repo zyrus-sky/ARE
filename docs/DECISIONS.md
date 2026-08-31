@@ -223,3 +223,20 @@ Three things are not done here; each is a change at a trust boundary and goes to
 
 **Rationale:** Both paths put code the user did not write into ARE. Running it only in the run sandbox bounds the harm; the tests and the user's review of the diff bound the errors. The first live tailoring (Kaplan-Meier plus restricted mean survival time) passed the Freireich golden test on its first attempt. Its RMST matched lifelines' independent implementation exactly (17.909 and 8.667 weeks at τ = 23).
 **Ref:** `services/packs/{tailor,install}.py`, `apps/desktop/src/components/packs/{TailorDialog,AddPackPanel}.tsx`, `tests/packs/test_{tailor,install}.py`
+
+## DECISION-019: A paper block must agree with the authors' own example; it may never invent a prompt
+
+**Date:** 2026-10-02
+**Context:** The first MedSAM2 wrap passed L0 and "ran" on the repository's six CT-lesion examples, so it was registered as smoke. Measured against the ground-truth masks inside those examples, its Dice was 0.000. The cause: the inputs carry no RECIST prompt, and the adapter quietly prompted with a box over the middle half of the image.
+**Decision:**
+- **The adapter contract** forbids making up information the method needs (prompts, annotations, labels, spacing). The adapter prints `NEEDS: <what>` and exits with code 3. A mode that takes prompts from ground truth may exist only as an explicit parameter that says so, never as the default.
+- **L0 (synthetic input):** a declared `NEEDS` makes L0 "skipped", not failed, because synthetic data cannot carry a prompt. The block must then show that it works on the authors' example (L1).
+- **L1 (the authors' example):**
+  - runs with the example's own parameters;
+  - can measure Dice against ground truth shipped with the example (an array inside the input files, or mask files), computed in the sandbox on the block's image;
+  - a mean Dice of 0.5 or more earns "example" trust. This floor means "segments what the authors' data says is there"; it is not the paper's score, which is reported next to it;
+  - an output that contradicts the authors' expected output or ground truth makes the block unverified, and the wrap does not register it.
+- **Volume inputs** may be NIfTI, MHA/NRRD or the repository's own array format; the adapter converts.
+
+**Rationale:** "It ran" is not evidence that a method works; the authors' own data with its ground truth is the cheapest strong evidence available. A block that silently substitutes a made-up prompt looks verified and gives wrong answers, which is worse than a block that refuses to run.
+**Ref:** `services/blocks/{adapter,verify,wrap}.py`, `tests/blocks/test_wrap.py`

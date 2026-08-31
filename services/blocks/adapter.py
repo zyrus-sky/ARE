@@ -39,12 +39,16 @@ Inputs, for each input port named p:
   - file types (Image2D, Volume, Raster, LabelMap, Audio, Document, Geometry, Sequence, Structure): a folder /in/p/
     with one or more files; process every file in it (sorted by name) unless the port is documented as single-file
   - EntityRef: /in/p.json
+  Volume files can be NIfTI (.nii/.nii.gz), MHA/NRRD or the repository's own format (e.g. .npz arrays): read what the
+  repository uses and convert the others (SimpleITK or nibabel, when installed).
 Parameters: /in/.are/params.json (a JSON object; use the declared defaults for missing keys).
 Outputs, for each output port named q:
   - table types: write /out/q.csv (or /out/q.parquet)
   - file types: write files into the folder /out/q/ (create it), named after the input file they came from
   - EntityRef: /out/q.json
 Print short progress lines to stdout. On failure raise an exception with a clear message (it is shown to the user).
+If the method needs information the input does not carry (a prompt, an annotation), print one line
+`NEEDS: <what is needed and where to put it>` to stderr and exit with code 3; never make the information up.
 Keep it a plain script: imports at the top, a main() function, `if __name__ == "__main__": main()`."""
 
 
