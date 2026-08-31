@@ -20,6 +20,7 @@ import pandas as pd
 
 from services.blocks import adapter
 from services.sandbox.container import policy
+from services.sandbox.container import runner as _sandbox_runner
 from services.sandbox.container.runner import RunResult, run_in_block
 from services.sandbox.container.runtime import DockerCLI
 
@@ -37,6 +38,9 @@ def execute(image: str, code: str, params: dict[str, Any], stage_inputs: Callabl
     stage.mkdir(parents=True)
     adapter.write_adapter(stage, code, params)
     stage_inputs(stage)
+    if run_in_block is _sandbox_runner.run_in_block:   # the real sandbox (tests substitute a fake runner)
+        docker = docker or DockerCLI()
+        docker.available(retries=6, delay_s=5)     # ride out an engine busy with a build or a large commit
     return run_in_block(image, adapter.COMMAND, stage, out, limits=limits, docker=docker), out
 
 

@@ -50,6 +50,9 @@ def execute(tool: Tool, image: str, params: dict[str, Any], stage_inputs: Callab
         shutil.copytree(lib, stage / ".are" / "tool", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
     (stage / ".are" / "params.json").write_text(json.dumps(params, default=str), encoding="utf-8")
     stage_inputs(stage)
+    if runner is run_in_block:
+        docker = docker or DockerCLI()
+        docker.available(retries=6, delay_s=5)  # ride out an engine busy with a build or a large commit
     return runner(image, command(tool), stage, out, limits=BLOCK_LIMITS, docker=docker), out
 
 
