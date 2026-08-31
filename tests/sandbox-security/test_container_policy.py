@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from services.sandbox.container import policy
-from services.sandbox.container.builder import EnvSpec, detect_env, propose_repair
+from services.sandbox.container.builder import (EnvSpec, detect_env, missing_python_modules, missing_system_libraries,
+                                                propose_repair)
 from services.sandbox.container.tools import picklescan, proxy
 
 
@@ -162,6 +163,17 @@ def test_repair_retries_a_corrupted_download_once():
     assert propose_repair(log, ["a"], "python:3.11-slim", used) is None
 
 
+def test_import_errors_name_libraries_and_installable_modules_only():
+    failed = {"rasterio": "ImportError: libexpat.so.1: cannot open shared object file: No such file or directory",
+              "cv2": "ImportError: libGL.so.1: cannot open shared object file",
+              "segment_anything": "ModuleNotFoundError: No module named 'torchvision'",
+              "pkg": "ModuleNotFoundError: No module named 'totally_unknown_name.sub'"}
+    assert missing_system_libraries(failed) == ["libGL.so.1", "libexpat.so.1"]
+    assert missing_python_modules(failed, allowed=set()) == ["torchvision"]           # known mapping only
+    assert missing_python_modules(failed, allowed={"totally_unknown_name"}) == ["torchvision", "totally_unknown_name"]
+    assert missing_system_libraries({}) == [] and missing_python_modules({}, set()) == []
+
+
 def test_repairs_never_touch_repository_code():
     # The only outputs are a new requirements list and a base image name
     out = propose_repair("No matching distribution found for foo==9.9 ", ["foo==9.9"], "python:3.11-slim", set())
@@ -216,6 +228,7 @@ def test_import_scan_separates_local_stdlib_and_third_party(tmp_path):
     scan = scan_imports(tmp_path)
     assert set(scan.counts) == {"torch", "numpy", "cv2", "PIL", "wandb"}       # no stdlib, local or test-only imports
     assert scan.entry == {"cv2", "PIL"} and scan.packages == ["mypkg"]
+    assert scan.package_imports == set()
     assert set(core_modules(scan)) == {"torch", "cv2", "PIL"}                  # wandb: one non-entry file only
     reqs, skipped = to_requirements({"cv2", "PIL", "sklearn", "osgeo", "some_pkg"})
     assert set(reqs) == {"opencv-python-headless", "pillow", "scikit-learn", "some-pkg"} and skipped == ["osgeo"]
@@ -271,3 +284,17 @@ def test_comparison_folders_do_not_drive_dependency_inference(tmp_path):
     scan = scan_imports(tmp_path)
     assert {"nnunetv2", "transformers", "modal"} <= set(scan.counts)       # still visible for repos that declare nothing
     assert set(core_modules(scan)) == {"torch", "numpy"}
+
+
+def test_package_module_level_imports_reach_the_smoke_set(tmp_path):
+    from services.sandbox.container.deps import core_modules, scan_imports
+    pkg = tmp_path / "segment_anything"
+    (pkg / "utils").mkdir(parents=True)
+    (pkg / "__init__.py").write_text("from .build import build\n")
+    (pkg / "build.py").write_text("import torch\n\ndef build():\n    import pycocotools\n")   # function-level: optional
+    (pkg / "utils" / "transforms.py").write_text("from torchvision.transforms.functional import resize\n")
+    for i in range(30):   # a big repo, so two files are below the "used across the codebase" threshold
+        (tmp_path / f"script_{i}.py").write_text("import numpy\n")
+    scan = scan_imports(tmp_path)
+    assert scan.package_imports == {"torch", "torchvision"}
+    assert {"torch", "torchvision"} <= set(core_modules(scan)) and "pycocotools" not in core_modules(scan)

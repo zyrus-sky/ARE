@@ -136,6 +136,7 @@ class DockerCLI:
                 time.sleep(delay_s)
 
     def exec(self, container: str, cmd: list[str], timeout: float = 600, user: str | None = None,
-             env: dict[str, str] | None = None) -> Result:
+             env: dict[str, str] | None = None, workdir: str | None = None) -> Result:
         env_args = [a for k, v in (env or {}).items() for a in ("--env", f"{k}={v}")]
-        return self(["exec", *(["--user", user] if user else []), *env_args, container, *cmd], timeout=timeout)
+        return self(["exec", *(["--user", user] if user else []), *(["--workdir", workdir] if workdir else []),
+                     *env_args, container, *cmd], timeout=timeout)

@@ -59,6 +59,7 @@ class ImportScan:
     entry: set[str] = field(default_factory=set)       # third-party modules imported by entry-like files
     local: set[str] = field(default_factory=set)       # top-level names the repository provides itself
     packages: list[str] = field(default_factory=list)  # root-level packages (directories with __init__.py)
+    package_imports: set[str] = field(default_factory=set)  # third-party modules the packages import at module level
     files: int = 0
 
 
@@ -74,6 +75,23 @@ def _py_files(src: Path) -> list[Path]:
         if len(out) >= MAX_FILES:
             break
     return out
+
+
+def _module_level_imports(tree: ast.Module) -> set[str]:
+    """Imports that run when the module is imported: not those inside functions or classes."""
+    mods: set[str] = set()
+    stack = list(tree.body)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            continue
+        if isinstance(node, ast.Import):
+            mods.update(a.name.split(".")[0] for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            mods.add(node.module.split(".")[0])
+        else:
+            stack.extend(ast.iter_child_nodes(node))
+    return mods
 
 
 def scan_imports(src: Path) -> ImportScan:
@@ -104,6 +122,8 @@ def scan_imports(src: Path) -> ImportScan:
         rel = p.relative_to(src).parts
         non_core = any(part.lower() in NON_CORE_DIRS for part in rel[:-1])
         scan.counts.update(third)
+        if rel[0] in scan.packages:   # importing the package (as the smoke test does) may run this file
+            scan.package_imports.update(m for m in _module_level_imports(tree) if m in third)
         if not non_core:
             scan.core_counts.update(third)
             if ENTRY_RE.search(p.stem) and len(rel) <= MAX_ENTRY_DEPTH:
@@ -122,9 +142,10 @@ def to_requirements(modules: list[str] | set[str]) -> tuple[list[str], list[str]
 
 def core_modules(scan: ImportScan) -> list[str]:
     """Modules the smoke test must be able to import: everything entry-like files import, plus modules used across
-    the codebase (≥2 files and ≥10% of files). Rarely used optional imports (a logger in one script) are left out."""
+    the codebase (≥2 files and ≥10% of files), plus what the repository's own packages import at module level (the
+    smoke test imports those packages). Rarely used optional imports (a logger in one script) are left out."""
     threshold = max(2, scan.files // 10)
     common = {m for m, n in scan.core_counts.items() if n >= threshold}
-    core = (scan.entry | common) - {m for m, v in IMPORT_TO_PYPI.items() if v is None}
+    core = (scan.entry | common | scan.package_imports) - {m for m, v in IMPORT_TO_PYPI.items() if v is None}
     ranked = sorted(core, key=lambda m: (-scan.counts[m], m))
     return ranked[:MAX_SMOKE_MODULES]

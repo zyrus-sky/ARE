@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from services.sandbox.container import policy
-from services.sandbox.container.deps import core_modules, scan_imports, to_requirements
+from services.sandbox.container.deps import IMPORT_TO_PYPI, core_modules, scan_imports, to_requirements
 from services.sandbox.container.policy import Mount
 from services.sandbox.container.runner import run_in_block
 from services.sandbox.container.runtime import DockerCLI
@@ -291,6 +291,22 @@ _DOWNLOAD_FAILED_RE = re.compile(r"DO NOT MATCH THE HASHES|IncompleteRead|Connec
                                  r"ReadTimeoutError|Read timed out|ProtocolError")
 
 
+_MISSING_LIB_RE = re.compile(r"(lib[\w.+-]+\.so[\w.]*): cannot open shared object file")
+_NO_MODULE_RE = re.compile(r"No module named '([^']+)'")
+
+
+def missing_system_libraries(failed_imports: dict[str, str]) -> list[str]:
+    """Shared libraries named by import errors (e.g. rasterio → libexpat.so.1)."""
+    return sorted({lib for err in failed_imports.values() for lib in _MISSING_LIB_RE.findall(str(err))})
+
+
+def missing_python_modules(failed_imports: dict[str, str], allowed: set[str]) -> list[str]:
+    """Top-level modules named by ``No module named`` errors that may be installed: only names the repository imports
+    itself or that have a known PyPI mapping, never an arbitrary name from an error message (no guessing on PyPI)."""
+    names = {m.group(1).split(".")[0] for err in failed_imports.values() for m in _NO_MODULE_RE.finditer(str(err))}
+    return sorted(n for n in names if n in allowed or IMPORT_TO_PYPI.get(n))
+
+
 def propose_repair(log_text: str, reqs: list[str], base: str, used: set[str]) -> tuple[str, list[str], str] | None:
     """Return (description, new_requirements, new_base) or None when no rule applies."""
     if _DOWNLOAD_FAILED_RE.search(log_text) and "retry-download" not in used:
@@ -527,7 +543,69 @@ class ContainerBuilder:
             result.notes.append("imported modules that need system libraries or CUDA (not installed): " + ", ".join(unavailable))
         return imports
 
+    def _check_imports(self, container: str, modules: list[str]) -> dict[str, str] | None:
+        """Import ``modules`` in the build container with its network detached, as the run sandbox would.
+        None when the container could not be isolated (the post-build smoke test still runs)."""
+        if not self.docker(["network", "disconnect", BUILD_NETWORK, container], timeout=60).ok:
+            return None
+        try:
+            r = self.docker.exec(container, ["python", "-c", _SMOKE, *modules], timeout=600, workdir="/opt/block/src")
+            try:
+                return json.loads(r.out.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                return None
+        finally:
+            self.docker(["network", "connect", BUILD_NETWORK, container], timeout=60)
+
+    def _swap_opencv(self, container: str, failed: dict[str, str], result: BuildResult) -> bool:
+        """cv2 failing on a missing GUI library: the headless build is the same module without X11/OpenGL."""
+        if not any(_MISSING_LIB_RE.search(str(e)) and ("cv2" in m or "cv2" in str(e)) for m, e in failed.items()):
+            return False
+        r = self.docker.exec(container, ["python", "-m", "pip", "list", "--format", "json"], timeout=120)
+        try:
+            pkgs = {p["name"].lower(): p["version"] for p in json.loads(r.out)}
+        except (ValueError, KeyError, TypeError):
+            return False
+        gui = [n for n in ("opencv-python", "opencv-contrib-python") if n in pkgs]
+        if not gui:
+            return False
+        headless = "opencv-contrib-python-headless" if "opencv-contrib-python" in gui else "opencv-python-headless"
+        pip = ["python", "-m", "pip"]
+        self.docker.exec(container, [*pip, "uninstall", "-y", *gui, "opencv-python-headless", "opencv-contrib-python-headless"],
+                         timeout=PIP_TIMEOUT_S)
+        ok = any(self.docker.exec(container, [*pip, "install", "--progress-bar", "off", spec], timeout=PIP_TIMEOUT_S).ok
+                 for spec in (f"{headless}=={pkgs[gui[0]]}", headless))
+        if ok:
+            result.notes.append(f"replaced {', '.join(gui)} with {headless} (the same cv2 module without GUI system libraries)")
+        return ok
+
+    def _settle_imports(self, container: str, modules: list[str], allowed: set[str], gpu: bool,
+                        result: BuildResult) -> dict[str, str]:
+        """Before the image is saved, import what the smoke test will import and fix what can be fixed in place:
+        a module the code needs indirectly is installed, opencv's GUI build is swapped for the headless one.
+        Returns the imports that still fail ({} when all import, or when the check could not run)."""
+        failed: dict[str, str] = {}
+        for _ in range(3):
+            checked = self._check_imports(container, modules)
+            if checked is None:
+                return {}
+            failed = checked
+            if not failed:
+                return {}
+            acted = False
+            if missing := missing_python_modules(failed, allowed):
+                reqs, _ = to_requirements(missing)
+                installed, _ = self._install_inferred(container, reqs, gpu)
+                if installed:
+                    result.notes.append("installed modules the code needs indirectly: " + ", ".join(installed))
+                    acted = True
+            acted = self._swap_opencv(container, failed, result) or acted
+            if not acted:
+                break
+        return failed
+
     def _smoke_test(self, image: str, modules: list[str], result: BuildResult) -> bool:
+        self.docker.available(retries=6, delay_s=10)   # the engine is often still busy finishing the commit
         r = run_in_block(image, ["python", "-c", _SMOKE, *modules], None, None, limits=SMOKE_LIMITS, docker=self.docker)
         try:
             failed = json.loads(r.stdout.strip().splitlines()[-1]) if r.status == "ok" else {}
@@ -571,6 +649,20 @@ class ContainerBuilder:
             return []
 
     def build(self, req: BuildRequest) -> BuildResult:
+        result = self._build_once(req)
+        libs = missing_system_libraries(result.smoke.get("failed") or {})
+        slim = next((a["base_image"] for a in reversed(result.attempts) if a.get("ok")), "")
+        if result.status != "built" and libs and slim.endswith("-slim"):
+            full = slim[: -len("-slim")]
+            log.info("[%s] imports need %s; rebuilding on %s", req.block_id, ", ".join(libs), full)
+            first = result
+            result = self._build_once(req, base_override=full)
+            result.repairs.insert(0, f"rebuilt on {full}: the slim image lacks {', '.join(libs)}")
+            result.attempts = first.attempts + result.attempts
+            result.duration_s = round(first.duration_s + result.duration_s, 1)
+        return result
+
+    def _build_once(self, req: BuildRequest, base_override: str | None = None) -> BuildResult:
         t0 = time.monotonic()
         result = BuildResult(status="failed")
         if not self.docker.available(retries=3):
@@ -598,7 +690,7 @@ class ContainerBuilder:
                     result.notes.append(err)
                     return result
 
-                base = DEFAULT_BASE.replace(":3.11-", f":{env.python}-") if env.python else DEFAULT_BASE
+                base = base_override or (DEFAULT_BASE.replace(":3.11-", f":{env.python}-") if env.python else DEFAULT_BASE)
                 reqs, used = list(env.requirements), set()
                 proxy_url = f"http://{proxy}:3128"
                 mounts = [Mount(src, "/src"), Mount(TOOLS_DIR, "/are-tools")]
@@ -633,6 +725,15 @@ class ContainerBuilder:
                     return result
                 result.notes += [line[6:].strip() for line in install_log.splitlines() if line.startswith("[ARE] ")]
                 imports = self._infer_dependencies(builder, src, env, req.gpu, result)
+                smoke_modules = [*imports.packages, *core_modules(imports)]
+                if smoke_modules:
+                    still = self._settle_imports(builder, smoke_modules, set(imports.counts), req.gpu, result)
+                    if still and missing_system_libraries(still) and base.endswith("-slim"):
+                        # build() rebuilds on the full image; saving this one would be wasted
+                        result.smoke = {"modules": smoke_modules, "failed": still, "status": "before-commit"}
+                        result.notes.append("imports need system libraries the slim image lacks: "
+                                            + ", ".join(missing_system_libraries(still)))
+                        return result
                 if not req.gpu and self._cuda_libraries(builder):
                     result.notes.append(self._strip_cuda(builder))
 
@@ -661,7 +762,6 @@ class ContainerBuilder:
                     result.notes.append(f"docker commit failed: {c.err.strip()[:300]}")
                     return result
                 # An image whose core imports fail is not a usable block (e.g. the repo never declared torch)
-                smoke_modules = [*imports.packages, *core_modules(imports)]
                 if smoke_modules and not self._smoke_test(image, smoke_modules, result):
                     self.docker(["rmi", "-f", image], timeout=300)
                     return result
