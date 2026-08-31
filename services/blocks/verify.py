@@ -160,11 +160,14 @@ def _image_constant(path: Path) -> bool | None:
 
 
 def check_output(data_type: str, out: Path, port: str) -> str | None:
-    """None when the output exists and is not degenerate, else what is wrong."""
+    """None when the output exists and is not degenerate, else what is wrong. Finding nothing is a valid result for
+    detections (an empty table that has its columns) and masks (all background): synthetic input has no objects."""
     try:
         kind = adapter.port_kind(data_type)
         if kind == "table":
             df = adapter.read_table(out, port)
+            if df.empty and data_type == "Detections" and len(df.columns):
+                return None
             if df.empty:
                 return f"output '{port}' is an empty table"
             if df.isna().all().all():
@@ -178,7 +181,7 @@ def check_output(data_type: str, out: Path, port: str) -> str | None:
             return f"output '{port}' has only empty files"
         images = [p for p in files if p.suffix.lower() in IMAGE_SUFFIXES]
         verdicts = [v for v in (_image_constant(p) for p in images) if v is not None]
-        if verdicts and all(verdicts):
+        if verdicts and all(verdicts) and data_type != "LabelMap":
             return f"output '{port}' images are all a single value"
         return None
     except adapter.OutputMissing as e:
@@ -269,6 +272,45 @@ def copy_from_image(image: str, mapping: dict[str, tuple[str, str]], dest: Path,
 # Mean Dice against the authors' own ground-truth masks needed for "example" trust. It checks that the block segments
 # what the authors' data says is there; it is not the paper's reported score.
 TRUTH_MIN_DICE = 0.5
+# Detections: boxes match at IoU >= 0.4 (the threshold DeepForest and similar benchmarks use); precision and recall
+# against the authors' annotated boxes must both reach this floor.
+TRUTH_IOU = 0.4
+TRUTH_MIN_PR = 0.5
+BOX_COLS = ("xmin", "ymin", "xmax", "ymax")
+
+
+def match_boxes(pred: pd.DataFrame, truth: pd.DataFrame, iou_min: float = TRUTH_IOU) -> tuple[int, int, int]:
+    """(true positives, predictions, truth boxes): greedy one-to-one matching by IoU, per image when both name it."""
+    def iou(a, b) -> float:
+        w = min(a[2], b[2]) - max(a[0], b[0])
+        h = min(a[3], b[3]) - max(a[1], b[1])
+        inter = max(w, 0) * max(h, 0)
+        union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+        return inter / union if union > 0 else 0.0
+
+    def groups(df: pd.DataFrame) -> dict:
+        if "image_path" in pred.columns and "image_path" in truth.columns:
+            return {Path(str(k)).stem: g for k, g in df.groupby(df["image_path"].astype(str))}
+        return {"": df}
+    tp = 0
+    pg, tg = groups(pred), groups(truth)
+    for key, t in tg.items():
+        p = pg.get(key)
+        if p is None:
+            continue
+        tb = t[list(BOX_COLS)].astype(float).to_numpy()
+        pb = p.sort_values("score", ascending=False) if "score" in p.columns else p
+        pb = pb[list(BOX_COLS)].astype(float).to_numpy()
+        used: set[int] = set()
+        for box in pb:
+            best, best_j = 0.0, -1
+            for j, tbox in enumerate(tb):
+                if j not in used and (v := iou(box, tbox)) > best:
+                    best, best_j = v, j
+            if best >= iou_min:
+                used.add(best_j)
+                tp += 1
+    return tp, len(pred), len(truth)
 
 _DICE = r"""
 import json, sys
@@ -318,6 +360,29 @@ print(json.dumps(res))
 """
 
 
+def _box_truth_level(image: str, out: Path, truth: dict, work: Path, docker: DockerCLI | None) -> tuple[str, str, dict]:
+    """Detections against the authors' annotated boxes (a CSV with xmin, ymin, xmax, ymax[, image_path])."""
+    if not truth.get("path"):
+        return "ran", "box ground truth needs a CSV path", {}
+    err = copy_from_image(image, {"truth": (truth["path"], "files")}, work / "l1-truth", docker)
+    if err:
+        return "ran", err, {}
+    try:
+        want = pd.concat([pd.read_csv(f) for f in sorted((work / "l1-truth" / "truth").rglob("*.csv"))], ignore_index=True)
+        got = adapter.read_table(out, truth["output"])
+    except (ValueError, adapter.OutputMissing) as e:
+        return "fail", f"could not read the boxes: {e}", {}
+    missing = [c for c in BOX_COLS if c not in want.columns or c not in got.columns]
+    if missing:
+        return "fail", f"box columns missing: {missing}", {}
+    tp, n_pred, n_true = match_boxes(got, want)
+    precision, recall = (tp / n_pred if n_pred else 0.0), (tp / n_true if n_true else 0.0)
+    measured = {"precision": round(precision, 4), "recall": round(recall, 4), "predicted": n_pred, "annotated": n_true}
+    detail = (f"precision {precision:.3f}, recall {recall:.3f} at IoU {TRUTH_IOU} against the repository's {n_true} "
+              f"annotated boxes ({n_pred} predicted)")
+    return ("pass" if precision >= TRUTH_MIN_PR and recall >= TRUTH_MIN_PR else "fail"), detail, measured
+
+
 def needs_input(r: RunResult) -> str | None:
     """What the adapter said it needs (``NEEDS: ...`` and exit code 3), if that is why it stopped."""
     if r.exit_code != 3:
@@ -345,8 +410,11 @@ def dice_against_truth(image: str, seg_dir: Path, truth_dir: Path, key: str | No
         return {}, "the ground-truth comparison printed no result"
 
 
-def _truth_level(image: str, out: Path, truth: dict, work: Path, docker: DockerCLI | None) -> tuple[str, str, dict]:
+def _truth_level(image: str, out: Path, truth: dict, work: Path, docker: DockerCLI | None,
+                 out_type: str | None = None) -> tuple[str, str, dict]:
     """(status, detail, measured) of the ground-truth check: pass, fail, or ran when it could not be computed."""
+    if out_type and adapter.port_kind(out_type) == "table":
+        return _box_truth_level(image, out, truth, work, docker)
     if truth.get("input"):
         truth_dir = work / "l1-inputs" / truth["input"]
     else:
@@ -443,7 +511,8 @@ def verify(image: str, code: str, inputs: list[dict], outputs: list[dict], param
             problems += diffs
             status = "fail" if diffs else "pass"
     if not problems and truth:
-        status, truth_detail, measured = _truth_level(image, out, truth, work, docker)
+        status, truth_detail, measured = _truth_level(image, out, truth, work, docker,
+                                                      next((o["type"] for o in outputs if o["name"] == truth["output"]), None))
         if status == "fail":
             problems.append(truth_detail)
     level = {"level": "L1", "status": status, "detail": "; ".join(problems)[:1500] or truth_detail or

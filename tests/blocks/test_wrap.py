@@ -152,11 +152,17 @@ def test_check_output_catches_missing_and_degenerate(tmp_path):
     assert "wrote no files" in verify.check_output("LabelMap", out, "mask")
     (out / "mask").mkdir(parents=True)
     Image.new("L", (8, 8), 0).save(out / "mask" / "a.png")
-    assert "single value" in verify.check_output("LabelMap", out, "mask")
-    Image.fromarray(np.eye(8, dtype=np.uint8) * 255).save(out / "mask" / "b.png")
-    assert verify.check_output("LabelMap", out, "mask") is None
+    assert verify.check_output("LabelMap", out, "mask") is None      # all background: nothing found is a valid mask
+    (out / "render").mkdir()
+    Image.new("RGB", (8, 8), (40, 40, 40)).save(out / "render" / "a.png")
+    assert "single value" in verify.check_output("Image2D", out, "render")
+    Image.fromarray(np.eye(8, dtype=np.uint8) * 255).convert("RGB").save(out / "render" / "b.png")
+    assert verify.check_output("Image2D", out, "render") is None
     pd.DataFrame({"a": [None, None]}).to_csv(out / "stats.csv", index=False)
     assert "only missing values" in verify.check_output("Table", out, "stats")
+    pd.DataFrame(columns=["xmin", "ymin", "xmax", "ymax", "score"]).to_csv(out / "boxes.csv", index=False)
+    assert verify.check_output("Detections", out, "boxes") is None     # no objects in the image
+    assert "empty table" in verify.check_output("Table", out, "boxes")
 
 
 # ─── verification and the wrap loop ───────────────────────────────────────────
@@ -185,7 +191,7 @@ def test_output_that_contradicts_the_ground_truth_is_unverified(sandbox, monkeyp
     v = verify.verify("are-block/x:1", p["adapter"], p["inputs"], p["outputs"], {"threshold": 50}, sandbox / "w", p["example"])
     assert (v.levels[1]["status"], v.trust) == ("fail", "unverified") and "mean Dice 0.000" in v.levels[1]["detail"]
     _, problems = wrap.check_proposal(proposal(example={"inputs": {"image": "a.png"}, "truth": {"output": "image", "path": "m.png"}}))
-    assert problems == ["example.truth needs a mask output port and either an example input port or a path"]
+    assert problems == ["example.truth needs a mask or Detections output port and either an example input port or a path"]
 
 
 def test_wrap_does_not_register_a_block_that_contradicts_the_ground_truth(sandbox, registry, monkeypatch):
@@ -387,3 +393,11 @@ def test_dice_never_scores_the_ground_truth_an_output_passes_along(sandbox):
     np.savez(sandbox / "truth" / "case1.npz", imgs=gt * 100, gts=gt)
     per, err = verify.dice_against_truth("img", sandbox / "seg", sandbox / "truth", "gts", sandbox / "d")
     assert err is None and per == {"case1.npz": 0.6667}
+
+
+def test_detections_are_matched_to_the_authors_boxes():
+    truth = pd.DataFrame({"xmin": [0, 50, 100], "ymin": [0, 50, 100], "xmax": [10, 60, 110], "ymax": [10, 60, 110], "image_path": "a.png"})
+    pred = pd.DataFrame({"xmin": [1, 50, 300, 0], "ymin": [0, 51, 300, 0], "xmax": [11, 60, 310, 10], "ymax": [10, 61, 310, 10],
+                         "score": [0.9, 0.8, 0.7, 0.6], "image_path": "/data/a.png"})
+    # two true positives; the duplicate of the first box and the far box are false positives; one tree is missed
+    assert verify.match_boxes(pred, truth) == (2, 4, 3)

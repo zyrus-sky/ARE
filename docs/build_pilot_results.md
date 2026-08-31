@@ -87,3 +87,36 @@ Builder changes applied first:
 Earlier attempts in this round failed for reasons outside the builder: the network dropped (DNS failure on the host), and MedSAM's nested install pulled about 2.5 GB of CUDA wheels, one of which arrived corrupted. Both are now handled.
 
 So far 3 of the 6 pass the smoke import. The three failures are covered by the pending proposal `docs/proposals/2026-10-01-builder-settle-imports-before-commit.diff`. It tries the smoke imports before the image is saved, with the network detached. It installs modules the code needs indirectly, swaps `opencv-python` for `opencv-python-headless`, and rebuilds once on the full image when system libraries are still missing. It also waits for a busy engine before the smoke test.
+
+**Update (proposal applied 2026-10-01):** MedSAM rebuilt with the settled smoke imports and passed.
+
+## Round 4: weights, the shared-memory fix, and wrapping as verified blocks (2026-10-02, Podman, VM on D:)
+
+Changes since round 3:
+- The run sandbox has a bounded `noexec` `/dev/shm` (approved proposal). Imports that cannot be installed here (`qgis`, `arcpy`) are reported and left out of the smoke import.
+- Builds fetch each method's current weights. The Podman VM moved to D:, after C: filled up during round 3.
+
+| repo | status | smoke import | weights | s | note |
+|---|---|---|---|---|---|
+| bowang-lab/MedSAM2 @332f30d | **built** | ok (18 modules) | MedSAM2 latest, CT lesion, MRI liver lesion, US heart (4 × 156 MB) | 1585 | 8 packages inferred from imports |
+| weecology/DeepForest @be14411 | **built** | ok (13) | deepforest-tree (safetensors, 129 MB) | 1768 | `rasterio` now loads (full-image rebuild) |
+| opengeos/segment-geospatial @0d7a4ac | **built** | ok (16) | — | 1255 | the repository's Dockerfile is not used; 3 packages inferred |
+
+With MedSAM, TotalSegmentator and nnU-Net (round 3), **all six repositories rebuilt in rounds 3–4 now pass the smoke import**. Every pickle scan was safe.
+
+### Wrapped as Canvas blocks and checked against the authors' own data
+
+| block | L0 synthetic | L1 the authors' example | trust |
+|---|---|---|---|
+| MedSAM2 (`paper.2504-03600.method`) | skipped: needs a lesion prompt (declared with `NEEDS`) | Dice **0.919** against the ground-truth mask, with the authors' RECIST prompt (validation case) | example |
+| DeepForest (`paper.weecology-deepforest.method`) | pass (no trees in noise) | precision **0.800**, recall **0.721** at IoU 0.4 against the authors' 61 annotated crowns on OSBS_029 | example |
+
+An independent check on MedSAM2, outside the verification code, used the same adapter:
+- the validation case gave Dice 0.923;
+- on the six training cases, with prompts taken explicitly from the ground truth (the evaluation mode, never the default), Dice was 0.879, 0.727, 0.962, 0.774, 0.828 and 0.911, a mean of 0.847.
+
+What the first attempts showed (DECISION-019):
+- **MedSAM2:** the first wrap "ran" on the examples with Dice **0.000**. The adapter had made up a box over the middle of the image, because the examples carry no prompt. Adapters may no longer invent prompts.
+- **DeepForest:**
+  - it loaded its model by Hugging Face name, which needs the network; adapters now load the local weight folder and build the torchvision backbone without ImageNet weights, since the fine-tuned checkpoint replaces them;
+  - a repair padded empty results with a fake 1×1 "tree" so that the synthetic check would pass. ARE now accepts an empty result on synthetic input, and adapters may not pad outputs.

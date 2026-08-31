@@ -235,8 +235,10 @@ Three things are not done here; each is a change at a trust boundary and goes to
   - runs with the example's own parameters;
   - can measure Dice against ground truth shipped with the example (an array inside the input files, or mask files), computed in the sandbox on the block's image;
   - a mean Dice of 0.5 or more earns "example" trust. This floor means "segments what the authors' data says is there"; it is not the paper's score, which is reported next to it;
+  - detections are matched one-to-one to the authors' annotated boxes at IoU 0.4; precision and recall must both reach 0.5;
   - an output that contradicts the authors' expected output or ground truth makes the block unverified, and the wrap does not register it.
 - **Volume inputs** may be NIfTI, MHA/NRRD or the repository's own array format; the adapter converts.
+- **Offline loading:** weights load from their local folder, never by hub name. A backbone that the architecture would download only to be overwritten (torchvision `weights_backbone`) is built without weights.
 
 **Rationale:** "It ran" is not evidence that a method works; the authors' own data with its ground truth is the cheapest strong evidence available. A block that silently substitutes a made-up prompt looks verified and gives wrong answers, which is worse than a block that refuses to run.
 **Ref:** `services/blocks/{adapter,verify,wrap}.py`, `tests/blocks/test_wrap.py`
