@@ -1,0 +1,115 @@
+version: "3.8"
+
+# Apache Superset sidecar for ARE — Agentic Research Engine
+# --------------------------------------------------------
+# Usage:
+#   docker compose -f services/superset/docker-compose.yml up -d
+#
+# Superset UI:  http://localhost:8088  (admin / admin)
+# REST API:     http://localhost:8088/api/v1/
+#
+# Environment overrides (set in your .env or shell):
+#   SUPERSET_SECRET_KEY   — signing key for Flask sessions
+#   SUPERSET_ADMIN_USER   — admin username (default: admin)
+#   SUPERSET_ADMIN_PASS   — admin password (default: admin)
+#   GUEST_TOKEN_JWT_SECRET — used to sign guest embed tokens
+
+x-superset-common: &superset-common
+  image: apache/superset:4.0.2
+  restart: unless-stopped
+  depends_on:
+    superset-db:
+      condition: service_healthy
+    superset-redis:
+      condition: service_started
+  environment:
+    SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-are-superset-secret-change-in-prod}
+    SUPERSET_ADMIN_USER: ${SUPERSET_ADMIN_USER:-admin}
+    SUPERSET_ADMIN_PASS: ${SUPERSET_ADMIN_PASS:-admin}
+    GUEST_TOKEN_JWT_SECRET: ${GUEST_TOKEN_JWT_SECRET:-are-guest-jwt-secret-change-in-prod}
+    DATABASE_URL: postgresql+psycopg2://superset:superset@superset-db:5432/superset
+    REDIS_URL: redis://superset-redis:6379/0
+    SUPERSET_CONFIG_PATH: /app/superset_config.py
+    PYTHONPATH: /app
+  volumes:
+    - ./superset_config.py:/app/superset_config.py:ro
+    - superset-home:/app/superset_home
+
+services:
+  # --------------------------------------------------------------------------
+  # Superset metadata database (PostgreSQL)
+  # --------------------------------------------------------------------------
+  superset-db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: superset
+      POSTGRES_PASSWORD: superset
+      POSTGRES_DB: superset
+    volumes:
+      - superset-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U superset"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # --------------------------------------------------------------------------
+  # Redis cache & Celery message broker
+  # --------------------------------------------------------------------------
+  superset-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - superset-redis-data:/data
+
+  # --------------------------------------------------------------------------
+  # Superset init — creates DB schema, admin user, and example data
+  # --------------------------------------------------------------------------
+  superset-init:
+    <<: *superset-common
+    command: >
+      bash -c "
+        superset db upgrade &&
+        superset fab create-admin
+          --username $${SUPERSET_ADMIN_USER:-admin}
+          --firstname ARE
+          --lastname Admin
+          --email admin@are.local
+          --password $${SUPERSET_ADMIN_PASS:-admin} 2>/dev/null || true &&
+        superset init
+      "
+    restart: "no"
+
+  # --------------------------------------------------------------------------
+  # Superset application server (gunicorn)
+  # --------------------------------------------------------------------------
+  superset-app:
+    <<: *superset-common
+    ports:
+      - "8088:8088"
+    command: gunicorn --bind 0.0.0.0:8088 --workers 4 --timeout 120 --worker-class gevent "superset.app:create_app()"
+    depends_on:
+      superset-db:
+        condition: service_healthy
+      superset-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8088/api/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # --------------------------------------------------------------------------
+  # Celery worker — async queries & scheduled reports
+  # --------------------------------------------------------------------------
+  superset-worker:
+    <<: *superset-common
+    command: celery --app=superset.tasks.celery_app:app worker --loglevel=warn --concurrency 4
+
+volumes:
+  superset-pgdata:
+  superset-redis-data:
+  superset-home:

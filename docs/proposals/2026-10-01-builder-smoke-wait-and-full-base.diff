@@ -1,0 +1,85 @@
+# Superseded by 2026-10-01-builder-settle-imports-before-commit.diff (not applied).
+diff --git a/services/sandbox/container/builder.py b/services/sandbox/container/builder.py
+index 0bb60a7..4dce3e6 100644
+--- a/services/sandbox/container/builder.py
++++ b/services/sandbox/container/builder.py
+@@ -291,6 +291,14 @@ _DOWNLOAD_FAILED_RE = re.compile(r"DO NOT MATCH THE HASHES|IncompleteRead|Connec
+                                  r"ReadTimeoutError|Read timed out|ProtocolError")
+ 
+ 
++_MISSING_LIB_RE = re.compile(r"(lib[\w.+-]+\.so[\w.]*): cannot open shared object file")
++
++
++def missing_system_libraries(failed_imports: dict[str, str]) -> list[str]:
++    """Shared libraries named by the smoke test's import errors (e.g. rasterio → libexpat.so.1)."""
++    return sorted({lib for err in failed_imports.values() for lib in _MISSING_LIB_RE.findall(str(err))})
++
++
+ def propose_repair(log_text: str, reqs: list[str], base: str, used: set[str]) -> tuple[str, list[str], str] | None:
+     """Return (description, new_requirements, new_base) or None when no rule applies."""
+     if _DOWNLOAD_FAILED_RE.search(log_text) and "retry-download" not in used:
+@@ -528,6 +536,7 @@ class ContainerBuilder:
+         return imports
+ 
+     def _smoke_test(self, image: str, modules: list[str], result: BuildResult) -> bool:
++        self.docker.available(retries=6, delay_s=10)   # the engine is often still busy finishing the commit
+         r = run_in_block(image, ["python", "-c", _SMOKE, *modules], None, None, limits=SMOKE_LIMITS, docker=self.docker)
+         try:
+             failed = json.loads(r.stdout.strip().splitlines()[-1]) if r.status == "ok" else {}
+@@ -571,6 +580,20 @@ class ContainerBuilder:
+             return []
+ 
+     def build(self, req: BuildRequest) -> BuildResult:
++        result = self._build_once(req)
++        libs = missing_system_libraries(result.smoke.get("failed") or {})
++        slim = next((a["base_image"] for a in reversed(result.attempts) if a.get("ok")), "")
++        if result.status != "built" and libs and slim.endswith("-slim"):
++            full = slim[: -len("-slim")]
++            log.info("[%s] smoke test needs %s; rebuilding on %s", req.block_id, ", ".join(libs), full)
++            first = result
++            result = self._build_once(req, base_override=full)
++            result.repairs.insert(0, f"rebuilt on {full}: the slim image lacks {', '.join(libs)}")
++            result.attempts = first.attempts + result.attempts
++            result.duration_s = round(first.duration_s + result.duration_s, 1)
++        return result
++
++    def _build_once(self, req: BuildRequest, base_override: str | None = None) -> BuildResult:
+         t0 = time.monotonic()
+         result = BuildResult(status="failed")
+         if not self.docker.available(retries=3):
+@@ -598,7 +621,7 @@ class ContainerBuilder:
+                     result.notes.append(err)
+                     return result
+ 
+-                base = DEFAULT_BASE.replace(":3.11-", f":{env.python}-") if env.python else DEFAULT_BASE
++                base = base_override or (DEFAULT_BASE.replace(":3.11-", f":{env.python}-") if env.python else DEFAULT_BASE)
+                 reqs, used = list(env.requirements), set()
+                 proxy_url = f"http://{proxy}:3128"
+                 mounts = [Mount(src, "/src"), Mount(TOOLS_DIR, "/are-tools")]
+diff --git a/tests/sandbox-security/test_container_policy.py b/tests/sandbox-security/test_container_policy.py
+index 7aab9c7..dac22ab 100644
+--- a/tests/sandbox-security/test_container_policy.py
++++ b/tests/sandbox-security/test_container_policy.py
+@@ -10,7 +10,7 @@ from pathlib import Path
+ import pytest
+ 
+ from services.sandbox.container import policy
+-from services.sandbox.container.builder import EnvSpec, detect_env, propose_repair
++from services.sandbox.container.builder import EnvSpec, detect_env, missing_system_libraries, propose_repair
+ from services.sandbox.container.tools import picklescan, proxy
+ 
+ 
+@@ -162,6 +162,13 @@ def test_repair_retries_a_corrupted_download_once():
+     assert propose_repair(log, ["a"], "python:3.11-slim", used) is None
+ 
+ 
++def test_missing_system_libraries_from_smoke_errors():
++    failed = {"rasterio": "ImportError: libexpat.so.1: cannot open shared object file: No such file or directory",
++              "cv2": "ImportError: libGL.so.1: cannot open shared object file", "x": "ModuleNotFoundError: No module named 'x'"}
++    assert missing_system_libraries(failed) == ["libGL.so.1", "libexpat.so.1"]
++    assert missing_system_libraries({}) == []
++
++
+ def test_repairs_never_touch_repository_code():
+     # The only outputs are a new requirements list and a base image name
+     out = propose_repair("No matching distribution found for foo==9.9 ", ["foo==9.9"], "python:3.11-slim", set())

@@ -1,0 +1,290 @@
+diff --git a/services/sandbox/container/builder.py b/services/sandbox/container/builder.py
+index 0bb60a7..6bf242a 100644
+--- a/services/sandbox/container/builder.py
++++ b/services/sandbox/container/builder.py
+@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field
+ from pathlib import Path
+ 
+ from services.sandbox.container import policy
+-from services.sandbox.container.deps import core_modules, scan_imports, to_requirements
++from services.sandbox.container.deps import IMPORT_TO_PYPI, core_modules, scan_imports, to_requirements
+ from services.sandbox.container.policy import Mount
+ from services.sandbox.container.runner import run_in_block
+ from services.sandbox.container.runtime import DockerCLI
+@@ -291,6 +291,22 @@ _DOWNLOAD_FAILED_RE = re.compile(r"DO NOT MATCH THE HASHES|IncompleteRead|Connec
+                                  r"ReadTimeoutError|Read timed out|ProtocolError")
+ 
+ 
++_MISSING_LIB_RE = re.compile(r"(lib[\w.+-]+\.so[\w.]*): cannot open shared object file")
++_NO_MODULE_RE = re.compile(r"No module named '([^']+)'")
++
++
++def missing_system_libraries(failed_imports: dict[str, str]) -> list[str]:
++    """Shared libraries named by import errors (e.g. rasterio → libexpat.so.1)."""
++    return sorted({lib for err in failed_imports.values() for lib in _MISSING_LIB_RE.findall(str(err))})
++
++
++def missing_python_modules(failed_imports: dict[str, str], allowed: set[str]) -> list[str]:
++    """Top-level modules named by ``No module named`` errors that may be installed: only names the repository imports
++    itself or that have a known PyPI mapping, never an arbitrary name from an error message (no guessing on PyPI)."""
++    names = {m.group(1).split(".")[0] for err in failed_imports.values() for m in _NO_MODULE_RE.finditer(str(err))}
++    return sorted(n for n in names if n in allowed or IMPORT_TO_PYPI.get(n))
++
++
+ def propose_repair(log_text: str, reqs: list[str], base: str, used: set[str]) -> tuple[str, list[str], str] | None:
+     """Return (description, new_requirements, new_base) or None when no rule applies."""
+     if _DOWNLOAD_FAILED_RE.search(log_text) and "retry-download" not in used:
+@@ -527,7 +543,69 @@ class ContainerBuilder:
+             result.notes.append("imported modules that need system libraries or CUDA (not installed): " + ", ".join(unavailable))
+         return imports
+ 
++    def _check_imports(self, container: str, modules: list[str]) -> dict[str, str] | None:
++        """Import ``modules`` in the build container with its network detached, as the run sandbox would.
++        None when the container could not be isolated (the post-build smoke test still runs)."""
++        if not self.docker(["network", "disconnect", BUILD_NETWORK, container], timeout=60).ok:
++            return None
++        try:
++            r = self.docker.exec(container, ["python", "-c", _SMOKE, *modules], timeout=600, workdir="/opt/block/src")
++            try:
++                return json.loads(r.out.strip().splitlines()[-1])
++            except (ValueError, IndexError):
++                return None
++        finally:
++            self.docker(["network", "connect", BUILD_NETWORK, container], timeout=60)
++
++    def _swap_opencv(self, container: str, failed: dict[str, str], result: BuildResult) -> bool:
++        """cv2 failing on a missing GUI library: the headless build is the same module without X11/OpenGL."""
++        if not any(_MISSING_LIB_RE.search(str(e)) and ("cv2" in m or "cv2" in str(e)) for m, e in failed.items()):
++            return False
++        r = self.docker.exec(container, ["python", "-m", "pip", "list", "--format", "json"], timeout=120)
++        try:
++            pkgs = {p["name"].lower(): p["version"] for p in json.loads(r.out)}
++        except (ValueError, KeyError, TypeError):
++            return False
++        gui = [n for n in ("opencv-python", "opencv-contrib-python") if n in pkgs]
++        if not gui:
++            return False
++        headless = "opencv-contrib-python-headless" if "opencv-contrib-python" in gui else "opencv-python-headless"
++        pip = ["python", "-m", "pip"]
++        self.docker.exec(container, [*pip, "uninstall", "-y", *gui, "opencv-python-headless", "opencv-contrib-python-headless"],
++                         timeout=PIP_TIMEOUT_S)
++        ok = any(self.docker.exec(container, [*pip, "install", "--progress-bar", "off", spec], timeout=PIP_TIMEOUT_S).ok
++                 for spec in (f"{headless}=={pkgs[gui[0]]}", headless))
++        if ok:
++            result.notes.append(f"replaced {', '.join(gui)} with {headless} (the same cv2 module without GUI system libraries)")
++        return ok
++
++    def _settle_imports(self, container: str, modules: list[str], allowed: set[str], gpu: bool,
++                        result: BuildResult) -> dict[str, str]:
++        """Before the image is saved, import what the smoke test will import and fix what can be fixed in place:
++        a module the code needs indirectly is installed, opencv's GUI build is swapped for the headless one.
++        Returns the imports that still fail ({} when all import, or when the check could not run)."""
++        failed: dict[str, str] = {}
++        for _ in range(3):
++            checked = self._check_imports(container, modules)
++            if checked is None:
++                return {}
++            failed = checked
++            if not failed:
++                return {}
++            acted = False
++            if missing := missing_python_modules(failed, allowed):
++                reqs, _ = to_requirements(missing)
++                installed, _ = self._install_inferred(container, reqs, gpu)
++                if installed:
++                    result.notes.append("installed modules the code needs indirectly: " + ", ".join(installed))
++                    acted = True
++            acted = self._swap_opencv(container, failed, result) or acted
++            if not acted:
++                break
++        return failed
++
+     def _smoke_test(self, image: str, modules: list[str], result: BuildResult) -> bool:
++        self.docker.available(retries=6, delay_s=10)   # the engine is often still busy finishing the commit
+         r = run_in_block(image, ["python", "-c", _SMOKE, *modules], None, None, limits=SMOKE_LIMITS, docker=self.docker)
+         try:
+             failed = json.loads(r.stdout.strip().splitlines()[-1]) if r.status == "ok" else {}
+@@ -571,6 +649,20 @@ class ContainerBuilder:
+             return []
+ 
+     def build(self, req: BuildRequest) -> BuildResult:
++        result = self._build_once(req)
++        libs = missing_system_libraries(result.smoke.get("failed") or {})
++        slim = next((a["base_image"] for a in reversed(result.attempts) if a.get("ok")), "")
++        if result.status != "built" and libs and slim.endswith("-slim"):
++            full = slim[: -len("-slim")]
++            log.info("[%s] imports need %s; rebuilding on %s", req.block_id, ", ".join(libs), full)
++            first = result
++            result = self._build_once(req, base_override=full)
++            result.repairs.insert(0, f"rebuilt on {full}: the slim image lacks {', '.join(libs)}")
++            result.attempts = first.attempts + result.attempts
++            result.duration_s = round(first.duration_s + result.duration_s, 1)
++        return result
++
++    def _build_once(self, req: BuildRequest, base_override: str | None = None) -> BuildResult:
+         t0 = time.monotonic()
+         result = BuildResult(status="failed")
+         if not self.docker.available(retries=3):
+@@ -598,7 +690,7 @@ class ContainerBuilder:
+                     result.notes.append(err)
+                     return result
+ 
+-                base = DEFAULT_BASE.replace(":3.11-", f":{env.python}-") if env.python else DEFAULT_BASE
++                base = base_override or (DEFAULT_BASE.replace(":3.11-", f":{env.python}-") if env.python else DEFAULT_BASE)
+                 reqs, used = list(env.requirements), set()
+                 proxy_url = f"http://{proxy}:3128"
+                 mounts = [Mount(src, "/src"), Mount(TOOLS_DIR, "/are-tools")]
+@@ -633,6 +725,15 @@ class ContainerBuilder:
+                     return result
+                 result.notes += [line[6:].strip() for line in install_log.splitlines() if line.startswith("[ARE] ")]
+                 imports = self._infer_dependencies(builder, src, env, req.gpu, result)
++                smoke_modules = [*imports.packages, *core_modules(imports)]
++                if smoke_modules:
++                    still = self._settle_imports(builder, smoke_modules, set(imports.counts), req.gpu, result)
++                    if still and missing_system_libraries(still) and base.endswith("-slim"):
++                        # build() rebuilds on the full image; saving this one would be wasted
++                        result.smoke = {"modules": smoke_modules, "failed": still, "status": "before-commit"}
++                        result.notes.append("imports need system libraries the slim image lacks: "
++                                            + ", ".join(missing_system_libraries(still)))
++                        return result
+                 if not req.gpu and self._cuda_libraries(builder):
+                     result.notes.append(self._strip_cuda(builder))
+ 
+@@ -661,7 +762,6 @@ class ContainerBuilder:
+                     result.notes.append(f"docker commit failed: {c.err.strip()[:300]}")
+                     return result
+                 # An image whose core imports fail is not a usable block (e.g. the repo never declared torch)
+-                smoke_modules = [*imports.packages, *core_modules(imports)]
+                 if smoke_modules and not self._smoke_test(image, smoke_modules, result):
+                     self.docker(["rmi", "-f", image], timeout=300)
+                     return result
+diff --git a/services/sandbox/container/deps.py b/services/sandbox/container/deps.py
+index 0a3ee08..813e273 100644
+--- a/services/sandbox/container/deps.py
++++ b/services/sandbox/container/deps.py
+@@ -59,6 +59,7 @@ class ImportScan:
+     entry: set[str] = field(default_factory=set)       # third-party modules imported by entry-like files
+     local: set[str] = field(default_factory=set)       # top-level names the repository provides itself
+     packages: list[str] = field(default_factory=list)  # root-level packages (directories with __init__.py)
++    package_imports: set[str] = field(default_factory=set)  # third-party modules the packages import at module level
+     files: int = 0
+ 
+ 
+@@ -76,6 +77,23 @@ def _py_files(src: Path) -> list[Path]:
+     return out
+ 
+ 
++def _module_level_imports(tree: ast.Module) -> set[str]:
++    """Imports that run when the module is imported: not those inside functions or classes."""
++    mods: set[str] = set()
++    stack = list(tree.body)
++    while stack:
++        node = stack.pop()
++        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
++            continue
++        if isinstance(node, ast.Import):
++            mods.update(a.name.split(".")[0] for a in node.names)
++        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
++            mods.add(node.module.split(".")[0])
++        else:
++            stack.extend(ast.iter_child_nodes(node))
++    return mods
++
++
+ def scan_imports(src: Path) -> ImportScan:
+     scan = ImportScan()
+     files = _py_files(src)
+@@ -104,6 +122,8 @@ def scan_imports(src: Path) -> ImportScan:
+         rel = p.relative_to(src).parts
+         non_core = any(part.lower() in NON_CORE_DIRS for part in rel[:-1])
+         scan.counts.update(third)
++        if rel[0] in scan.packages:   # importing the package (as the smoke test does) may run this file
++            scan.package_imports.update(m for m in _module_level_imports(tree) if m in third)
+         if not non_core:
+             scan.core_counts.update(third)
+             if ENTRY_RE.search(p.stem) and len(rel) <= MAX_ENTRY_DEPTH:
+@@ -122,9 +142,10 @@ def to_requirements(modules: list[str] | set[str]) -> tuple[list[str], list[str]
+ 
+ def core_modules(scan: ImportScan) -> list[str]:
+     """Modules the smoke test must be able to import: everything entry-like files import, plus modules used across
+-    the codebase (≥2 files and ≥10% of files). Rarely used optional imports (a logger in one script) are left out."""
++    the codebase (≥2 files and ≥10% of files), plus what the repository's own packages import at module level (the
++    smoke test imports those packages). Rarely used optional imports (a logger in one script) are left out."""
+     threshold = max(2, scan.files // 10)
+     common = {m for m, n in scan.core_counts.items() if n >= threshold}
+-    core = (scan.entry | common) - {m for m, v in IMPORT_TO_PYPI.items() if v is None}
++    core = (scan.entry | common | scan.package_imports) - {m for m, v in IMPORT_TO_PYPI.items() if v is None}
+     ranked = sorted(core, key=lambda m: (-scan.counts[m], m))
+     return ranked[:MAX_SMOKE_MODULES]
+diff --git a/services/sandbox/container/runtime.py b/services/sandbox/container/runtime.py
+index cd682b7..ced8ade 100644
+--- a/services/sandbox/container/runtime.py
++++ b/services/sandbox/container/runtime.py
+@@ -136,6 +136,7 @@ class DockerCLI:
+                 time.sleep(delay_s)
+ 
+     def exec(self, container: str, cmd: list[str], timeout: float = 600, user: str | None = None,
+-             env: dict[str, str] | None = None) -> Result:
++             env: dict[str, str] | None = None, workdir: str | None = None) -> Result:
+         env_args = [a for k, v in (env or {}).items() for a in ("--env", f"{k}={v}")]
+-        return self(["exec", *(["--user", user] if user else []), *env_args, container, *cmd], timeout=timeout)
++        return self(["exec", *(["--user", user] if user else []), *(["--workdir", workdir] if workdir else []),
++                     *env_args, container, *cmd], timeout=timeout)
+diff --git a/tests/sandbox-security/test_container_policy.py b/tests/sandbox-security/test_container_policy.py
+index 7aab9c7..dd7cb34 100644
+--- a/tests/sandbox-security/test_container_policy.py
++++ b/tests/sandbox-security/test_container_policy.py
+@@ -10,7 +10,8 @@ from pathlib import Path
+ import pytest
+ 
+ from services.sandbox.container import policy
+-from services.sandbox.container.builder import EnvSpec, detect_env, propose_repair
++from services.sandbox.container.builder import (EnvSpec, detect_env, missing_python_modules, missing_system_libraries,
++                                                propose_repair)
+ from services.sandbox.container.tools import picklescan, proxy
+ 
+ 
+@@ -162,6 +163,17 @@ def test_repair_retries_a_corrupted_download_once():
+     assert propose_repair(log, ["a"], "python:3.11-slim", used) is None
+ 
+ 
++def test_import_errors_name_libraries_and_installable_modules_only():
++    failed = {"rasterio": "ImportError: libexpat.so.1: cannot open shared object file: No such file or directory",
++              "cv2": "ImportError: libGL.so.1: cannot open shared object file",
++              "segment_anything": "ModuleNotFoundError: No module named 'torchvision'",
++              "pkg": "ModuleNotFoundError: No module named 'totally_unknown_name.sub'"}
++    assert missing_system_libraries(failed) == ["libGL.so.1", "libexpat.so.1"]
++    assert missing_python_modules(failed, allowed=set()) == ["torchvision"]           # known mapping only
++    assert missing_python_modules(failed, allowed={"totally_unknown_name"}) == ["torchvision", "totally_unknown_name"]
++    assert missing_system_libraries({}) == [] and missing_python_modules({}, set()) == []
++
++
+ def test_repairs_never_touch_repository_code():
+     # The only outputs are a new requirements list and a base image name
+     out = propose_repair("No matching distribution found for foo==9.9 ", ["foo==9.9"], "python:3.11-slim", set())
+@@ -216,6 +228,7 @@ def test_import_scan_separates_local_stdlib_and_third_party(tmp_path):
+     scan = scan_imports(tmp_path)
+     assert set(scan.counts) == {"torch", "numpy", "cv2", "PIL", "wandb"}       # no stdlib, local or test-only imports
+     assert scan.entry == {"cv2", "PIL"} and scan.packages == ["mypkg"]
++    assert scan.package_imports == set()
+     assert set(core_modules(scan)) == {"torch", "cv2", "PIL"}                  # wandb: one non-entry file only
+     reqs, skipped = to_requirements({"cv2", "PIL", "sklearn", "osgeo", "some_pkg"})
+     assert set(reqs) == {"opencv-python-headless", "pillow", "scikit-learn", "some-pkg"} and skipped == ["osgeo"]
+@@ -271,3 +284,17 @@ def test_comparison_folders_do_not_drive_dependency_inference(tmp_path):
+     scan = scan_imports(tmp_path)
+     assert {"nnunetv2", "transformers", "modal"} <= set(scan.counts)       # still visible for repos that declare nothing
+     assert set(core_modules(scan)) == {"torch", "numpy"}
++
++
++def test_package_module_level_imports_reach_the_smoke_set(tmp_path):
++    from services.sandbox.container.deps import core_modules, scan_imports
++    pkg = tmp_path / "segment_anything"
++    (pkg / "utils").mkdir(parents=True)
++    (pkg / "__init__.py").write_text("from .build import build\n")
++    (pkg / "build.py").write_text("import torch\n\ndef build():\n    import pycocotools\n")   # function-level: optional
++    (pkg / "utils" / "transforms.py").write_text("from torchvision.transforms.functional import resize\n")
++    for i in range(30):   # a big repo, so two files are below the "used across the codebase" threshold
++        (tmp_path / f"script_{i}.py").write_text("import numpy\n")
++    scan = scan_imports(tmp_path)
++    assert scan.package_imports == {"torch", "torchvision"}
++    assert {"torch", "torchvision"} <= set(core_modules(scan)) and "pycocotools" not in core_modules(scan)

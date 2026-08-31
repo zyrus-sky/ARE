@@ -1,0 +1,3 @@
+id,title,type,url_or_path,tags,description
+kb001,"Global Land-Use Change Dataset 2020-2025","dataset","https://example.org/landuse2025","landuse;satellite;change-detection","Annual land-use classification rasters for change-detection workflows."
+kb002,"Pollutant Dispersion Modeling Primer","paper","local_refs/dispersion_primer.pdf","pollution;simulation;methodology","Reference methodology for the dispersion simulation tool bundled with this plugin."

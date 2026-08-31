@@ -1,0 +1,187 @@
+import { useEffect, useState } from 'react';
+import { Plus, X } from 'lucide-react';
+import type { ColumnInfo, DatasetInfo } from '../../../../../packages/types/src/dataset';
+import { input, label as labelStyle } from '../data-sources/styles';
+import type { ParamSpec } from './flowApi';
+
+const OPS = [['eq', '='], ['ne', '≠'], ['lt', '<'], ['le', '≤'], ['gt', '>'], ['ge', '≥'], ['contains', 'contains'], ['in', 'in list'],
+  ['not_in', 'not in list'], ['is_null', 'is empty'], ['not_null', 'is not empty']] as const;
+const AGG_FNS = ['count', 'count_distinct', 'sum', 'avg', 'min', 'max', 'median', 'stddev', 'first', 'last', 'list'];
+const small: React.CSSProperties = { ...input, padding: '4px 6px', fontSize: 11.5 };
+const iconBtn: React.CSSProperties = { display: 'inline-flex', padding: 3, border: 'none', background: 'transparent', color: 'rgba(255,255,255,0.5)', cursor: 'pointer' };
+
+interface Props {
+  spec: ParamSpec;
+  value: unknown;
+  columns: ColumnInfo[] | undefined;      // columns of the input port this param refers to (undefined: unknown yet)
+  datasets: DatasetInfo[];
+  onChange: (v: unknown) => void;
+}
+
+function ColumnSelect({ value, columns, onChange, allowEmpty = true }: { value: string; columns?: ColumnInfo[]; onChange: (v: string) => void; allowEmpty?: boolean }) {
+  if (!columns) return <input style={small} value={value} onChange={e => onChange(e.target.value)} placeholder="column name (run upstream to list columns)" />;
+  return (
+    <select style={small} value={value} onChange={e => onChange(e.target.value)}>
+      {allowEmpty && <option value="">—</option>}
+      {value && !columns.some(c => c.name === value) && <option value={value}>{value} (missing)</option>}
+      {columns.map(c => <option key={c.name} value={c.name}>{c.name} · {c.type.toLowerCase()}</option>)}
+    </select>
+  );
+}
+
+function JsonField({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
+  const [text, setText] = useState(() => JSON.stringify(value ?? null, null, 1));
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { setText(JSON.stringify(value ?? null, null, 1)); }, [value]);
+  return (
+    <>
+      <textarea style={{ ...input, minHeight: 110, fontFamily: 'ui-monospace, monospace', fontSize: 11.5 }} value={text}
+        onChange={e => { setText(e.target.value); try { const v = JSON.parse(e.target.value); setError(null); onChange(v); } catch (err) { setError((err as Error).message); } }} />
+      {error && <div style={{ fontSize: 11, color: '#fca5a5', marginTop: 3 }}>Invalid JSON: {error}</div>}
+    </>
+  );
+}
+
+export function ParamField({ spec, value, columns, datasets, onChange }: Props) {
+  const v = value ?? spec.default;
+  const opts = (spec.options ?? []).map(o => (Array.isArray(o) ? { v: String(o[0]), l: String(o[1]) } : { v: String(o), l: String(o) }));
+  let body: React.ReactNode;
+  switch (spec.type) {
+    case 'boolean':
+      body = <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12 }}><input type="checkbox" checked={!!v} onChange={e => onChange(e.target.checked)} /> {spec.label}</label>;
+      return <div>{body}{spec.help && <Help text={spec.help} />}</div>;
+    case 'number':
+    case 'integer':
+      body = <input style={input} type="number" step={spec.type === 'integer' ? 1 : 'any'} value={v === null || v === undefined ? '' : String(v)}
+        onChange={e => onChange(e.target.value === '' ? null : spec.type === 'integer' ? parseInt(e.target.value, 10) : Number(e.target.value))} />;
+      break;
+    case 'select':
+      body = (
+        <select style={input} value={String(v ?? '')} onChange={e => { const raw = e.target.value; onChange(typeof spec.default === 'number' ? Number(raw) : raw); }}>
+          {opts.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
+        </select>
+      );
+      break;
+    case 'text':
+    case 'code':
+    case 'expression':
+      body = <textarea style={{ ...input, minHeight: spec.type === 'text' ? 70 : 56, fontFamily: spec.type === 'text' ? undefined : 'ui-monospace, monospace', fontSize: 12 }}
+        value={String(v ?? '')} onChange={e => onChange(e.target.value)} spellCheck={spec.type === 'text'} />;
+      break;
+    case 'dataset':
+      body = (
+        <select style={input} value={String(v ?? '')} onChange={e => onChange(e.target.value)}>
+          <option value="">— choose a dataset —</option>
+          {datasets.map(d => <option key={d.id} value={d.id}>{d.name} ({d.row_count.toLocaleString()} rows)</option>)}
+        </select>
+      );
+      break;
+    case 'column':
+      body = <ColumnSelect value={String(v ?? '')} columns={columns} onChange={x => onChange(x || null)} />;
+      break;
+    case 'columns': {
+      const sel = Array.isArray(v) ? (v as string[]) : [];
+      body = !columns ? (
+        <input style={input} value={sel.join(', ')} onChange={e => onChange(e.target.value.split(',').map(s => s.trim()).filter(Boolean))} placeholder="comma-separated (run upstream to list columns)" />
+      ) : (
+        <div style={{ maxHeight: 150, overflowY: 'auto', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 6, padding: 4 }}>
+          {sel.filter(s => !columns.some(c => c.name === s)).map(s => <div key={s} style={{ fontSize: 11, color: '#fca5a5', padding: '2px 4px' }}>{s} (missing)</div>)}
+          {columns.map(c => (
+            <label key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, padding: '2px 4px', cursor: 'pointer' }}>
+              <input type="checkbox" checked={sel.includes(c.name)}
+                onChange={() => onChange(sel.includes(c.name) ? sel.filter(x => x !== c.name) : [...sel, c.name])} />
+              <span style={{ flex: 1 }}>{c.name}</span><span style={{ color: 'rgba(255,255,255,0.35)', fontSize: 10 }}>{c.type.toLowerCase()}</span>
+            </label>
+          ))}
+        </div>
+      );
+      break;
+    }
+    case 'json':
+      body = <JsonField value={v} onChange={onChange} />;
+      break;
+    case 'conditions': {
+      const list = (Array.isArray(v) ? v : []) as { field: string; op: string; value?: unknown }[];
+      const set = (k: number, patch: object) => onChange(list.map((c, j) => (j === k ? { ...c, ...patch } : c)));
+      body = (
+        <div style={{ display: 'grid', gap: 4 }}>
+          {list.map((c, k) => (
+            <div key={k} style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 1fr auto', gap: 4 }}>
+              <ColumnSelect value={c.field ?? ''} columns={columns} onChange={x => set(k, { field: x })} />
+              <select style={small} value={c.op ?? 'eq'} onChange={e => set(k, { op: e.target.value })}>
+                {OPS.map(([o, l]) => <option key={o} value={o}>{l}</option>)}
+              </select>
+              {c.op === 'is_null' || c.op === 'not_null' ? <span /> : (
+                <input style={small} value={Array.isArray(c.value) ? c.value.join(', ') : String(c.value ?? '')} placeholder={c.op === 'in' || c.op === 'not_in' ? 'a, b, c' : 'value'}
+                  onChange={e => {
+                    const raw = e.target.value;
+                    const num = raw.trim() !== '' && !Number.isNaN(Number(raw)) && !['contains', 'in', 'not_in'].includes(c.op);
+                    set(k, { value: num ? Number(raw) : raw });
+                  }} />
+              )}
+              <button style={iconBtn} onClick={() => onChange(list.filter((_, j) => j !== k))} aria-label="Remove condition"><X size={12} /></button>
+            </div>
+          ))}
+          <button style={{ ...small, cursor: 'pointer', width: 'auto', justifySelf: 'start' }} onClick={() => onChange([...list, { field: columns?.[0]?.name ?? '', op: 'eq', value: '' }])}><Plus size={11} /> condition</button>
+        </div>
+      );
+      break;
+    }
+    case 'aggregations': {
+      const list = (Array.isArray(v) ? v : []) as { fn: string; field: string | null; alias?: string }[];
+      const set = (k: number, patch: object) => onChange(list.map((c, j) => (j === k ? { ...c, ...patch } : c)));
+      body = (
+        <div style={{ display: 'grid', gap: 4 }}>
+          {list.map((a, k) => (
+            <div key={k} style={{ display: 'grid', gridTemplateColumns: '0.9fr 1.2fr 1fr auto', gap: 4 }}>
+              <select style={small} value={a.fn} onChange={e => set(k, { fn: e.target.value })}>{AGG_FNS.map(f => <option key={f} value={f}>{f}</option>)}</select>
+              <ColumnSelect value={a.field ?? ''} columns={columns} onChange={x => set(k, { field: x || null })} />
+              <input style={small} value={a.alias ?? ''} placeholder="name" onChange={e => set(k, { alias: e.target.value })} />
+              <button style={iconBtn} onClick={() => onChange(list.filter((_, j) => j !== k))} aria-label="Remove aggregation"><X size={12} /></button>
+            </div>
+          ))}
+          <button style={{ ...small, cursor: 'pointer', width: 'auto', justifySelf: 'start' }} onClick={() => onChange([...list, { fn: 'sum', field: null, alias: '' }])}><Plus size={11} /> aggregation</button>
+        </div>
+      );
+      break;
+    }
+    case 'mapping': {
+      const map = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, string>;
+      const entries = Object.entries(map);
+      const write = (pairs: [string, string][]) => onChange(Object.fromEntries(pairs.filter(([k]) => k)));
+      body = (
+        <div style={{ display: 'grid', gap: 4 }}>
+          {entries.map(([k, val], idx) => (
+            <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 4 }}>
+              <ColumnSelect value={k} columns={columns} allowEmpty={false} onChange={x => write(entries.map(([a, b], j) => (j === idx ? [x, b] : [a, b])))} />
+              {opts.length ? (
+                <select style={small} value={val} onChange={e => write(entries.map(([a, b], j) => (j === idx ? [a, e.target.value] : [a, b])))}>
+                  {opts.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
+                </select>
+              ) : <input style={small} value={val} onChange={e => write(entries.map(([a, b], j) => (j === idx ? [a, e.target.value] : [a, b])))} />}
+              <button style={iconBtn} onClick={() => write(entries.filter((_, j) => j !== idx))} aria-label="Remove"><X size={12} /></button>
+            </div>
+          ))}
+          <button style={{ ...small, cursor: 'pointer', width: 'auto', justifySelf: 'start' }}
+            onClick={() => { const free = columns?.find(c => !(c.name in map))?.name ?? `column_${entries.length + 1}`; write([...entries, [free, opts[0]?.v ?? '']]); }}>
+            <Plus size={11} /> add
+          </button>
+        </div>
+      );
+      break;
+    }
+    default:
+      body = <input style={input} value={String(v ?? '')} onChange={e => onChange(e.target.value)} />;
+  }
+  return (
+    <div>
+      <span style={labelStyle}>{spec.label}{spec.required ? ' *' : ''}</span>
+      {body}
+      {spec.help && <Help text={spec.help} />}
+    </div>
+  );
+}
+
+function Help({ text }: { text: string }) {
+  return <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.4)', marginTop: 3, lineHeight: 1.4 }}>{text}</div>;
+}

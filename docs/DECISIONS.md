@@ -1,0 +1,155 @@
+# Architecture Decisions
+
+Decisions that deviate from or extend `ARE_architecture.md` (the canonical spec; `ARE_architecture_v2.md` was an identical copy and is now a pointer). Each entry
+should include the date, context, decision, and rationale.
+
+---
+
+## DECISION-001: Canvas rendering path — Rust+wgpu (not tldraw)
+
+**Date:** 2026-09-12  
+**Context:** Section 1.1 of the architecture doc presents two paths: tldraw (DOM-based, fast to build) vs. Rust+wgpu (GPU-based, matches Figma's architecture). The embedding-driven node cloud is ARE's core differentiator and must scale to thousands of live-repositioning nodes.  
+**Decision:** Go with Rust+wgpu→Wasm+WebGPU (WebGL2 fallback), building from scratch using `xiaoiver/infinite-canvas-tutorial` and `wcanvas` as references.  
+**Rationale:** tldraw renders shapes as DOM/CSS elements, which will hit reflow/layout-thrashing costs at the scale ARE needs for embedding-driven node clouds. The Rust+wgpu path also avoids the tldraw production license requirement. The tradeoff is higher build cost for built-in editing primitives (selection, snapping, shape editing) — these will need to be built manually.  
+**Ref:** ARE_architecture_v2.md §1, §1.1
+
+---
+
+## DECISION-002: Package manager — pnpm
+
+**Date:** 2026-09-12  
+**Context:** npm was available; pnpm was not installed.  
+**Decision:** Install and use pnpm for the monorepo.  
+**Rationale:** pnpm's workspace support and disk efficiency are a better fit for a monorepo with multiple packages (desktop app, shared types, plugin SDK).  
+**Ref:** User preference + monorepo best practice
+
+---
+
+## DECISION-003: Python environment strategy — single root venv initially
+
+**Date:** 2026-09-12  
+**Context:** Architecture doc doesn't prescribe single vs. per-service venvs.  
+**Decision:** Start with per-service `requirements.txt` files but a single development venv at root for Phase 0-1 (services are stubs). Revisit when services have conflicting dependencies.  
+**Rationale:** Simpler dev setup during early phases; per-service isolation becomes important when services run as independent sidecars in later phases.
+
+---
+
+## DECISION-004: Offline Embedding Fallback via Environment Variable
+
+**Date:** 2026-09-12  
+**Context:** `SentenceTransformer('all-MiniLM-L6-v2')` requires contacting Hugging Face on first load. In CI, air-gapped environments, or offline developer sessions, test suites and initial ingestion stall attempting network calls.  
+**Decision:** Support `ARE_OFFLINE_EMBEDDINGS="1"` environment flag across `services/embeddings/embed.py` that generates deterministic, normalized 384-d vectors from sha256 text hashes. When the flag is absent and weights are cached/available, standard PyTorch/HuggingFace inference runs.  
+**Rationale:** Preserves LanceDB cosine nearest-neighbor search, UMAP clustering, and edge generation testing without external network dependencies, ensuring fast deterministic CI test runs.  
+**Ref:** `tests/test_embeddings_service.py`, `tests/e2e/test_full_core_loop.py`
+
+---
+
+## DECISION-005: Multi-Layer Diff Approval Human-in-the-Loop Gate
+
+**Date:** 2026-09-12  
+**Context:** Section 4B step 3 and Section 12 state that agent-proposed script modifications must always be diff-and-confirmed and never executed on the host.  
+**Decision:** Enforce diff approval at two levels: (1) In `services/orchestrator/graph/engine.py` the LangGraph state machine halts at the `diff_evaluator` node and sets `diff_approved: False`, refusing transition to `sandbox_executor` without an explicit approval event; (2) In `AgentConsole.tsx` and `CanvasHost.tsx`, the UI renders a dedicated Diff Approval Card with syntax-highlighted additions/deletions.  
+**Rationale:** Prevents prompt injections or agent reasoning errors from running unverified code in the sandbox without human sign-off.  
+**Ref:** `services/orchestrator/graph/engine.py`, `tests/test_agent_orchestrator.py`, `AgentConsole.tsx`
+
+
+---
+
+## DECISION-006: v3 core — Paper-to-Block Engine + Research Objects
+
+**Date:** 2026-09-30  
+**Context:** A node-graph analysis canvas overlaps heavily with KNIME (mature, free, extensible, already has LLM/agent features). Competing on generic nodes is not a defensible position.  
+**Decision:** ARE's core becomes turning published methods into runnable, typed, verified blocks (arXiv/DOI/PDF/repo/HF model → Readiness Report → Method Card → sandboxed build → verification → registry), with a Foundry-style Research Objects layer (globe, scans, molecules, entity graph) where blocks appear as actions on objects. The v2 similarity layout becomes one lens; the pipeline editor becomes "view source".  
+**Rationale:** Capabilities come from the literature rather than being hand-built per sector, which is the only realistic way to serve "every sector"; incumbents' curated-node model cannot do this.  
+**Ref:** `implementation_plan.md`, ARE_architecture.md §0.1
+
+---
+
+## DECISION-007: Method Card extraction — Claude by default, local optional, quotes verified mechanically
+
+**Date:** 2026-09-30  
+**Context:** Plan decision D5. Reading a whole paper plus repo accurately needs a strong long-context model; some users need offline/local operation.  
+**Decision:** `services/intake/llm.py` uses the Anthropic SDK (`claude-opus-5-5`, structured JSON output, `fallbacks: "default"` for classifier declines) when credentials exist; otherwise the orchestrator's `LLMRouter` (vLLM / llama.cpp / Ollama / Gemini); `ARE_INTAKE_LLM=auto|claude|local|off`. Only public paper/README/code text is sent, never user data. Every extracted value must carry a quote that is found verbatim (whitespace/hyphenation-tolerant) in the source; otherwise it is demoted to `unverified_value`. Without any LLM, a static Method Card (entry points, CLI parameters, framework, README-stated hardware) is still produced.  
+**Rationale:** Makes LLM misreadings (plan gap G12) visible instead of silent, and keeps the feature usable offline.  
+**Ref:** `services/intake/method_card.py`, `tests/intake/test_intake.py`
+
+---
+
+## DECISION-008: Intake runs on the host but never executes repository code
+
+**Date:** 2026-09-30  
+**Context:** Resolving a paper (S1) needs network access to arXiv, Crossref, Semantic Scholar, Hugging Face and GitHub, and must finish in about a minute.  
+**Decision:** Resolution lives in the orchestrator process (not a sandbox tier), fetches only text/JSON/PDF with size caps and timeouts, parses Python with `ast` only, and never imports, installs or runs anything from a repository. Optional `GITHUB_TOKEN`, `HF_TOKEN`, `S2_API_KEY` are sent only to their own hosts. Repos are pinned to a commit SHA. Building and running a repo is deferred to the planned container tier (P2), which needs separate approval.  
+**Rationale:** Keeps the trust boundary where AGENTS.md puts it: untrusted code only ever runs inside a sandbox tier.  
+**Ref:** `services/intake/resolver.py`, `services/intake/repo_scan.py`
+
+---
+
+## DECISION-009: Defaults adopted for implementation_plan.md open decisions
+
+**Date:** 2026-09-30  
+**Context:** The plan listed open decisions D1–D7; the user approved the plan with its recommendations.  
+**Decision:** D1 macOS runs paper blocks CPU-only in v3. D3 object store: SQLite for objects/links (LanceDB stays the only vector store). D4 globe: MapLibre GL globe + deck.gl first, CesiumJS only if 3D terrain becomes a requirement. D5 see DECISION-007. D6 registry is local-only until P6. D7 the existing 93 generic nodes become a hidden, searchable core library. D2 (build-phase network allowlist for the container tier) was approved on 2026-09-30, see DECISION-010.  
+**Ref:** `implementation_plan.md` §10
+
+---
+
+## DECISION-010: Container tier for paper blocks — internal network + allowlisting proxy (P2)
+
+**Date:** 2026-09-30  
+**Context:** Plan decision D2. Building a paper's repository needs its dependencies and weights from the internet, which AGENTS.md §2 forbids for sandbox tiers without explicit approval. The user approved the allowlist and asked for P2 to be applied directly (not only as a diff).  
+**Decision:** Docker-compatible engine (Docker Desktop here; Podman works through the same CLI). Build containers sit on an `--internal` network; a per-build proxy container is their only exit and enforces the allowlist in `services/sandbox/container/policy.py` (`BUILD_ALLOWLIST` + hosts named in the Readiness Report), rejecting IP literals, non-80/443 ports and hosts resolving to private/link-local addresses, and logging every request. Build containers drop all Linux capabilities. Images are produced by `docker commit` after the repo's dependencies install; repository Dockerfiles are not used (they would bypass the proxy). Automatic repairs only edit ARE's copy of the requirements or switch base images. Weights are downloaded inside the container without any tokens and scanned with a stdlib pickle-opcode scanner; a dangerous global blocks the image. Run containers have no network, a read-only root, no capabilities, run as `nobody` with resource limits and only `/in`/`/out` mounted. Builds are serialized.  
+**Rationale:** Enforcement comes from network topology, not from trusting pip or the repo to honour proxy settings: anything that ignores the proxy has no route, and external DNS does not resolve (verified by `tests/sandbox-security/test_container_tier.py`, including a malicious `setup.py` that tries to phone home).  
+**Residual risks:** container escapes via kernel bugs (gVisor/`runsc` is the hardening option on Linux); allowlisted hosts (e.g. GitHub, Hugging Face) can themselves host malicious content, which is why run-phase isolation does not rely on the build being clean.  
+**Ref:** `services/sandbox/container/`, `services/blocks/`, ARE_architecture.md §7.4
+
+---
+
+## DECISION-011: Antigravity CLI (agy) as the Method Card extractor; arXiv LaTeX as the paper text
+
+**Date:** 2026-10-01  
+**Context:** The Anthropic SDK is not installed and the local model (gemma on a 4 GB GPU) was too slow and too small for whole papers. The user asked to use their Antigravity CLI (`agy`) instead, run directly on the host (not through the sandbox proxy), and to extract text and maths from papers as exactly as possible.  
+**Decision:** `ARE_INTAKE_LLM=auto` tries Claude, then agy, then Ollama, then the LLMRouter (`agy` selects it explicitly). Each extraction runs `agy` headless in a fresh temporary workspace outside any repository, containing only a workspace agent (`are-card-reader`), the JSON schema and the paper PDF. The agent's `tools` allowlist is read-only (`read_file`, `view_file`, `grep_search`, `list_dir`, `finish`), with `commandExecutionPolicy: off`, `excludeDefaultComponents: true` and no subagents. Sources go on stdin as one stream-json message; the answer is the `structured_output` of `--json-schema`. agy is never run with `--dangerously-skip-permissions` (the user rejected it), so anything that needs approval is refused in headless mode. For arXiv papers the resolver also downloads the author-uploaded LaTeX e-print, parses it in memory (size, member and depth caps; nothing extracted or executed) and sends the flattened LaTeX instead of PDF-extracted text. Quotes are verified against PDF pages, then the LaTeX source.  
+**Rationale:** Exact wording and equations come from the LaTeX, so no OCR model is needed for arXiv papers. Mechanical quote verification keeps the backend's output honest whichever model runs. First live run (MedSAM, gemini-3.8-flash-medium): 19 of 19 quotes verified, 113 s.  
+**Web research (S1b, approved by the user 2026-10-01):** when the Readiness Report has gaps, a second agent (`are-web-research`: `search_web`, `read_url_content`, `finish` only) looks for code, weights and example data under a hard budget in the prompt (≤3 searches, ≤4 pages; unbudgeted, one probe used ~393K input tokens, budgeted ~50–80K). agy's only permission file is global, so `read_url(<domain>)` allow rules for the 40 `RESEARCH_DOMAINS` were added to `~/.gemini/antigravity-cli/settings.json` (backup `settings.json.bak-before-are`; `tools/agy_allow_research.py` re-applies them). Findings are untrusted:
+- The host re-fetches each cited page itself. It only fetches `RESEARCH_DOMAINS` over https, follows redirects by hand and checks every hop, and refuses IP literals and hosts that resolve to non-public addresses, so findings cannot steer requests to local services.
+- A finding counts as verified only when its quote and its link are both on that page. When the cited page is the paper itself, the paper text the resolver already holds is used instead of a download.
+- Findings are shown as suggestions. They never change the verdict or reach a build; "Use this repository" starts a new intake from the URL.
+- In the first live run, agy cited the arXiv abstract page for a quote that is only in the paper's PDF. The check flagged it, which is why own-paper sources were added.
+
+**Residual risks:** papers, public repository files and uploaded PDFs are sent to Google through the user's agy login (the project is not marked private; set `ARE_INTAKE_LLM=local` for unpublished papers, and `ARE_INTAKE_RESEARCH=off` to skip web research). The `read_url` allow rules also apply to the user's own agy sessions.  
+**Ref:** `services/intake/agy.py`, `services/intake/llm.py` (`AgyExtractor`), `services/intake/research.py`, `services/intake/latex.py`, `tests/intake/test_agy_extractor.py`, `tests/intake/test_research.py`, `tests/intake/test_latex.py`
+
+---
+
+## DECISION-012: Podman is the preferred container engine
+
+**Date:** 2026-10-01  
+**Context:** Docker Desktop's WSL VM crashed mid-build ("VSOCK broken pipe"), then would not restart because of stale socket files in `%LOCALAPPDATA%\Docker\run`. The user chose to install Podman 5.8.3 (winget `RedHat.Podman`, from github.com/podman-container-tools/podman, which `containers/podman` redirects to).  
+**Decision:** `services/sandbox/container/runtime.py` picks the engine: `ARE_DOCKER` (explicit CLI path), else `ARE_CONTAINER_ENGINE=podman|docker`, else the first running engine with Podman tried first. Image names are fully qualified (`docker.io/library/…`) because Podman has no default registry. GPU builds on Podman are opt-in (`ARE_CONTAINER_GPU=1`) once the NVIDIA Container Toolkit's CDI spec is set up in the Podman machine. The isolation flags and network topology of DECISION-010 are unchanged and are re-verified by `tests/sandbox-security/test_container_tier.py` on whichever engine is active (all pass on Podman 5.8.3: rootless, cgroup v2 with memory/pids delegated, netavark). Podman-specific details:
+- Rootless containers default to user-mode networking ("pasta"), which cannot join a bridge afterwards, and Podman's default bridge has DNS off. So the proxy is created on a dedicated egress bridge `are-egress-net` (DNS on) plus `are-build-net`. Build containers stay on `are-build-net` only, where external names still do not resolve.
+- Run containers get `--read-only-tmpfs=false`, because Podman otherwise adds writable tmpfs on `/run` and `/var/tmp`.
+- Podman always mounts two read-only paths: an empty `/run/.containerenv`, and `/run/secrets` from the machine's default `mounts.conf` (public Red Hat subscription config and CA certificates, no credentials). An empty `/etc/containers/mounts.conf` inside the machine removes the latter; that step is optional and not applied.  
+**Rationale:** Podman is daemonless and rootless by default: root inside a build container maps to an unprivileged user in the VM, which adds a layer below the capability drop. It has no desktop backend services to crash, and its CLI is Docker-compatible, so the sandbox code barely changes. gVisor (`runsc`) inside the Podman machine remains the next hardening step for the run phase. Microsoft's WSL containers (`wslc`) were considered but are a preview without documented internal networks, capability controls or `commit`.  
+**Ref:** `services/sandbox/container/runtime.py`, `services/sandbox/container/builder.py`
+
+## DECISION-013: One data engine (DuckDB over Parquet) behind the Data page, Authoring, Dashboards, Globe and Canvas
+
+**Date:** 2026-10-01  
+**Context:** The UI audit (`docs/ui_audit.md`) found that the Data page, Grid, Authoring, Dashboards, Globe and the pipeline canvas ran on hardcoded arrays, `setTimeout` animations and a backend that returned invented rows. The user asked for every page to be full stack, at or above the level of KNIME-class tools (implementation_plan.md §12, F1–F3).  
+**Decision:**
+- **Storage.** Every dataset, whatever its source (upload, local file, folder, URL, SQLite/DuckDB table), is materialised once to `data/datasets/<id>/data.parquet` and recorded in a SQLite catalog with its profile, source and version time. Refresh re-imports from the source. Queries run in an in-process DuckDB with extension auto-install and auto-load off.
+- **No raw SQL from the UI.** The UI sends a structured `QuerySpec` (select, filters, group by, aggregates, sort, limit, calculated fields). Calculated fields use a small expression language parsed with Python's `ast` and compiled to SQL with quoted identifiers and literals and a function whitelist. Mutating requests need the `X-ARE-Client` header, which forces a CORS preflight. The one raw-SQL surface is the canvas `sql_query` node: its inputs are loaded as tables first, then `enable_external_access` is switched off, and DDL/file keywords are rejected.
+- **Authoring** compiles a `SheetSpec` (shelves with aggregation per field) to a `QuerySpec` server-side and picks the mark (Show Me). Sheets and dashboards live in the catalog database; dashboard widgets are saved sheets on a 12-column grid with global filters.
+- **Canvas** (`services/flow/`): the backend node registry (42 nodes, typed ports and parameter schemas) is the only node catalog; the UI builds every form from it. Tables pass between nodes as Parquet files. Each node's output is cached under sha256(type, parameters with defaults, input keys, source dataset version), so a re-run recomputes only changed nodes and their descendants; save/export nodes are never cached. Runs can target one node and be cancelled; a failed node skips its descendants. Export writes a Python script that re-runs the same graph through `services.flow.engine` and includes the SQL each node issued.
+- The old canvas (93 placeholder node types, scripted analysis/simulation flows, random-data viewers) and the mock data endpoints were removed (decision D7 is superseded: unimplemented nodes are deleted, not hidden).  
+**Rationale:** DuckDB on Parquet gives columnar speed (a 1M-row group-by runs in well under 2 s in `tests/data/test_datasets.py`) without a server, and one engine means a chart, a dashboard widget and a canvas node over the same data agree by construction. Content-addressed caching is what makes iterative pipeline editing fast, as in KNIME, but without KNIME's manual node reset.  
+**Ref:** `services/data/`, `services/flow/`, `apps/desktop/src/components/{data-sources,authoring,bi-studio,dashboard,flow,viz}/`
+
+## DECISION-014: Ask plans canvas graphs; the LangGraph orchestrator is retired from the UI
+
+**Date:** 2026-10-01  
+**Context:** Home's "Generate" button played a scripted animation, and the Agent Console drove a LangGraph orchestrator whose plan was rule-based and whose script "diff" was a hardcoded example. F4 (implementation_plan.md §12) asks for a real agent.  
+**Decision:** A question becomes a graph of F3 catalog nodes (`services/flow/agent.py`). The model (Claude → agy → Ollama) sees the node catalog and the dataset schemas only. It returns nodes, edges, parameters and one reason per node, and never code. The host checks the graph (node types, parameter types and options, port compatibility, required inputs, cycles; save/export/URL/transcription nodes are not offered), runs it on the flow engine, and on failure sends back the engine's errors with the columns each failing node actually received, at most twice. A final call writes the answer from the answer nodes' outputs (rounded, with the source row counts) and lists only caveats the evidence shows. Suggestions are deterministic templates over dataset profiles, so they work with no model at all. Sessions persist in `data/flow/ask/` and open on the Canvas with their run. Voice input is transcribed locally with faster-whisper (`ARE_ASR_MODEL`, default `base`). The `/api/v1/orchestrator/*`, `/api/nodes/plan` and old `/api/pipeline/*` routes and the old pipeline runner were removed. `services/orchestrator/graph/` remains only as a dependency of `formula_gen` and its tests. The Superset guest-token endpoint no longer returns a mock token.  
+**Rationale:** Constraining the model to typed catalog nodes makes every plan inspectable, editable and reproducible on the Canvas, and the engine's own errors are a better repair signal than self-critique. In a live test (agy, gemini-3.8-flash-medium) a two-part question about returns and volatility was planned in 48 s, ran in 0.2 s, and was answered with the correct figures.  
+**Ref:** `services/flow/agent.py`, `services/flow/ask_api.py`, `services/orchestrator/home_api.py`, `apps/desktop/src/components/home/`

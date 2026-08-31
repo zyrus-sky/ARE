@@ -1,0 +1,1329 @@
+{
+  "total": 93,
+  "categories": {
+    "visualization": [
+      {
+        "id": "view_dashboard",
+        "label": "Analysis Dashboard",
+        "category": "visualization",
+        "description": "Double-click on canvas to open the full interactive Analysis Dashboard for the connected dataset.",
+        "accentColor": "#38bdf8"
+      },
+      {
+        "id": "view_grid",
+        "label": "Smart Data Grid",
+        "category": "visualization",
+        "description": "Double-click on canvas to open the AI-powered Smart Data Grid.",
+        "accentColor": "#38bdf8"
+      },
+      {
+        "id": "chart",
+        "label": "Chart Builder",
+        "category": "visualization",
+        "description": "Build bar, line, scatter, pie, histogram, box, heatmap, and more",
+        "accentColor": "#3b82f6"
+      },
+      {
+        "id": "earth_map",
+        "label": "Earth Map Viewer",
+        "category": "visualization",
+        "description": "Interactive Leaflet map with markers, choropleth, heatmap & raster overlay",
+        "accentColor": "#0ea5e9"
+      },
+      {
+        "id": "network_graph",
+        "label": "Network Graph",
+        "category": "visualization",
+        "description": "Force-directed network visualization inside the node",
+        "accentColor": "#a78bfa"
+      },
+      {
+        "id": "word_cloud",
+        "label": "Word Cloud",
+        "category": "visualization",
+        "description": "Generate word clouds from text data",
+        "accentColor": "#f472b6"
+      },
+      {
+        "id": "dashboard_panel",
+        "label": "Dashboard Panel",
+        "category": "visualization",
+        "description": "Multi-widget dashboard: combine charts, tables, maps & stats into one view",
+        "accentColor": "#06b6d4"
+      },
+      {
+        "id": "data_table",
+        "label": "Interactive Data Table",
+        "category": "visualization",
+        "description": "Full sortable, filterable, editable data grid inside the node",
+        "accentColor": "#f59e0b"
+      },
+      {
+        "id": "code_output",
+        "label": "Code Output Viewer",
+        "category": "visualization",
+        "description": "Display syntax-highlighted code or execution output",
+        "accentColor": "#94a3b8"
+      },
+      {
+        "id": "annotation",
+        "label": "Rich Annotation",
+        "category": "visualization",
+        "description": "Rich text annotation node with markdown support, colors & images",
+        "accentColor": "#94a3b8"
+      }
+    ],
+    "data_io": [
+      {
+        "id": "data_source",
+        "label": "Data Source Manager",
+        "category": "data_io",
+        "description": "Double-click on canvas to open the Data Source Manager to configure credentials and ingest new sources.",
+        "accentColor": "#facc15"
+      },
+      {
+        "id": "file_source",
+        "label": "File Source",
+        "category": "data_io",
+        "description": "Load a dataset from CSV, Excel, JSON, Parquet, SPSS, or Stata file",
+        "accentColor": "#94a3b8"
+      },
+      {
+        "id": "rest_api_source",
+        "label": "REST API",
+        "category": "data_io",
+        "description": "Fetch data from any REST API with auth, pagination & polling",
+        "accentColor": "#38bdf8"
+      },
+      {
+        "id": "database_source",
+        "label": "Database",
+        "category": "data_io",
+        "description": "Connect to PostgreSQL, MySQL, SQLite, MSSQL, or Oracle",
+        "accentColor": "#818cf8"
+      },
+      {
+        "id": "csv_url_source",
+        "label": "CSV/URL Import",
+        "category": "data_io",
+        "description": "Load CSV or Parquet from a remote URL",
+        "accentColor": "#38bdf8"
+      },
+      {
+        "id": "websocket_live",
+        "label": "Live Data Feed",
+        "category": "data_io",
+        "description": "Real-time streaming data via WebSocket connection",
+        "accentColor": "#f472b6"
+      },
+      {
+        "id": "nasa_earthdata",
+        "label": "NASA Earthdata",
+        "category": "data_io",
+        "description": "Pull satellite imagery & environmental data from NASA APIs",
+        "accentColor": "#3b82f6"
+      },
+      {
+        "id": "isro_bhuvan",
+        "label": "ISRO Bhuvan",
+        "category": "data_io",
+        "description": "Indian satellite data from ISRO Bhuvan portal",
+        "accentColor": "#f97316"
+      },
+      {
+        "id": "google_sheets",
+        "label": "Google Sheets",
+        "category": "data_io",
+        "description": "Import data from Google Sheets",
+        "accentColor": "#38bdf8"
+      },
+      {
+        "id": "s3_source",
+        "label": "Cloud Storage",
+        "category": "data_io",
+        "description": "Load from S3, GCS, or Azure Blob Storage",
+        "accentColor": "#f59e0b"
+      },
+      {
+        "id": "web_scraper",
+        "label": "Web Scraper",
+        "category": "data_io",
+        "description": "Scrape structured data from web pages",
+        "accentColor": "#a78bfa"
+      },
+      {
+        "id": "audio_source",
+        "label": "Audio Input",
+        "category": "data_io",
+        "description": "Load audio files (MP3, WAV, M4A, FLAC) for transcription",
+        "accentColor": "#c084fc"
+      },
+      {
+        "id": "image_source",
+        "label": "Image/Satellite Input",
+        "category": "data_io",
+        "description": "Load images, satellite imagery, or GeoTIFF rasters",
+        "accentColor": "#fb923c"
+      },
+      {
+        "id": "pdf_corpus",
+        "label": "PDF/Document Corpus",
+        "category": "data_io",
+        "description": "Extract text & tables from PDF documents with optional OCR",
+        "accentColor": "#ef4444"
+      },
+      {
+        "id": "export",
+        "label": "Export / Save",
+        "category": "data_io",
+        "description": "Export data to CSV, Parquet, JSON, Excel, SPSS, or Stata",
+        "accentColor": "#94a3b8"
+      }
+    ],
+    "custom": [
+      {
+        "id": "sub_pipeline",
+        "label": "Node Pipeline",
+        "category": "custom",
+        "description": "Double-click on canvas to open the visual Node Pipeline Editor. Acts as a sub-graph.",
+        "accentColor": "#c084fc"
+      }
+    ],
+    "audio_nlp": [
+      {
+        "id": "ai_transcribe",
+        "label": "AI Transcribe (Gemma 4)",
+        "category": "audio_nlp",
+        "description": "Pass audio to Gemma 4 for transcription. Edit system prompt to customize output style.",
+        "accentColor": "#f43f5e"
+      },
+      {
+        "id": "theme_coding",
+        "label": "Theme Coding / Tag Finder",
+        "category": "audio_nlp",
+        "description": "Extract themes, tags, and sentiment from text/transcripts automatically.",
+        "accentColor": "#ec4899"
+      },
+      {
+        "id": "transcribe",
+        "label": "AI Transcription",
+        "category": "audio_nlp",
+        "description": "Transcribe audio using Gemma 4 / Whisper with editable system prompt",
+        "accentColor": "#c084fc"
+      },
+      {
+        "id": "speaker_diarize",
+        "label": "Speaker Diarization",
+        "category": "audio_nlp",
+        "description": "Identify and label individual speakers in audio/transcript",
+        "accentColor": "#fb923c"
+      },
+      {
+        "id": "thematic_coder",
+        "label": "Thematic Coding",
+        "category": "audio_nlp",
+        "description": "Open/axial/selective coding with editable prompt & REFI-QDA export",
+        "accentColor": "#ec4899"
+      },
+      {
+        "id": "qualitative_memo",
+        "label": "Research Memo",
+        "category": "audio_nlp",
+        "description": "Attach methodological, analytical, or reflexive memos to any source",
+        "accentColor": "#94a3b8"
+      },
+      {
+        "id": "interview_analyzer",
+        "label": "Interview Analyzer",
+        "category": "audio_nlp",
+        "description": "Multi-pass interview analysis: frequency \u2192 themes \u2192 cross-interview comparison",
+        "accentColor": "#ef4444"
+      },
+      {
+        "id": "text_cleaner",
+        "label": "Text Preprocessor",
+        "category": "audio_nlp",
+        "description": "Pipeline: lowercase, remove punct/numbers/stopwords, lemmatize, stem",
+        "accentColor": "#2dd4bf"
+      },
+      {
+        "id": "keyword_extractor",
+        "label": "Keyword Extraction",
+        "category": "audio_nlp",
+        "description": "Extract keywords using RAKE, YAKE, KeyBERT, or TF-IDF",
+        "accentColor": "#eab308"
+      },
+      {
+        "id": "translation_aligner",
+        "label": "Parallel Text Aligner",
+        "category": "audio_nlp",
+        "description": "Align source and target text at sentence/paragraph level",
+        "accentColor": "#38bdf8"
+      }
+    ],
+    "analysis": [
+      {
+        "id": "correlation_merge",
+        "label": "Correlation Merge",
+        "category": "analysis",
+        "description": "Merge two datasets and compute correlation matrices between variables.",
+        "accentColor": "#60a5fa"
+      },
+      {
+        "id": "descriptive_stats",
+        "label": "Descriptive Stats",
+        "category": "analysis",
+        "description": "Auto-compute mean, median, mode, std, quartiles, skewness, kurtosis",
+        "accentColor": "#60a5fa"
+      },
+      {
+        "id": "correlation_matrix",
+        "label": "Correlation Matrix",
+        "category": "analysis",
+        "description": "Compute correlation matrix with inline heatmap visualization",
+        "accentColor": "#f97316"
+      },
+      {
+        "id": "hypothesis_test",
+        "label": "Hypothesis Test",
+        "category": "analysis",
+        "description": "Run t-test, chi-square, ANOVA, Mann-Whitney, and more",
+        "accentColor": "#ef4444"
+      },
+      {
+        "id": "regression",
+        "label": "Regression",
+        "category": "analysis",
+        "description": "Linear, logistic, polynomial, ridge, or lasso regression with inline coefficients",
+        "accentColor": "#f59e0b"
+      },
+      {
+        "id": "classification",
+        "label": "Classification",
+        "category": "analysis",
+        "description": "Decision tree, random forest, SVM, KNN, gradient boost & more",
+        "accentColor": "#a78bfa"
+      },
+      {
+        "id": "clustering",
+        "label": "Clustering",
+        "category": "analysis",
+        "description": "K-means, DBSCAN, hierarchical, or GMM clustering with inline scatter",
+        "accentColor": "#ec4899"
+      },
+      {
+        "id": "anomaly_detection",
+        "label": "Anomaly Detection",
+        "category": "analysis",
+        "description": "Isolation forest, LOF, Z-score, or IQR anomaly detection",
+        "accentColor": "#f59e0b"
+      },
+      {
+        "id": "time_series",
+        "label": "Time Series Analysis",
+        "category": "analysis",
+        "description": "ARIMA, Prophet, Holt-Winters forecasting with inline chart",
+        "accentColor": "#06b6d4"
+      },
+      {
+        "id": "pca_umap",
+        "label": "Dimensionality Reduction",
+        "category": "analysis",
+        "description": "PCA, t-SNE, or UMAP with inline 2D/3D scatter preview",
+        "accentColor": "#8b5cf6"
+      },
+      {
+        "id": "feature_importance",
+        "label": "Feature Importance",
+        "category": "analysis",
+        "description": "Random forest, permutation, SHAP, or mutual info feature ranking",
+        "accentColor": "#eab308"
+      },
+      {
+        "id": "survival_analysis",
+        "label": "Survival Analysis",
+        "category": "analysis",
+        "description": "Kaplan-Meier and Cox proportional hazards with survival curve",
+        "accentColor": "#14b8a6"
+      },
+      {
+        "id": "geospatial_analysis",
+        "label": "Geospatial Analysis",
+        "category": "analysis",
+        "description": "Buffer, intersect, distance, area, hotspot, kriging spatial operations",
+        "accentColor": "#0ea5e9"
+      }
+    ],
+    "social_media": [
+      {
+        "id": "social_media_pull",
+        "label": "Social Media Search",
+        "category": "social_media",
+        "description": "Pull posts related to a topic via API. Sends output to right-hand panel or dashboard.",
+        "accentColor": "#0ea5e9"
+      },
+      {
+        "id": "social_search",
+        "label": "Social Media Search",
+        "category": "social_media",
+        "description": "Search Twitter/X, Reddit, Mastodon, YouTube, HackerNews \u2014 show in right panel",
+        "accentColor": "#3b82f6"
+      },
+      {
+        "id": "social_analyzer",
+        "label": "Social Sentiment Map",
+        "category": "social_media",
+        "description": "Sentiment & emotion detection on social media posts with timeline chart",
+        "accentColor": "#f43f5e"
+      },
+      {
+        "id": "trend_detector",
+        "label": "Trend Detection",
+        "category": "social_media",
+        "description": "Detect trends & breakouts in post data \u2014 spawns topic nodes on canvas",
+        "accentColor": "#f59e0b"
+      },
+      {
+        "id": "topic_correlator",
+        "label": "Cross-Dataset Correlator",
+        "category": "social_media",
+        "description": "Find semantic relationships between two datasets \u2014 shows Sankey diagram",
+        "accentColor": "#a78bfa"
+      },
+      {
+        "id": "hashtag_network",
+        "label": "Hashtag / Mention Network",
+        "category": "social_media",
+        "description": "Build co-occurrence network of hashtags, mentions, or users",
+        "accentColor": "#ec4899"
+      },
+      {
+        "id": "influencer_map",
+        "label": "Influence Mapper",
+        "category": "social_media",
+        "description": "Rank users by engagement, reach & authority",
+        "accentColor": "#f472b6"
+      },
+      {
+        "id": "media_monitor",
+        "label": "Live Media Monitor",
+        "category": "social_media",
+        "description": "Real-time stream of posts matching keywords with live feed ticker",
+        "accentColor": "#ef4444"
+      },
+      {
+        "id": "discourse_analyzer",
+        "label": "Discourse Analysis",
+        "category": "social_media",
+        "description": "Rhetorical analysis, argument mining, stance detection with editable prompt",
+        "accentColor": "#818cf8"
+      }
+    ],
+    "transform": [
+      {
+        "id": "clean_code",
+        "label": "Code Cleaner",
+        "category": "transform",
+        "description": "Edit data cleaning logic directly inside the node (Python/R).",
+        "accentColor": "#f59e0b"
+      },
+      {
+        "id": "filter_rows",
+        "label": "Filter Rows",
+        "category": "transform",
+        "description": "Filter rows using visual expression builder \u2014 no code needed",
+        "accentColor": "#60a5fa"
+      },
+      {
+        "id": "select_columns",
+        "label": "Select Columns",
+        "category": "transform",
+        "description": "Pick, reorder, or drop columns from a DataFrame",
+        "accentColor": "#60a5fa"
+      },
+      {
+        "id": "sort",
+        "label": "Sort",
+        "category": "transform",
+        "description": "Sort by one or more columns (ascending/descending)",
+        "accentColor": "#a78bfa"
+      },
+      {
+        "id": "merge_join",
+        "label": "Merge / Join",
+        "category": "transform",
+        "description": "Join two DataFrames on key columns",
+        "accentColor": "#38bdf8"
+      },
+      {
+        "id": "pivot",
+        "label": "Pivot / Unpivot",
+        "category": "transform",
+        "description": "Reshape data: pivot wide or unpivot (melt) to long format",
+        "accentColor": "#f472b6"
+      },
+      {
+        "id": "aggregate",
+        "label": "Group & Aggregate",
+        "category": "transform",
+        "description": "Group by columns and aggregate (sum, mean, count, etc.)",
+        "accentColor": "#818cf8"
+      },
+      {
+        "id": "rename_retype",
+        "label": "Rename & Retype",
+        "category": "transform",
+        "description": "Rename columns and cast data types",
+        "accentColor": "#fbbf24"
+      },
+      {
+        "id": "fill_missing",
+        "label": "Handle Missing Data",
+        "category": "transform",
+        "description": "Fill, drop, or interpolate missing values",
+        "accentColor": "#f87171"
+      },
+      {
+        "id": "deduplicate",
+        "label": "Deduplicate",
+        "category": "transform",
+        "description": "Remove duplicate rows",
+        "accentColor": "#2dd4bf"
+      },
+      {
+        "id": "conditional_split",
+        "label": "Conditional Split",
+        "category": "transform",
+        "description": "Route data based on a condition (if/else branching)",
+        "accentColor": "#fbbf24"
+      },
+      {
+        "id": "code_transform",
+        "label": "Code Transform",
+        "category": "transform",
+        "description": "Write Python/R code with Blender-style parameter extraction & diff approval",
+        "accentColor": "#a5f3fc"
+      },
+      {
+        "id": "formula_column",
+        "label": "Formula Column",
+        "category": "transform",
+        "description": "Add a computed column using a formula or AI-generated expression",
+        "accentColor": "#c084fc"
+      }
+    ],
+    "ai_ml": [
+      {
+        "id": "llm_prompt",
+        "label": "LLM Prompt",
+        "category": "ai_ml",
+        "description": "Send prompts to LLM with editable system prompt & template variables",
+        "accentColor": "#a78bfa"
+      },
+      {
+        "id": "agent_chain",
+        "label": "Agent Chain",
+        "category": "ai_ml",
+        "description": "Multi-step LangGraph agent with tool use, diff-gate & live trace",
+        "accentColor": "#f59e0b"
+      },
+      {
+        "id": "rag_retrieve",
+        "label": "RAG / Knowledge Retrieval",
+        "category": "ai_ml",
+        "description": "Retrieve relevant context from LanceDB knowledge bank",
+        "accentColor": "#818cf8"
+      },
+      {
+        "id": "embeddings",
+        "label": "Generate Embeddings",
+        "category": "ai_ml",
+        "description": "Generate vector embeddings for text or tabular data",
+        "accentColor": "#c084fc"
+      },
+      {
+        "id": "summarizer",
+        "label": "AI Summarizer",
+        "category": "ai_ml",
+        "description": "LLM-powered summarization with customizable system prompt",
+        "accentColor": "#38bdf8"
+      },
+      {
+        "id": "sentiment_analysis",
+        "label": "Sentiment Analysis",
+        "category": "ai_ml",
+        "description": "Analyze sentiment (VADER, TextBlob, or LLM-based) with distribution bar",
+        "accentColor": "#a78bfa"
+      },
+      {
+        "id": "named_entity",
+        "label": "Named Entity Recognition",
+        "category": "ai_ml",
+        "description": "Extract named entities (PERSON, ORG, LOC, DATE, etc.)",
+        "accentColor": "#f472b6"
+      },
+      {
+        "id": "topic_modeling",
+        "label": "Topic Modeling",
+        "category": "ai_ml",
+        "description": "Discover topics using LDA, BERTopic, or NMF",
+        "accentColor": "#818cf8"
+      },
+      {
+        "id": "code_generator",
+        "label": "AI Code Generator",
+        "category": "ai_ml",
+        "description": "Describe what you need \u2192 AI generates Python/R code (requires diff approval)",
+        "accentColor": "#a5f3fc"
+      },
+      {
+        "id": "image_classifier",
+        "label": "Image Classification",
+        "category": "ai_ml",
+        "description": "Classify images using ResNet, EfficientNet, CLIP, or custom model",
+        "accentColor": "#fb923c"
+      },
+      {
+        "id": "text_translator",
+        "label": "Translate",
+        "category": "ai_ml",
+        "description": "Translate text between languages using NLP models",
+        "accentColor": "#06b6d4"
+      },
+      {
+        "id": "similarity_search",
+        "label": "Cosine Similarity Search",
+        "category": "ai_ml",
+        "description": "Find similar items in a corpus using cosine similarity \u2014 shows edges on canvas",
+        "accentColor": "#e879f9"
+      }
+    ],
+    "simulation": [
+      {
+        "id": "monte_carlo",
+        "label": "Monte Carlo Simulation",
+        "category": "simulation",
+        "description": "Run Monte Carlo simulations with configurable distributions",
+        "accentColor": "#f59e0b"
+      },
+      {
+        "id": "synthetic_data",
+        "label": "Synthetic Data Generator",
+        "category": "simulation",
+        "description": "Generate realistic synthetic data using Faker (names, addresses, medical, financial)",
+        "accentColor": "#06b6d4"
+      },
+      {
+        "id": "time_series_gen",
+        "label": "Time Series Generator",
+        "category": "simulation",
+        "description": "Generate synthetic time series with trend, seasonality & noise components",
+        "accentColor": "#60a5fa"
+      },
+      {
+        "id": "agent_based_sim",
+        "label": "Agent-Based Model",
+        "category": "simulation",
+        "description": "Simulate agent-based models with code editor for agent behavior rules",
+        "accentColor": "#ec4899"
+      },
+      {
+        "id": "scenario_generator",
+        "label": "What-If Scenarios",
+        "category": "simulation",
+        "description": "Generate what-if scenarios by varying parameters on a base dataset",
+        "accentColor": "#a78bfa"
+      },
+      {
+        "id": "dispersion_model",
+        "label": "Pollutant Dispersion",
+        "category": "simulation",
+        "description": "Gaussian plume/puff dispersion model with Earth Map overlay",
+        "accentColor": "#94a3b8"
+      }
+    ],
+    "report": [
+      {
+        "id": "report_builder",
+        "label": "Report Builder",
+        "category": "report",
+        "description": "WYSIWYG report editor: drag sections from connected nodes with auto-citation",
+        "accentColor": "#3b82f6"
+      },
+      {
+        "id": "citation_tracker",
+        "label": "Citation Tracker",
+        "category": "report",
+        "description": "Auto-extract all data sources and generate bibliography",
+        "accentColor": "#f59e0b"
+      },
+      {
+        "id": "findings_summary",
+        "label": "AI Findings Summary",
+        "category": "report",
+        "description": "LLM synthesizes key findings from connected analysis nodes",
+        "accentColor": "#94a3b8"
+      },
+      {
+        "id": "presentation_gen",
+        "label": "Presentation Generator",
+        "category": "report",
+        "description": "Generate slide deck from analysis results with AI speaker notes",
+        "accentColor": "#a78bfa"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "view_dashboard",
+      "label": "Analysis Dashboard",
+      "category": "visualization",
+      "description": "Double-click on canvas to open the full interactive Analysis Dashboard for the connected dataset.",
+      "accentColor": "#38bdf8"
+    },
+    {
+      "id": "view_grid",
+      "label": "Smart Data Grid",
+      "category": "visualization",
+      "description": "Double-click on canvas to open the AI-powered Smart Data Grid.",
+      "accentColor": "#38bdf8"
+    },
+    {
+      "id": "data_source",
+      "label": "Data Source Manager",
+      "category": "data_io",
+      "description": "Double-click on canvas to open the Data Source Manager to configure credentials and ingest new sources.",
+      "accentColor": "#facc15"
+    },
+    {
+      "id": "sub_pipeline",
+      "label": "Node Pipeline",
+      "category": "custom",
+      "description": "Double-click on canvas to open the visual Node Pipeline Editor. Acts as a sub-graph.",
+      "accentColor": "#c084fc"
+    },
+    {
+      "id": "ai_transcribe",
+      "label": "AI Transcribe (Gemma 4)",
+      "category": "audio_nlp",
+      "description": "Pass audio to Gemma 4 for transcription. Edit system prompt to customize output style.",
+      "accentColor": "#f43f5e"
+    },
+    {
+      "id": "theme_coding",
+      "label": "Theme Coding / Tag Finder",
+      "category": "audio_nlp",
+      "description": "Extract themes, tags, and sentiment from text/transcripts automatically.",
+      "accentColor": "#ec4899"
+    },
+    {
+      "id": "correlation_merge",
+      "label": "Correlation Merge",
+      "category": "analysis",
+      "description": "Merge two datasets and compute correlation matrices between variables.",
+      "accentColor": "#60a5fa"
+    },
+    {
+      "id": "social_media_pull",
+      "label": "Social Media Search",
+      "category": "social_media",
+      "description": "Pull posts related to a topic via API. Sends output to right-hand panel or dashboard.",
+      "accentColor": "#0ea5e9"
+    },
+    {
+      "id": "clean_code",
+      "label": "Code Cleaner",
+      "category": "transform",
+      "description": "Edit data cleaning logic directly inside the node (Python/R).",
+      "accentColor": "#f59e0b"
+    },
+    {
+      "id": "file_source",
+      "label": "File Source",
+      "category": "data_io",
+      "description": "Load a dataset from CSV, Excel, JSON, Parquet, SPSS, or Stata file",
+      "accentColor": "#94a3b8"
+    },
+    {
+      "id": "rest_api_source",
+      "label": "REST API",
+      "category": "data_io",
+      "description": "Fetch data from any REST API with auth, pagination & polling",
+      "accentColor": "#38bdf8"
+    },
+    {
+      "id": "database_source",
+      "label": "Database",
+      "category": "data_io",
+      "description": "Connect to PostgreSQL, MySQL, SQLite, MSSQL, or Oracle",
+      "accentColor": "#818cf8"
+    },
+    {
+      "id": "csv_url_source",
+      "label": "CSV/URL Import",
+      "category": "data_io",
+      "description": "Load CSV or Parquet from a remote URL",
+      "accentColor": "#38bdf8"
+    },
+    {
+      "id": "websocket_live",
+      "label": "Live Data Feed",
+      "category": "data_io",
+      "description": "Real-time streaming data via WebSocket connection",
+      "accentColor": "#f472b6"
+    },
+    {
+      "id": "nasa_earthdata",
+      "label": "NASA Earthdata",
+      "category": "data_io",
+      "description": "Pull satellite imagery & environmental data from NASA APIs",
+      "accentColor": "#3b82f6"
+    },
+    {
+      "id": "isro_bhuvan",
+      "label": "ISRO Bhuvan",
+      "category": "data_io",
+      "description": "Indian satellite data from ISRO Bhuvan portal",
+      "accentColor": "#f97316"
+    },
+    {
+      "id": "google_sheets",
+      "label": "Google Sheets",
+      "category": "data_io",
+      "description": "Import data from Google Sheets",
+      "accentColor": "#38bdf8"
+    },
+    {
+      "id": "s3_source",
+      "label": "Cloud Storage",
+      "category": "data_io",
+      "description": "Load from S3, GCS, or Azure Blob Storage",
+      "accentColor": "#f59e0b"
+    },
+    {
+      "id": "web_scraper",
+      "label": "Web Scraper",
+      "category": "data_io",
+      "description": "Scrape structured data from web pages",
+      "accentColor": "#a78bfa"
+    },
+    {
+      "id": "audio_source",
+      "label": "Audio Input",
+      "category": "data_io",
+      "description": "Load audio files (MP3, WAV, M4A, FLAC) for transcription",
+      "accentColor": "#c084fc"
+    },
+    {
+      "id": "image_source",
+      "label": "Image/Satellite Input",
+      "category": "data_io",
+      "description": "Load images, satellite imagery, or GeoTIFF rasters",
+      "accentColor": "#fb923c"
+    },
+    {
+      "id": "pdf_corpus",
+      "label": "PDF/Document Corpus",
+      "category": "data_io",
+      "description": "Extract text & tables from PDF documents with optional OCR",
+      "accentColor": "#ef4444"
+    },
+    {
+      "id": "export",
+      "label": "Export / Save",
+      "category": "data_io",
+      "description": "Export data to CSV, Parquet, JSON, Excel, SPSS, or Stata",
+      "accentColor": "#94a3b8"
+    },
+    {
+      "id": "filter_rows",
+      "label": "Filter Rows",
+      "category": "transform",
+      "description": "Filter rows using visual expression builder \u2014 no code needed",
+      "accentColor": "#60a5fa"
+    },
+    {
+      "id": "select_columns",
+      "label": "Select Columns",
+      "category": "transform",
+      "description": "Pick, reorder, or drop columns from a DataFrame",
+      "accentColor": "#60a5fa"
+    },
+    {
+      "id": "sort",
+      "label": "Sort",
+      "category": "transform",
+      "description": "Sort by one or more columns (ascending/descending)",
+      "accentColor": "#a78bfa"
+    },
+    {
+      "id": "merge_join",
+      "label": "Merge / Join",
+      "category": "transform",
+      "description": "Join two DataFrames on key columns",
+      "accentColor": "#38bdf8"
+    },
+    {
+      "id": "pivot",
+      "label": "Pivot / Unpivot",
+      "category": "transform",
+      "description": "Reshape data: pivot wide or unpivot (melt) to long format",
+      "accentColor": "#f472b6"
+    },
+    {
+      "id": "aggregate",
+      "label": "Group & Aggregate",
+      "category": "transform",
+      "description": "Group by columns and aggregate (sum, mean, count, etc.)",
+      "accentColor": "#818cf8"
+    },
+    {
+      "id": "rename_retype",
+      "label": "Rename & Retype",
+      "category": "transform",
+      "description": "Rename columns and cast data types",
+      "accentColor": "#fbbf24"
+    },
+    {
+      "id": "fill_missing",
+      "label": "Handle Missing Data",
+      "category": "transform",
+      "description": "Fill, drop, or interpolate missing values",
+      "accentColor": "#f87171"
+    },
+    {
+      "id": "deduplicate",
+      "label": "Deduplicate",
+      "category": "transform",
+      "description": "Remove duplicate rows",
+      "accentColor": "#2dd4bf"
+    },
+    {
+      "id": "conditional_split",
+      "label": "Conditional Split",
+      "category": "transform",
+      "description": "Route data based on a condition (if/else branching)",
+      "accentColor": "#fbbf24"
+    },
+    {
+      "id": "code_transform",
+      "label": "Code Transform",
+      "category": "transform",
+      "description": "Write Python/R code with Blender-style parameter extraction & diff approval",
+      "accentColor": "#a5f3fc"
+    },
+    {
+      "id": "formula_column",
+      "label": "Formula Column",
+      "category": "transform",
+      "description": "Add a computed column using a formula or AI-generated expression",
+      "accentColor": "#c084fc"
+    },
+    {
+      "id": "descriptive_stats",
+      "label": "Descriptive Stats",
+      "category": "analysis",
+      "description": "Auto-compute mean, median, mode, std, quartiles, skewness, kurtosis",
+      "accentColor": "#60a5fa"
+    },
+    {
+      "id": "correlation_matrix",
+      "label": "Correlation Matrix",
+      "category": "analysis",
+      "description": "Compute correlation matrix with inline heatmap visualization",
+      "accentColor": "#f97316"
+    },
+    {
+      "id": "hypothesis_test",
+      "label": "Hypothesis Test",
+      "category": "analysis",
+      "description": "Run t-test, chi-square, ANOVA, Mann-Whitney, and more",
+      "accentColor": "#ef4444"
+    },
+    {
+      "id": "regression",
+      "label": "Regression",
+      "category": "analysis",
+      "description": "Linear, logistic, polynomial, ridge, or lasso regression with inline coefficients",
+      "accentColor": "#f59e0b"
+    },
+    {
+      "id": "classification",
+      "label": "Classification",
+      "category": "analysis",
+      "description": "Decision tree, random forest, SVM, KNN, gradient boost & more",
+      "accentColor": "#a78bfa"
+    },
+    {
+      "id": "clustering",
+      "label": "Clustering",
+      "category": "analysis",
+      "description": "K-means, DBSCAN, hierarchical, or GMM clustering with inline scatter",
+      "accentColor": "#ec4899"
+    },
+    {
+      "id": "anomaly_detection",
+      "label": "Anomaly Detection",
+      "category": "analysis",
+      "description": "Isolation forest, LOF, Z-score, or IQR anomaly detection",
+      "accentColor": "#f59e0b"
+    },
+    {
+      "id": "time_series",
+      "label": "Time Series Analysis",
+      "category": "analysis",
+      "description": "ARIMA, Prophet, Holt-Winters forecasting with inline chart",
+      "accentColor": "#06b6d4"
+    },
+    {
+      "id": "pca_umap",
+      "label": "Dimensionality Reduction",
+      "category": "analysis",
+      "description": "PCA, t-SNE, or UMAP with inline 2D/3D scatter preview",
+      "accentColor": "#8b5cf6"
+    },
+    {
+      "id": "feature_importance",
+      "label": "Feature Importance",
+      "category": "analysis",
+      "description": "Random forest, permutation, SHAP, or mutual info feature ranking",
+      "accentColor": "#eab308"
+    },
+    {
+      "id": "survival_analysis",
+      "label": "Survival Analysis",
+      "category": "analysis",
+      "description": "Kaplan-Meier and Cox proportional hazards with survival curve",
+      "accentColor": "#14b8a6"
+    },
+    {
+      "id": "geospatial_analysis",
+      "label": "Geospatial Analysis",
+      "category": "analysis",
+      "description": "Buffer, intersect, distance, area, hotspot, kriging spatial operations",
+      "accentColor": "#0ea5e9"
+    },
+    {
+      "id": "llm_prompt",
+      "label": "LLM Prompt",
+      "category": "ai_ml",
+      "description": "Send prompts to LLM with editable system prompt & template variables",
+      "accentColor": "#a78bfa"
+    },
+    {
+      "id": "agent_chain",
+      "label": "Agent Chain",
+      "category": "ai_ml",
+      "description": "Multi-step LangGraph agent with tool use, diff-gate & live trace",
+      "accentColor": "#f59e0b"
+    },
+    {
+      "id": "rag_retrieve",
+      "label": "RAG / Knowledge Retrieval",
+      "category": "ai_ml",
+      "description": "Retrieve relevant context from LanceDB knowledge bank",
+      "accentColor": "#818cf8"
+    },
+    {
+      "id": "embeddings",
+      "label": "Generate Embeddings",
+      "category": "ai_ml",
+      "description": "Generate vector embeddings for text or tabular data",
+      "accentColor": "#c084fc"
+    },
+    {
+      "id": "summarizer",
+      "label": "AI Summarizer",
+      "category": "ai_ml",
+      "description": "LLM-powered summarization with customizable system prompt",
+      "accentColor": "#38bdf8"
+    },
+    {
+      "id": "sentiment_analysis",
+      "label": "Sentiment Analysis",
+      "category": "ai_ml",
+      "description": "Analyze sentiment (VADER, TextBlob, or LLM-based) with distribution bar",
+      "accentColor": "#a78bfa"
+    },
+    {
+      "id": "named_entity",
+      "label": "Named Entity Recognition",
+      "category": "ai_ml",
+      "description": "Extract named entities (PERSON, ORG, LOC, DATE, etc.)",
+      "accentColor": "#f472b6"
+    },
+    {
+      "id": "topic_modeling",
+      "label": "Topic Modeling",
+      "category": "ai_ml",
+      "description": "Discover topics using LDA, BERTopic, or NMF",
+      "accentColor": "#818cf8"
+    },
+    {
+      "id": "code_generator",
+      "label": "AI Code Generator",
+      "category": "ai_ml",
+      "description": "Describe what you need \u2192 AI generates Python/R code (requires diff approval)",
+      "accentColor": "#a5f3fc"
+    },
+    {
+      "id": "image_classifier",
+      "label": "Image Classification",
+      "category": "ai_ml",
+      "description": "Classify images using ResNet, EfficientNet, CLIP, or custom model",
+      "accentColor": "#fb923c"
+    },
+    {
+      "id": "text_translator",
+      "label": "Translate",
+      "category": "ai_ml",
+      "description": "Translate text between languages using NLP models",
+      "accentColor": "#06b6d4"
+    },
+    {
+      "id": "similarity_search",
+      "label": "Cosine Similarity Search",
+      "category": "ai_ml",
+      "description": "Find similar items in a corpus using cosine similarity \u2014 shows edges on canvas",
+      "accentColor": "#e879f9"
+    },
+    {
+      "id": "monte_carlo",
+      "label": "Monte Carlo Simulation",
+      "category": "simulation",
+      "description": "Run Monte Carlo simulations with configurable distributions",
+      "accentColor": "#f59e0b"
+    },
+    {
+      "id": "synthetic_data",
+      "label": "Synthetic Data Generator",
+      "category": "simulation",
+      "description": "Generate realistic synthetic data using Faker (names, addresses, medical, financial)",
+      "accentColor": "#06b6d4"
+    },
+    {
+      "id": "time_series_gen",
+      "label": "Time Series Generator",
+      "category": "simulation",
+      "description": "Generate synthetic time series with trend, seasonality & noise components",
+      "accentColor": "#60a5fa"
+    },
+    {
+      "id": "agent_based_sim",
+      "label": "Agent-Based Model",
+      "category": "simulation",
+      "description": "Simulate agent-based models with code editor for agent behavior rules",
+      "accentColor": "#ec4899"
+    },
+    {
+      "id": "scenario_generator",
+      "label": "What-If Scenarios",
+      "category": "simulation",
+      "description": "Generate what-if scenarios by varying parameters on a base dataset",
+      "accentColor": "#a78bfa"
+    },
+    {
+      "id": "dispersion_model",
+      "label": "Pollutant Dispersion",
+      "category": "simulation",
+      "description": "Gaussian plume/puff dispersion model with Earth Map overlay",
+      "accentColor": "#94a3b8"
+    },
+    {
+      "id": "chart",
+      "label": "Chart Builder",
+      "category": "visualization",
+      "description": "Build bar, line, scatter, pie, histogram, box, heatmap, and more",
+      "accentColor": "#3b82f6"
+    },
+    {
+      "id": "earth_map",
+      "label": "Earth Map Viewer",
+      "category": "visualization",
+      "description": "Interactive Leaflet map with markers, choropleth, heatmap & raster overlay",
+      "accentColor": "#0ea5e9"
+    },
+    {
+      "id": "network_graph",
+      "label": "Network Graph",
+      "category": "visualization",
+      "description": "Force-directed network visualization inside the node",
+      "accentColor": "#a78bfa"
+    },
+    {
+      "id": "word_cloud",
+      "label": "Word Cloud",
+      "category": "visualization",
+      "description": "Generate word clouds from text data",
+      "accentColor": "#f472b6"
+    },
+    {
+      "id": "dashboard_panel",
+      "label": "Dashboard Panel",
+      "category": "visualization",
+      "description": "Multi-widget dashboard: combine charts, tables, maps & stats into one view",
+      "accentColor": "#06b6d4"
+    },
+    {
+      "id": "data_table",
+      "label": "Interactive Data Table",
+      "category": "visualization",
+      "description": "Full sortable, filterable, editable data grid inside the node",
+      "accentColor": "#f59e0b"
+    },
+    {
+      "id": "code_output",
+      "label": "Code Output Viewer",
+      "category": "visualization",
+      "description": "Display syntax-highlighted code or execution output",
+      "accentColor": "#94a3b8"
+    },
+    {
+      "id": "annotation",
+      "label": "Rich Annotation",
+      "category": "visualization",
+      "description": "Rich text annotation node with markdown support, colors & images",
+      "accentColor": "#94a3b8"
+    },
+    {
+      "id": "transcribe",
+      "label": "AI Transcription",
+      "category": "audio_nlp",
+      "description": "Transcribe audio using Gemma 4 / Whisper with editable system prompt",
+      "accentColor": "#c084fc"
+    },
+    {
+      "id": "speaker_diarize",
+      "label": "Speaker Diarization",
+      "category": "audio_nlp",
+      "description": "Identify and label individual speakers in audio/transcript",
+      "accentColor": "#fb923c"
+    },
+    {
+      "id": "thematic_coder",
+      "label": "Thematic Coding",
+      "category": "audio_nlp",
+      "description": "Open/axial/selective coding with editable prompt & REFI-QDA export",
+      "accentColor": "#ec4899"
+    },
+    {
+      "id": "qualitative_memo",
+      "label": "Research Memo",
+      "category": "audio_nlp",
+      "description": "Attach methodological, analytical, or reflexive memos to any source",
+      "accentColor": "#94a3b8"
+    },
+    {
+      "id": "interview_analyzer",
+      "label": "Interview Analyzer",
+      "category": "audio_nlp",
+      "description": "Multi-pass interview analysis: frequency \u2192 themes \u2192 cross-interview comparison",
+      "accentColor": "#ef4444"
+    },
+    {
+      "id": "text_cleaner",
+      "label": "Text Preprocessor",
+      "category": "audio_nlp",
+      "description": "Pipeline: lowercase, remove punct/numbers/stopwords, lemmatize, stem",
+      "accentColor": "#2dd4bf"
+    },
+    {
+      "id": "keyword_extractor",
+      "label": "Keyword Extraction",
+      "category": "audio_nlp",
+      "description": "Extract keywords using RAKE, YAKE, KeyBERT, or TF-IDF",
+      "accentColor": "#eab308"
+    },
+    {
+      "id": "translation_aligner",
+      "label": "Parallel Text Aligner",
+      "category": "audio_nlp",
+      "description": "Align source and target text at sentence/paragraph level",
+      "accentColor": "#38bdf8"
+    },
+    {
+      "id": "social_search",
+      "label": "Social Media Search",
+      "category": "social_media",
+      "description": "Search Twitter/X, Reddit, Mastodon, YouTube, HackerNews \u2014 show in right panel",
+      "accentColor": "#3b82f6"
+    },
+    {
+      "id": "social_analyzer",
+      "label": "Social Sentiment Map",
+      "category": "social_media",
+      "description": "Sentiment & emotion detection on social media posts with timeline chart",
+      "accentColor": "#f43f5e"
+    },
+    {
+      "id": "trend_detector",
+      "label": "Trend Detection",
+      "category": "social_media",
+      "description": "Detect trends & breakouts in post data \u2014 spawns topic nodes on canvas",
+      "accentColor": "#f59e0b"
+    },
+    {
+      "id": "topic_correlator",
+      "label": "Cross-Dataset Correlator",
+      "category": "social_media",
+      "description": "Find semantic relationships between two datasets \u2014 shows Sankey diagram",
+      "accentColor": "#a78bfa"
+    },
+    {
+      "id": "hashtag_network",
+      "label": "Hashtag / Mention Network",
+      "category": "social_media",
+      "description": "Build co-occurrence network of hashtags, mentions, or users",
+      "accentColor": "#ec4899"
+    },
+    {
+      "id": "influencer_map",
+      "label": "Influence Mapper",
+      "category": "social_media",
+      "description": "Rank users by engagement, reach & authority",
+      "accentColor": "#f472b6"
+    },
+    {
+      "id": "media_monitor",
+      "label": "Live Media Monitor",
+      "category": "social_media",
+      "description": "Real-time stream of posts matching keywords with live feed ticker",
+      "accentColor": "#ef4444"
+    },
+    {
+      "id": "discourse_analyzer",
+      "label": "Discourse Analysis",
+      "category": "social_media",
+      "description": "Rhetorical analysis, argument mining, stance detection with editable prompt",
+      "accentColor": "#818cf8"
+    },
+    {
+      "id": "report_builder",
+      "label": "Report Builder",
+      "category": "report",
+      "description": "WYSIWYG report editor: drag sections from connected nodes with auto-citation",
+      "accentColor": "#3b82f6"
+    },
+    {
+      "id": "citation_tracker",
+      "label": "Citation Tracker",
+      "category": "report",
+      "description": "Auto-extract all data sources and generate bibliography",
+      "accentColor": "#f59e0b"
+    },
+    {
+      "id": "findings_summary",
+      "label": "AI Findings Summary",
+      "category": "report",
+      "description": "LLM synthesizes key findings from connected analysis nodes",
+      "accentColor": "#94a3b8"
+    },
+    {
+      "id": "presentation_gen",
+      "label": "Presentation Generator",
+      "category": "report",
+      "description": "Generate slide deck from analysis results with AI speaker notes",
+      "accentColor": "#a78bfa"
+    }
+  ]
+}

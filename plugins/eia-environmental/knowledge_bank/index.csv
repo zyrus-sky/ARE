@@ -1,0 +1,5 @@
+id,title,type,url_or_path,tags,description
+ref-eia-01,EPA Environmental Impact Guidelines 2026,methodology,https://epa.gov/guidelines/eia,eia;assessment;baseline;metrics,Standard regulatory thresholds for vegetative canopy disturbance and buffer zones.
+ref-eia-02,NASA Landsat 8-9 NDVI Calibration Handbook,dataset_spec,https://landsat.gsfc.nasa.gov/handbook,remote_sensing;ndvi;spectral;bands,Technical radiometric calibration formulas for surface reflectance and band math.
+ref-eia-03,Amazon Tropical Forest Canopy Dispersion Model,paper,references/amazon_dispersion.pdf,dispersion;canopy;climate;microclimate,Peer-reviewed microclimate gradient models under deforestation pressures.
+ref-eia-04,ISRO Bhuvan High-Resolution Land Use Classification,dataset_spec,https://bhuvan.nrsc.gov.in,land_use;lulc;gis;spatial,Land use land cover classification schemes and precision standards.

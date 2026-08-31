@@ -1,0 +1,78 @@
+# Rust
+target/
+**/*.rs.bk
+*.pdb
+
+# Wasm build artifacts
+*.wasm
+pkg/
+
+# Node.js
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# pnpm
+.pnpm-store/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Tauri
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/WixTools/
+apps/desktop/src-tauri/gen/
+
+# Canvas engine Wasm output
+apps/desktop/src/wasm/
+
+# Test artifacts
+coverage/
+.nyc_output/
+
+# Workspace data (runtime)
+workspace_data/
+
+# Telemetry local data
+telemetry/*.log
+
+# Build logs
+*.log
+
+# Paper intake job records (local runtime state)
+data/intake/
+
+# Container sandbox build workspaces
+data/sandbox/
+data/blocks/
+data/datasets/
+data/flow/
+data/lancedb/
+
+# Local tool state
+.pytest_cache/
+
+# Third-party reference clones (their own git repositories)
+tools/react-bits/

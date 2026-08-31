@@ -1,0 +1,708 @@
+@import "tailwindcss";
+
+/* ============================================================
+   ARE Design System — Professional Engineering Workstation
+   Inspired by high-precision scientific workstations and CAD tools.
+   ============================================================ */
+
+@theme {
+  /* ── Palette: Slate Obsidian ─────────────────────────────── */
+  --color-bg-primary:     #090B10;
+  --color-bg-secondary:   #0D1017;
+  --color-bg-surface:     rgba(13, 16, 23, 0.92);
+  --color-bg-elevated:    #111520;
+  --color-bg-glass:       rgba(255, 255, 255, 0.035);
+  --color-bg-glass-hover: rgba(255, 255, 255, 0.065);
+
+  /* ── Text: High contrast by default ─────────────────────── */
+  --color-text-primary:   rgba(236, 240, 248, 0.96);
+  --color-text-secondary: rgba(180, 192, 210, 0.75);
+  --color-text-muted:     rgba(140, 155, 175, 0.50);
+  --color-text-dim:       rgba(100, 115, 135, 0.35);
+
+  /* ── Borders ─────────────────────────────────────────────── */
+  --color-border:       rgba(255, 255, 255, 0.07);
+  --color-border-hover: rgba(255, 255, 255, 0.14);
+  --color-border-focus: rgba(59, 130, 246, 0.55);
+
+  /* ── Functional Accents (purposeful, not decorative) ─────── */
+  --color-accent-blue:   #3B82F6;
+  --color-accent-cobalt: #2563EB;
+  --color-accent-green:  #10B981;
+  --color-accent-amber:  #F59E0B;
+  --color-accent-rose:   #EF4444;
+  --color-accent-cyan:   #06B6D4;
+  --color-accent-slate:  #64748B;
+
+  /* ── Spacing ─────────────────────────────────────────────── */
+  --spacing-panel: 16px;
+
+  /* ── Radii (Architectural rectangular geometry — zero curves) ── */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+
+  /* ── Shadows ─────────────────────────────────────────────── */
+  --shadow-sm:    0 1px 3px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-panel: 0 4px 32px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.04) inset;
+  --shadow-float: 0 8px 40px rgba(0,0,0,0.6), 0 1px 0 rgba(255,255,255,0.05) inset;
+  --shadow-glow-blue: 0 0 16px rgba(59,130,246,0.18);
+
+  /* ── Transitions ─────────────────────────────────────────── */
+  --transition-fast:   120ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ============================================================
+   Base styles
+   ============================================================ */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ============================================================
+   Layout
+   ============================================================ */
+
+.app-layout {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: 1fr auto;
+  height: 100vh;
+  width: 100vw;
+  gap: 0;
+}
+
+.canvas-area {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  overflow: hidden;
+  background: var(--color-bg-primary);
+}
+
+/* ============================================================
+   Panels
+   ============================================================ */
+
+.panel {
+  background: var(--color-bg-surface);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  transition: width var(--transition-smooth), opacity var(--transition-smooth);
+  overflow: hidden;
+  z-index: 10;
+}
+
+.panel-left {
+  grid-column: 1;
+  grid-row: 1;
+  width: 260px;
+  border-right: 1px solid var(--color-border);
+  border-left: none;
+  border-top: none;
+  border-bottom: none;
+  resize: horizontal;
+  min-width: 200px;
+  max-width: 40vw;
+}
+
+.panel-right {
+  grid-column: 3;
+  grid-row: 1;
+  width: 320px;
+  border-left: 1px solid var(--color-border);
+  border-right: none;
+  border-top: none;
+  border-bottom: none;
+  resize: horizontal;
+  direction: rtl;
+  min-width: 240px;
+  max-width: 40vw;
+}
+
+.panel-right > * {
+  direction: ltr;
+}
+
+.panel.collapsed {
+  width: 0;
+  opacity: 0;
+  border: none;
+  padding: 0;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px var(--spacing-panel);
+  border-bottom: 1px solid var(--color-border);
+  min-height: 44px;
+}
+
+.panel-header h2 {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.panel-content {
+  flex: 1;
+  padding: var(--spacing-panel);
+  overflow-y: auto;
+}
+
+.panel-toggle {
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: var(--color-bg-glass);
+  color: var(--color-text-muted);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.panel-toggle:hover {
+  background: var(--color-bg-glass-hover);
+  color: var(--color-text-primary);
+}
+
+/* ============================================================
+   Agent Console
+   ============================================================ */
+
+.agent-console {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  background: var(--color-bg-secondary);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  transition: height var(--transition-smooth);
+  overflow: hidden;
+}
+
+.agent-console.collapsed { height: 36px; }
+.agent-console.expanded  { height: 380px; max-height: 50vh; }
+
+.console-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  cursor: pointer;
+  min-height: 36px;
+  user-select: none;
+}
+
+.console-header h3 {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.console-header .status-dot {
+  display: none;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+.console-log {
+  flex: 1;
+  padding: 0 16px;
+  overflow-y: auto;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.65;
+}
+
+.console-input-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.console-input {
+  flex: 1;
+  background: var(--color-bg-glass);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 7px 12px;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.console-input::placeholder { color: var(--color-text-dim); }
+
+.console-input:focus {
+  border-color: var(--color-border-focus);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.console-send-btn {
+  background: var(--color-accent-blue);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.console-send-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+
+/* ============================================================
+   Canvas host
+   ============================================================ */
+
+#are-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+#are-canvas:active { cursor: grabbing; }
+
+/* ============================================================
+   Panel placeholder items
+   ============================================================ */
+
+.placeholder-item {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-glass);
+  border: 1px solid var(--color-border);
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.placeholder-item:hover {
+  background: var(--color-bg-glass-hover);
+  border-color: var(--color-border-hover);
+  cursor: pointer;
+  color: var(--color-text-primary);
+}
+
+/* ============================================================
+   Drop zone overlay
+   ============================================================ */
+
+.drop-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(59, 130, 246, 0.05);
+  border: 2px dashed rgba(59, 130, 246, 0.35);
+  border-radius: var(--radius-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.drop-overlay.active { opacity: 1; }
+
+.drop-overlay-text {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-accent-blue);
+  letter-spacing: 0.02em;
+}
+
+/* ============================================================
+   Scrollbar styling
+   ============================================================ */
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.16); }
+
+/* ============================================================
+   Animations
+   ============================================================ */
+
+@keyframes slideInLeft {
+  from { transform: translateX(-100%); opacity: 0; }
+  to   { transform: translateX(0);     opacity: 1; }
+}
+
+@keyframes fadeInScale {
+  from { transform: scale(0.96); opacity: 0; }
+  to   { transform: scale(1);    opacity: 1; }
+}
+
+@keyframes fadeInDown {
+  from { transform: translateY(-6px) scale(0.98); opacity: 0; }
+  to   { transform: translateY(0)    scale(1);    opacity: 1; }
+}
+
+@keyframes dashdraw {
+  from { stroke-dashoffset: 24; }
+  to   { stroke-dashoffset: 0; }
+}
+
+/* ============================================================
+   React Flow overrides
+   ============================================================ */
+
+.react-flow__attribution { background: transparent !important; opacity: 0.45; }
+.react-flow__attribution a { color: rgba(255,255,255,0.7) !important; font-size: 9px; }
+.react-flow__edge-path { stroke-linecap: round; }
+
+.react-flow__handle { transition: box-shadow 100ms ease; }
+.react-flow__handle:hover { box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.28); }
+
+/* Clean cobalt selection box — no more purple */
+.react-flow__selection {
+  background: rgba(59, 130, 246, 0.06) !important;
+  border: 1px solid rgba(59, 130, 246, 0.28) !important;
+}
+
+.react-flow__controls-button {
+  background: var(--color-bg-elevated) !important;
+  border-color: var(--color-border) !important;
+  fill: var(--color-text-secondary) !important;
+}
+
+.react-flow__controls-button:hover {
+  background: var(--color-bg-glass-hover) !important;
+  fill: var(--color-text-primary) !important;
+}
+
+.react-flow__minimap {
+  background: var(--color-bg-secondary) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: var(--radius-md) !important;
+}
+
+/* ============================================================
+   Context Menu
+   ============================================================ */
+
+.are-context-menu {
+  position: fixed;
+  z-index: 99999;
+  min-width: 192px;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-lg);
+  padding: 5px;
+  box-shadow: var(--shadow-float), 0 0 0 1px rgba(255,255,255,0.04) inset;
+  animation: fadeInDown 120ms ease;
+  backdrop-filter: blur(20px);
+  font-size: 13px;
+}
+
+.are-context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background var(--transition-fast);
+  user-select: none;
+}
+
+.are-context-menu-item:hover { background: var(--color-bg-glass-hover); }
+
+.are-context-menu-item.danger { color: var(--color-accent-rose); }
+.are-context-menu-item.danger:hover { background: rgba(239,68,68,0.1); }
+
+.are-context-menu-separator { height: 1px; background: var(--color-border); margin: 4px 5px; }
+
+.are-context-menu-section {
+  padding: 4px 10px 2px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.are-context-menu-shortcut {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--color-text-dim);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* ============================================================
+   Toolbar Buttons
+   ============================================================ */
+
+.toolbar-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-glass);
+  color: var(--color-text-secondary);
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+.toolbar-btn:hover {
+  background: var(--color-bg-glass-hover);
+  border-color: var(--color-border-hover);
+  color: var(--color-text-primary);
+}
+
+.toolbar-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.toolbar-btn.primary {
+  background: rgba(59,130,246,0.12);
+  border-color: rgba(59,130,246,0.35);
+  color: #60a5fa;
+}
+.toolbar-btn.primary:hover {
+  background: rgba(59,130,246,0.2);
+  border-color: rgba(59,130,246,0.55);
+  color: #93c5fd;
+}
+
+.toolbar-btn.success {
+  background: rgba(59,130,246,0.12);
+  border-color: rgba(59,130,246,0.35);
+  color: #93c5fd;
+}
+.toolbar-btn.success:hover { background: rgba(59,130,246,0.22); }
+
+.toolbar-btn.danger {
+  background: rgba(239,68,68,0.08);
+  border-color: rgba(239,68,68,0.25);
+  color: #f87171;
+}
+
+/* ============================================================
+   Context Menu
+   ============================================================ */
+
+.are-context-menu {
+  position: fixed;
+  z-index: 9999;
+  min-width: 196px;
+  background: rgba(13, 16, 23, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0;
+  padding: 4px;
+  box-shadow:
+    0 8px 32px rgba(0,0,0,0.6),
+    0 1px 0 rgba(255,255,255,0.04) inset;
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  animation: ctxFadeIn 100ms ease;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+}
+
+@keyframes ctxFadeIn {
+  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+  to   { opacity: 1; transform: scale(1)    translateY(0); }
+}
+
+.are-context-menu-section {
+  padding: 5px 10px 2px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: rgba(140, 155, 175, 0.5);
+}
+
+.are-context-menu-separator {
+  height: 1px;
+  background: rgba(255,255,255,0.07);
+  margin: 3px 6px;
+}
+
+.are-context-menu-item {
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  padding: 7px 10px !important;
+  border-radius: 0 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: rgba(215, 225, 238, 0.88) !important;
+  transition: background 80ms ease, color 80ms ease !important;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+  outline: none !important;
+}
+
+.are-context-menu-item:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: rgba(236, 240, 248, 0.98) !important;
+}
+
+.are-context-menu-item.danger {
+  color: rgba(248, 113, 113, 0.85) !important;
+}
+
+.are-context-menu-item.danger:hover {
+  background: rgba(239, 68, 68, 0.10) !important;
+  color: #fca5a5 !important;
+}
+
+.are-context-menu-shortcut {
+  margin-left: auto;
+  font-size: 9px;
+  font-family: 'JetBrains Mono', monospace;
+  color: rgba(140, 155, 175, 0.45);
+  background: rgba(255,255,255,0.04);
+  padding: 2px 5px;
+  border-radius: 0;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+
+/* ============================================================
+   Canvas animations
+   ============================================================ */
+
+@keyframes dashdraw {
+  to { stroke-dashoffset: -9; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ============================================================
+   React Flow overrides — professional dark theme
+   ============================================================ */
+
+
+.react-flow__edge-path { stroke-linecap: round; }
+
+.react-flow__handle {
+  width: 6px !important;
+  height: 10px !important;
+  border-radius: 0 !important;
+  border: 1px solid rgba(255,255,255,0.3) !important;
+  background: #1e2538 !important;
+  transition: box-shadow 100ms ease, border-color 100ms ease !important;
+}
+
+.react-flow__handle:hover {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 2px rgba(59,130,246,0.35) !important;
+  transform: none !important;
+}
+
+.react-flow__handle-connecting {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 3px rgba(59,130,246,0.3) !important;
+}
+
+.react-flow__selection {
+  background: rgba(59,130,246,0.06) !important;
+  border: 1px solid rgba(59,130,246,0.3) !important;
+  border-radius: 0 !important;
+}
+
+.react-flow__controls {
+  background: rgba(13,16,23,0.95) !important;
+  border: 1px solid rgba(255,255,255,0.1) !important;
+  border-radius: 0 !important;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5) !important;
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255,255,255,0.06) !important;
+  border-radius: 0 !important;
+  color: rgba(180,192,210,0.7) !important;
+  fill: rgba(180,192,210,0.7) !important;
+  width: 28px !important;
+  height: 28px !important;
+}
+
+.react-flow__controls-button:hover {
+  background: rgba(255,255,255,0.06) !important;
+  color: rgba(236,240,248,0.9) !important;
+  fill: rgba(236,240,248,0.9) !important;
+}
+
+.react-flow__minimap {
+  background: rgba(13,16,23,0.92) !important;
+  border: 1px solid rgba(255,255,255,0.1) !important;
+  border-radius: 0 !important;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5) !important;
+}
+
+/* ============================================================
+   Threads canvas background
+   ============================================================ */
+
+.threads-container {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+}
+
+.threads-container canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+.spin { animation: spin 1s linear infinite; }

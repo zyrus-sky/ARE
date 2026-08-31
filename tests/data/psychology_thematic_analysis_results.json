@@ -1,0 +1,95 @@
+{
+  "study_title": "Phenomenological Analysis of Moral Injury and Depersonalization in Acute Healthcare Settings",
+  "methodology": "Braun & Clarke (2006, 2021) 6-Phase Reflexive Thematic Analysis",
+  "codes_count": 8,
+  "attachments_count": 4,
+  "memos_count": 2,
+  "codebook": {
+    "OC_EMOT_EXHAUST": {
+      "label": "Chronic Emotional Exhaustion & Depletion",
+      "category": "open_code",
+      "description": "Expressions of utter mental/physical depletion where empathy reserves are depleted.",
+      "color": "#ef4444"
+    },
+    "OC_DEF_DISSOC": {
+      "label": "Defensive Emotional Dissociation & Numbing",
+      "category": "open_code",
+      "description": "Intentionally or subconsciously blunting affect and treating patients as mechanical objects to shield against overwhelm.",
+      "color": "#8b5cf5"
+    },
+    "OC_INST_BETRAYAL": {
+      "label": "Institutional Betrayal & Administrative Cynicism",
+      "category": "open_code",
+      "description": "Perception that organizational leadership prioritizes financial metrics over staff well-being and clinical integrity.",
+      "color": "#f97316"
+    },
+    "OC_MORAL_INJURY": {
+      "label": "Moral Injury & Compromised Standards of Care",
+      "category": "open_code",
+      "description": "Psychological distress resulting from acting or failing to prevent actions that violate one's deeply held ethical compass.",
+      "color": "#ec4899"
+    },
+    "OC_PEER_CONTAIN": {
+      "label": "Informal Peer Containment & Collective Resilience",
+      "category": "open_code",
+      "description": "Reliance on breakroom debriefs, shared dark humor, and peer supervision as the primary protective factor.",
+      "color": "#10b981"
+    },
+    "AX_SYSTEMIC_ALIENATION": {
+      "label": "Theme 1: Systemic Scarcity and the Industrialization of Care",
+      "category": "axial_theme",
+      "description": "The structural collision between market-driven administrative demands and humanistic patient care.",
+      "color": "#f59e0b"
+    },
+    "AX_SURVIVAL_DETACHMENT": {
+      "label": "Theme 2: Depersonalization as an Adaptive Survival Coping Strategy",
+      "category": "axial_theme",
+      "description": "Dissociation reframed not as callousness, but as a secondary psychological defense mechanism preventing complete breakdown.",
+      "color": "#3b82f6"
+    },
+    "SEL_MORAL_EROSION": {
+      "label": "Core Phenomenon: The Fragility of the Caring Self in Uncontained Organizational Climates",
+      "category": "selective_core",
+      "description": "Overarching theoretical synthesis linking unmitigated systemic strain to the progressive alienation of clinical identity.",
+      "color": "#a855f7"
+    }
+  },
+  "coded_spans": [
+    {
+      "source": "P01_ICU_Nurse",
+      "code": "OC_DEF_DISSOC",
+      "text_snippet": "I don't see individuals anymore; I see bed numbers, vitals, and ventilator alarms.",
+      "coder": "researcher"
+    },
+    {
+      "source": "P01_ICU_Nurse",
+      "code": "OC_INST_BETRAYAL",
+      "text_snippet": "hospital leadership cares only about throughput and discharge metrics, while we are drowning.",
+      "coder": "researcher"
+    },
+    {
+      "source": "P02_ER_Physician",
+      "code": "OC_MORAL_INJURY",
+      "text_snippet": "When you have six critically ill patients in the hallway because inpatient beds are boarded, you are forced to provide suboptimal care by design.",
+      "coder": "researcher"
+    },
+    {
+      "source": "P02_ER_Physician",
+      "code": "OC_PEER_CONTAIN",
+      "text_snippet": "The only thing keeping me upright is my fellow attendings in the breakroom\u2014we share a dark, cynical humor that nobody outside medicine understands.",
+      "coder": "researcher"
+    }
+  ],
+  "research_memos": [
+    {
+      "title": "Reflexive Memo: Depersonalization as Shield vs. Pathology",
+      "attached_to": "AX_SURVIVAL_DETACHMENT",
+      "memo_content": "Analysis of P01 and P02 reveals a vital psychological nuance: quantitative MBI identifies 'Depersonalization' purely as an adverse burnout indicator. However, qualitative phenomenological narrative demonstrates that participants experience emotional numbing as an indispensable ego-defense mechanism. Without clinical numbing, the acute affective overload of catastrophic triage would result in acute functional paralysis. Interventions targeting 'compassion fatigue' must not dismantle this defense without first establishing organizational safety."
+    },
+    {
+      "title": "Methodological Memo: Mixed-Methods Triangulation with MBI",
+      "attached_to": "SEL_MORAL_EROSION",
+      "memo_content": "Participants reporting MBI-EE >= 40 consistently produce codes related to Institutional Betrayal (OC_INST_BETRAYAL) and Moral Injury (OC_MORAL_INJURY). This strongly indicates that emotional exhaustion is mediated by ethical conflict and administrative alienation rather than sheer procedural workload or patient acuity."
+    }
+  ]
+}

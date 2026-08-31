@@ -1,0 +1,3 @@
+# ARE Sandbox Service
+# Phase 3 dependencies — stubs for Phase 0
+e2b>=1.0.0

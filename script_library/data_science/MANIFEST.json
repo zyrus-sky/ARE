@@ -1,0 +1,15 @@
+{
+  "id": "clean_outliers_iqr",
+  "name": "IQR Outlier Filter & Cleaner",
+  "description": "Removes statistical outliers from a DataFrame using the Interquartile Range (IQR) method. Works on any numeric column set. Configurable threshold (1.5 = standard, 3.0 = only extreme outliers).",
+  "sectors": ["data_science", "medical", "eia", "psychology"],
+  "language": "python",
+  "inputs": [{"name": "df", "type": "dataframe"}],
+  "outputs": [{"name": "cleaned_df", "type": "dataframe"}],
+  "params": [
+    {"name": "threshold", "type": "slider", "min": 1.0, "max": 3.0, "step": 0.1, "default": 1.5},
+    {"name": "columns", "type": "text", "default": "all"}
+  ],
+  "requiresApproval": true,
+  "tags": ["cleaning", "outlier", "IQR", "preprocessing", "statistics"]
+}

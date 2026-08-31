@@ -1,0 +1,360 @@
+# Implementation Plan: ARE v3, Paper-to-Block Engine + Research Objects
+
+**Status (2026-10-01):** Approved. **P0 done** (installer hardening, shared types, spec/ADR updates). **P1 done except its acceptance target:** the pilot matched 16/20 with no false "ready" against a ≥18/20 target (`docs/intake_pilot_results.md`). The Method Card's LLM half now runs live through agy (MedSAM: 19/19 quotes verified), and S1b web research fills report gaps (DECISION-011). **P2 done:** all security tests pass on Podman, and 8/10 pilot repos build without human help, against a ≥7/10 target (`docs/build_pilot_results.md`). Builds now infer undeclared dependencies and must pass a smoke import in the run sandbox; the two failures need an approved patch (SatMAE) or an allowlist addition (hls-foundation-os). **F1–F4 done** (§12, DECISION-013/014): datasets, Authoring, Dashboards, Globe and the Canvas run on one DuckDB engine with no demo data; Home's Ask plans, runs, repairs and answers through canvas graphs. **P3+, F5 and F6 not started.**
+**Date:** 2026-09-30
+**Touches:** orchestrator, sandbox (**approval required**), plugin-sdk (**approval required**), types, desktop UI, reports, embeddings, docs.
+
+---
+
+## 0. Summary
+
+ARE v3 has two parts that work together:
+
+1. **Paper-to-Block Engine (the core).** You drop in an arXiv link, DOI, PDF, GitHub repo or Hugging Face model. ARE turns the method into a **block**: typed, sandboxed, verified, citable and editable. You can then run it on your own data. Blocks go into a registry, so each paper is converted once and then reused by everyone.
+2. **Research Objects (Foundry-style layer).** The main screen shows the things being studied: sites on a globe, facilities, products, organizations, scans, proteins, celestial objects. You don't wire nodes. You pick an object and ask a question, and ARE offers the blocks whose input types fit that object. Results come back as properties or new linked objects. The node pipeline stays available as "view source".
+
+Pitch: *"Science publishes its methods as PDFs. ARE turns them into tools you can run on your own data, and lets you point them at the real world."*
+
+---
+
+## 1. Conflicts with the canonical spec (these need your approval)
+
+| # | Spec today (`docs/ARE_architecture.md`) | v3 change |
+|---|---|---|
+| C1 | §0: the core mechanic is laying out dropped data by similarity | The core is paper → block + objects. The similarity layout becomes one **lens** (view), not the core |
+| C2 | §7.4: two sandbox tiers, Extism/wasmtime and E2B | Adds a third tier, a **local container tier with GPU access** (see §7) |
+| C3 | §6: plugin manifest v2 (`ui_components`, `backend_tools`, …) | Manifest v3 adds `kind: "block"` with typed ports, runtime, trust, license and provenance. v2 plugins keep working |
+| C4 | AGENTS.md §2: no new external network calls from a sandbox tier | The **build phase** needs allowlisted network access (package indexes, Hugging Face, GitHub). The **run phase** stays network-off |
+| C5 | README quick start says `pnpm tauri dev` | `apps/desktop/src-tauri/` does not exist. The docs need fixing (unrelated to v3, but found here) |
+
+Once approved, P0 updates `ARE_architecture.md` §0, §6 and §7.4, and adds DECISION-006 to 009 to `docs/DECISIONS.md` (see §10). The duplicate `docs/ARE_architecture_v2.md` should be removed or marked superseded.
+
+---
+
+## 2. Vocabulary
+
+| Term | Meaning |
+|---|---|
+| **Data type** | A typed artifact with metadata, e.g. `Raster` (CRS, bands, scale), `Volume` (spacing, orientation, modality, units). Stored as a file plus a JSON sidecar, addressed by content hash |
+| **Block** | A runnable unit: typed inputs → typed outputs, plus parameters. It comes from a paper, a plugin, or the core library (the existing 93 nodes) |
+| **Method Card** | A structured summary of what a paper's method needs and produces. **Every field quotes its evidence** (paper page/section, README line, code line) |
+| **Adapter** | Generated, user-editable code that wraps a repo's entry point into the block contract |
+| **Converter** | Deterministic (not LLM) code that changes representation: DICOM→NIfTI, reprojection, resampling, band reordering, unit scaling |
+| **Connector** | A block that pulls external data, e.g. a Sentinel-2 image for an area over a date range via STAC |
+| **Trust level** | ✅ Reproduced · ☑️ Example · ◻️ Smoke · 🧪 Reimplemented (defined in §3, S5) |
+| **Object** | A real-world thing: Site, Facility, Organization, Product, Scan, Structure… It has properties, typed links, and provenance for every property |
+| **Action** | A block offered on an object because the object's data (or a connector) can supply the block's inputs |
+| **Lens** | A way to view objects or data: globe, 3D scan viewer, molecule, graph, table, timeline, similarity map |
+| **Registry** | Content-addressed, signed store of built and verified blocks. Local first, shared later |
+
+---
+
+## 3. The paper → block pipeline
+
+```
+ link / PDF / repo / HF model / "describe a task"
+        │
+ S1 RESOLVE ────► artifact bundle + READINESS REPORT (≤60 s, no code executed)
+        │           code ✓/✗ · weights ✓/✗/gated · example data ✓/✗ · licenses · GPU estimate
+        │  already in registry? ──► install verified block (seconds) ──────────────┐
+ S2 UNDERSTAND ─► Method Card (every field has an evidence quote; you can edit)    │
+        │                                                                          │
+ S3 BUILD ──────► sandboxed image (build network allowlisted, repair loop, cache)  │
+        │                                                                          │
+ S4 WRAP ───────► adapter + converters + parameters (editable code)                │
+        │                                                                          │
+ S5 VERIFY ─────► trust level + verification report                                │
+        │                                                                          │
+ S6 REGISTER ───► signed, content-addressed block package ◄────────────────────────┘
+        │
+ S7 USE ────────► palette · object actions · planner · domain-shift check · report citation
+```
+
+### S0 Intake
+Accepts arXiv ID/URL, DOI, PDF upload, GitHub URL, Hugging Face model URL, or a plain-language task ("count tree crowns in drone RGB"). A task query searches the registry first, then papers that have code, then papers without code.
+
+### S1 Resolve (orchestrator on the host; network allowed; **nothing from the repo is executed**)
+- Paper metadata and PDF come from the arXiv API, Crossref (DOI) and the Semantic Scholar API. Full text is parsed with GROBID or an equivalent parser.
+- Code is found through, in order: URLs in the PDF text, Hugging Face paper↔model links, GitHub search for the arXiv ID/title, Zenodo. The repo is pinned to a **commit SHA**.
+- Weights come from Hugging Face model cards that cite the paper, GitHub release assets, or Zenodo. Google Drive or "on request" gets flagged as ⚠️ manual.
+- Licenses for the code, the weights and any example data are collected separately.
+- **Output:** the Readiness Report, shown in about a minute, before any compute is spent. This is the first defence against a disappointing experience (see §4).
+
+### S1b Web research (agy; implemented 2026-10-01, DECISION-011)
+- Runs only when S1 left gaps: no code, code not linked from the paper (found by search), weights or example data missing/unknown. `ARE_INTAKE_RESEARCH=auto|off`.
+- Agent `are-web-research`: tools `search_web`, `read_url_content`, `finish` only (no file, shell or write tools), empty temporary workspace, hard budget in the prompt (≤3 searches, ≤4 pages). URL reads are allowed only for `RESEARCH_DOMAINS` (`services/intake/research.py`, applied to agy's settings by `tools/agy_allow_research.py`).
+- Every finding `{kind, url, quote, source_url}` is re-checked on the host: both URLs must be https on `RESEARCH_DOMAINS` (no IP literals, so no requests to local services), the host fetches `source_url` itself and requires the quote and the finding's URL to be on that page.
+- Verified findings are **suggestions** in `ReadinessReport.web_findings`; they never change the verdict or feed the build by themselves. A code suggestion offers "Use this repository", which starts a new intake with that URL as the query (so it goes through the normal, authoritative path).
+
+### S2 Understand (LLM, text-only inputs)
+- Inputs: the parsed paper, the README, and a static scan of the repo (argparse definitions, `__main__` blocks, `predict`/`infer` functions, `entry_points`, Dockerfile `CMD`, config files).
+- Output: `method_card.json`. Every field has the form `{value, evidence:[{source, loc, quote}], confidence}`:
+  - task, modality, **input contract** (format, spacing/resolution, orientation, bands, units, normalization, tiling), **output contract** (type, label map, units), parameters (plain-language docs and defaults from the paper), reported metrics (value, dataset, table/figure reference), hardware, entry-point candidates.
+- A field with no evidence gets marked "unknown", never guessed silently. You can review and edit the card before building.
+
+### S3 Build (**new container tier, see §7; approval required**)
+- Environment detection, in order: Dockerfile → `environment.yml` → `pyproject.toml`/`setup.py` → `requirements.txt` → inferred from imports.
+- A base image is chosen from a framework-era matrix: torch 1.x/CUDA 11, torch 2.x/CUDA 12, TF 2.x, CPU-only.
+- **Repair loop** with a bounded number of attempts (default 5). The agent reads the build log and proposes a fix.
+  - Dependency pin changes are auto-applied inside the sandbox and logged.
+  - **Changes to the repo's source code go through the existing diff-approval gate** (DECISION-005). Nothing runs until you approve.
+- Layers are cached by lockfile hash. A registry hit skips this stage entirely.
+
+### S4 Wrap
+- The agent generates `are_block.py` with a function `run(inputs, params) -> outputs` that calls the chosen entry point.
+- Converters are **selected from the converter library** based on the Method Card's input contract and the input's metadata. They're deterministic; the LLM only picks which ones and in what order.
+- Repo CLI/config options become block parameters with types, ranges and paper-quoted docs.
+- The adapter is editable in the existing `InlineCodeEditor.tsx`. Editing it drops the trust level to "modified" until it's re-verified.
+
+### S5 Verify (inside the sandbox)
+| Level | Test | Badge |
+|---|---|---|
+| L0 Smoke | Synthetic input of the declared type → output of the declared type, not degenerate (not all zeros, not NaN, labels in range) | ◻️ Smoke |
+| L1 Example | The repo's own demo input → matches its expected output file or the numbers its README reports | ☑️ Example |
+| L2 Reproduced | The paper's eval data (or a public subset) → the reported metric within tolerance (default ±2% relative), citing the table/figure | ✅ Reproduced |
+| Reimplemented | No code: the agent implements the method from the text. Only for non-learned methods (indices, formulas, statistical procedures), or learned ones whose weights exist | 🧪 Reimplemented |
+
+Every run writes `verification.json` with logs, metric vs paper, weight hashes, commit SHA and image digest.
+
+### S6 Register
+The block package holds: `block.json` (manifest v3), `method_card.json`, `are_block.py`, lockfile, image digest, `verification.json`, and a signature. It's content-addressed. Weights are **referenced, not re-hosted**, when the license forbids redistribution.
+
+Example `block.json`:
+```json
+{
+  "kind": "block",
+  "id": "paper.arxiv-2403.01234.lung-nodule-detect",
+  "source": {
+    "paper": {"arxiv": "2403.01234", "doi": "10.xxxx/xxxx"},
+    "repo": {"url": "https://github.com/org/repo", "commit": "a1b2c3d"},
+    "weights": [{"uri": "hf://org/model@rev", "sha256": "…", "license": "CC-BY-NC-4.0"}]
+  },
+  "inputs":  [{"name": "ct", "type": "Volume",
+               "constraints": {"modality": "CT", "units": "HU", "spacing_mm": [1.5,1.5,1.5], "orientation": "RAS"}}],
+  "outputs": [{"name": "nodules", "type": "Detections", "labels": "labels.json"}],
+  "params":  [{"name": "score_threshold", "type": "float", "default": 0.5, "range": [0,1],
+               "doc": "…", "evidence": "paper §4.2"}],
+  "runtime": {"tier": "container", "image": "sha256:…", "gpu": {"min_vram_gb": 8}, "cpu_fallback": true, "network": "none"},
+  "trust":   {"level": "example", "report": "verification.json"},
+  "license": {"code": "Apache-2.0", "weights": "CC-BY-NC-4.0", "commercial_use": false}
+}
+```
+
+### S7 Use
+- **Library page:** registry search, the paper intake panel, trust badges, licenses.
+- **Pipeline editor:** typed ports, with automatic converters shown as small grey "adapter" chips you can inspect.
+- **Objects:** the block shows up as an action on any object whose data fits (§5).
+- **Domain-shift check before running:** ARE embeds your inputs with the existing embeddings service and compares them with the paper's example data. If they're far apart, it warns: "your data looks different from what this model saw".
+- **Spot-check:** you label a handful of outputs (e.g. 10) to estimate accuracy on *your* data. The estimate is stored on the run.
+- **Reports:** a Methods paragraph is generated per run, with citation, commit, weight hash, trust level and license (extends `services/reports/citation_tracker.py`).
+
+---
+
+## 4. Closing the gaps (where seamlessness breaks, and how)
+
+**Design principles**
+1. **Most users never convert a paper.** They pick an already-verified block from the registry and it installs in seconds. Conversion is a one-time cost per paper, paid once globally.
+2. **Fail fast and visibly.** The Readiness Report arrives before any compute, so bad news comes in 60 seconds, not 20 minutes.
+3. **Metadata-rich types make conversions deterministic.** The LLM handles judgement calls (reading, wrapping, repairing). Every such result is then checked by actually running it.
+4. **Every stage is resumable and useful on its own.** A failed build still leaves a useful Method Card and links to similar blocks that do work.
+
+| # | Gap | What goes wrong | How ARE closes it | What honestly remains |
+|---|---|---|---|---|
+| G1 | No code, or links are dead | Nothing to run | Multiple resolver sources. The Readiness Report says so in about a minute. Offers similar verified blocks, or 🧪 reimplementation for non-learned methods | Learned models without weights can't be recreated (that would need training data and compute) |
+| G2 | Dependency hell (old CUDA/torch pins) | Build fails | Framework-era base images, a bounded repair loop, a layer cache, and prebuilt images from the registry | Some very old repos won't build; they're marked "needs a human" |
+| G3 | **Silent input mismatch** (spacing, HU window, band order, reflectance scale, CRS) | The model runs but outputs garbage | The input contract is quoted in the Method Card. Data types carry metadata. Converters are deterministic. Output sanity checks run. L1 on the paper's example runs first | Preprocessing the paper never documents can still slip through; the domain-shift and spot-check steps catch most of it |
+| G4 | **Domain shift** (your scanner or forest differs from theirs) | The model is valid but wrong for your data | The domain-shift check warns you. Spot-checks estimate accuracy. The report states the trust level | This is a scientific limit, not a software one. ARE makes it visible; it can't remove it |
+| G5 | Eval data is gated or huge | Can't reach ✅ | Tiered trust; reproduce on a subset; community-contributed verification runs | Many blocks will sit at ☑️ Example, and that's labelled honestly |
+| G6 | Parameter names are cryptic | Users can't tune | Method Card maps them to plain language, with paper quotes and defaults | — |
+| G7 | Outputs are raw (class indices, logits) | Results are meaningless | Label maps and units come from the card; output types carry them | — |
+| G8 | Block A's output doesn't fit block B's input | Composition fails | Type-directed planner inserts converters automatically and shows them as chips | Some conversions are lossy; ARE warns about them |
+| G9 | Slow builds or big models | Waiting | Registry cache, staged progress UI, background builds, VRAM check up front, CPU fallback | macOS has no GPU in containers (D1) |
+| G10 | Licenses (non-commercial weights, GPL code) | Legal risk | Licenses on the card and badge, in reports; weights referenced, not re-hosted | You remain responsible for how you use the output |
+| G11 | Malicious repos (pickle weights, `setup.py`) | Host compromise | §7: build and run only in the container; no network at run; picklescan; nothing from the repo runs on the host | Container escapes are still a theoretical risk; gVisor is a hardening option |
+| G12 | LLM misreads the paper | Wrong contract or parameters | Every field needs evidence or is marked unknown; the card is editable; verification catches functional errors | Subtle misreadings that still pass L1 |
+
+**What you see during conversion** (the intake panel):
+```
+[ paste link, or describe a task ]
+ ✓ Found        arXiv 2403.01234 · org/repo@a1b2c3d · weights on HF (Apache-2.0)        12 s
+ ✓ Understood   in: CT volume 1.5 mm, HU · out: nodule boxes (3 classes) · 8 GB VRAM      41 s
+ ◐ Building     torch 2.1 / CUDA 12.1 · fix 1/5: pinned numpy<2 (auto)                    …
+ ○ Verifying
+ ○ Ready
+```
+If the block is already in the registry: `✅ Reproduced · installed in 18 s`.
+
+---
+
+## 5. Research Objects layer (Foundry-style) and the globe
+
+**Object service:** a new `services/objects/`.
+- **Core types:** Place, Site (area polygon + time range), Facility, Organization, Product, Person, Document/Paper, Dataset, Study/Scan, Sample, Structure (protein), CelestialObject.
+- **Plugins can declare new types** (manifest v3 `object_types`).
+- **Properties and typed links**, e.g. `manufactured_by`, `located_at`, `certified_by`, `derived_from`.
+- **Every property records its provenance:** the block run, source and time that produced it.
+
+**Actions by type matching:** an object offers every block whose inputs can be satisfied by:
+- the object's own properties;
+- a connector (Site → `Raster` via STAC; Facility → `Geometry` via geocoding);
+- a chain of converters.
+
+The planner does a bounded graph search over blocks, connectors and converters. The LLM ranks only the candidates that survive the search. Results are written back as properties or new linked objects.
+
+**Lenses (all WebGL/WebGL2-safe, per AGENTS.md §4):**
+
+| Lens | Library | Notes |
+|---|---|---|
+| Globe | MapLibre GL JS globe + deck.gl layers (recommended), or CesiumJS for 3D terrain (D4) | Existing `EarthMapViewer.tsx` (react-leaflet, 2D) stays for simple maps |
+| Scan | NiiVue | CT/MR volumes and masks |
+| Molecule | Mol* | PDB/mmCIF |
+| Graph | Existing canvas | Object links |
+| Table | Existing data grid | — |
+| Timeline | New | Time-stamped properties and runs |
+| Similarity | Existing `services/embeddings` | Now a lens; later also a method map (§9) |
+
+**Pages:**
+- **Investigate:** globe + object graph + actions.
+- **Library:** registry + paper intake.
+- **Pipelines:** the existing `PipelineEditor.tsx`, now "view source".
+- **Reports.**
+
+The 93 existing nodes become the hidden-by-default **core library** that the planner builds with.
+
+**Headline demos:**
+1. **Site → satellite → paper block → globe.** Draw a site → ARE pulls a Sentinel-2 time series → runs a tree/canopy paper block → shows before/after on the globe, with a cited Methods paragraph.
+2. **Scan → paper block → volume viewer.** Drop a CT study → ARE runs a segmentation paper block → masks appear in the volume viewer, with the domain-shift warning shown if it applies.
+3. **Product → organization → facility → site.** Drop a product ad → the sourcing plugin finds the manufacturer (an Organization) → its Facility → a Site → the same satellite blocks from demo 1 run on it. This proves that sectors link up.
+
+---
+
+## 6. Changes by module
+
+| Module | Change | Approval |
+|---|---|---|
+| `services/orchestrator/api.py` | **Fix plugin install:** manifest `id` is used unsanitised as a directory name in both the zip and GitHub paths (`PLUGINS_DIR / plugin_id` → `shutil.rmtree`), which allows path traversal; no validation runs before install; the GitHub path assumes a `main` branch. Fix: slug-validate the id, resolve the path and check it's inside `PLUGINS_DIR`, call `validate_plugin_manifest` first, resolve the default branch | No (single file, orchestrator) |
+| `services/intake/` (new) | Resolver, PDF parsing, Method Card extraction, Readiness Report, intake job state | No |
+| `services/sandbox/` | New container tier: build and run, network policy, limits, GPU passthrough, pickle scanning | **Yes (AGENTS.md §2)** |
+| `packages/plugin-sdk/validator.py` | Manifest v3 (`kind: block`, typed ports, runtime, trust, license, `object_types`) alongside v2 | **Yes (AGENTS.md §2)** |
+| `packages/types/src/` | New `data.ts` (data types + metadata), `block.ts`, `object.ts`. Python mirror in `services/common/are_types/` | No |
+| `services/converters/` (new) | Deterministic converters: dcm2niix, SimpleITK resample/reorient, rasterio reproject/resample, band ops | No |
+| `services/registry/` (new) | Local content-addressed store, signing, install | No (local). Shared registry later: D6 |
+| `services/objects/` (new) | Object store, links, provenance, action resolution | DECISION-006 (store choice) |
+| `services/orchestrator/graph/engine.py` | Planner becomes type-directed (blocks + connectors + converters); LLM ranks candidates | No |
+| `services/reports/citation_tracker.py`, `render.py` | Methods section: citation, commit, weights hash, trust, license | No |
+| `services/embeddings/` | Domain-shift distance API; similarity as a lens | No |
+| `apps/desktop/src/components/` | Library + intake panel; typed ports, adapter chips, status lights, output preview (lessons from KNIME); Investigate page (globe, NiiVue, Mol*) | No (new UI deps listed in D4) |
+| `docs/` | Update ARE_architecture.md §0/§6/§7.4; add DECISION-006 to 009; fix README quick start | No |
+
+---
+
+## 7. Security model for the container tier (plan only; needs approval)
+
+- **Where it runs:**
+  - Linux: rootless Podman or Docker; gVisor (`runsc`) is an optional hardening step.
+  - Windows: Podman (WSL2 machine, rootless; preferred, DECISION-012) or Docker Desktop with WSL2 (CUDA passthrough is supported).
+  - macOS: no GPU inside containers (D1).
+- **Build phase:**
+  - Network limited to an allowlist: PyPI, conda-forge, huggingface.co, github.com, and the hosts the Readiness Report resolved.
+  - No host mounts except an empty build context. No host secrets.
+  - `setup.py` and install scripts run **only** here.
+- **Run phase:**
+  - `--network none`, read-only root filesystem, `--cap-drop ALL`, `no-new-privileges`, pids/memory/time limits, GPU device only when the block declares it.
+  - Inputs mounted read-only; a single output directory is writable.
+- **Weights:** safetensors preferred. Pickle formats (`.pt`, `.pth`, `.ckpt`) are scanned with picklescan and loaded **only inside the container**. The host never deserialises model files.
+- **Host side:** parses text and JSON only (PDF text, README, static code scan). Nothing from a repo is imported or executed on the host.
+- **Registry:** packages are signed. The signature and image digest are checked before running. Install re-runs L0.
+- **Tests (AGENTS.md §5), added to `tests/sandbox-security/`:**
+  - no network at run time (DNS and socket attempts fail);
+  - filesystem escape attempts;
+  - a malicious pickle payload stays contained;
+  - host secrets are absent from the environment;
+  - resource-limit kill works;
+  - a malicious `setup.py` can't reach non-allowlisted hosts during build;
+  - a tampered registry package is rejected.
+
+---
+
+## 8. Phases
+
+| Phase | Scope | Acceptance criteria | Tests |
+|---|---|---|---|
+| **P0 Foundations** | Installer fix (§6); data types in `packages/types` + Python mirror; spec/ADR updates; README fix | Path-traversal ids rejected; invalid manifests rejected before touching disk; docs match reality | Unit tests for installer; types compile; example plugin still renders (AGENTS.md §5) |
+| **P1 Intake (read-only)** | Resolver, Method Card, Readiness Report, Library page. **No code execution** | On the pilot set (§9), readiness correct for ≥18/20 (manually checked); 100% of non-unknown card fields carry evidence; report ≤60 s | Resolver fixtures (recorded HTTP); card schema tests |
+| **P2 Container tier** *(approval)* | Build/run tier, network policy, limits, GPU, picklescan | All §7 security tests pass; ≥7/10 pilot repos build without human help | `tests/sandbox-security/` extended |
+| **P3 Wrap + Verify** | Adapter generation, converter library, L0/L1 (L2 where eval data is public) | ≥7/10 pilot papers reach ☑️ automatically; ≥9/10 with ≤1 approved patch; median cold conversion ≤20 min | Converter golden tests; verification fixtures |
+| **P4 Canvas integration** | Typed ports, adapter chips, trust badges, status lights, output preview, domain-shift check, spot-check | Registry install → first run ≤60 s; mismatched types get a converter or a clear error, never a silent wrong run | Extend `tests/e2e/` against the Vite web build (Tauri shell not present yet; when added, use `tauri-driver`, per AGENTS.md §4); `wasm-bindgen-test` if `canvas-engine` changes |
+| **P5 Objects + lenses** | Object service, actions by type matching, Investigate page, globe, NiiVue, Mol* | Demos 1–3 (§5) run end to end on real data | Object/provenance unit tests; planner search tests |
+| **P6 Registry sharing** | Shared registry, publish/verify flow | Decided in D6 | Signature/tamper tests |
+| **P7 Reports + discovery** | Methods-section generation; method map (similarity over Method Cards); multiverse variant runs (swap models/parameters, report agreement) | Report reproduces from the run log alone | Report snapshot tests |
+
+---
+
+## 9. Pilot set (P1–P3)
+
+Candidates. **Licenses and weight availability get confirmed in P1**; any that fail are swapped out.
+- **Medical imaging:** TotalSegmentator; MedSAM; a pretrained nnU-Net task; two MONAI Model Zoo bundles (an "easy" control, since they're already packaged).
+- **Earth observation:** DeepForest (tree crowns, RGB); Prithvi (NASA/IBM HLS foundation model); Meta/WRI high-resolution canopy height; segment-geospatial (samgeo); Clay.
+- **Negative controls:** two papers with no code (should end in a "similar blocks / 🧪" outcome); one with gated weights (should end in a clear manual step).
+- The other slots, to reach 20, get filled in P1 with recent papers from the same two areas.
+
+Medical imaging and earth observation come first because they share the machinery: image models, Hugging Face weights, a GPU runtime, and raster/volume viewers. That's one engine for two headline demos.
+
+---
+
+## 10. Open decisions (need your call)
+
+| # | Decision | Options | Recommendation |
+|---|---|---|---|
+| D1 | GPU on macOS (no GPU inside containers) | CPU-only on Mac; native venv with weaker isolation; optional remote GPU provider (needs network approval) | CPU-only on Mac for v3; revisit remote GPU later |
+| D2 | Build-phase network allowlist (AGENTS.md §2) | Approve the list in §7 / edit it | Approve, with per-build host logging |
+| D3 | Object store → DECISION-006 | SQLite; DuckDB (LanceDB stays for vectors) | SQLite for objects and links; DuckDB for analytics later |
+| D4 | Globe library | MapLibre GL globe + deck.gl; CesiumJS | MapLibre + deck.gl first (lighter, React-friendly); CesiumJS only if 3D terrain is a must |
+| D5 | LLM for Method Card, adapter and repair | Claude API; local model; both | API by default (papers are public; **your data is never sent**); local as an option |
+| D6 | Shared registry hosting and publishing rights | Self-hosted; GitHub-backed index; none yet | Local-only until P6 |
+| D7 | Existing 93 nodes | Keep visible; hidden core library | Hidden core library, searchable |
+
+---
+
+## 11. Out of scope for v3
+- Training or fine-tuning models inside ARE. This is the obvious v4, and it's what fixes domain shift (G4).
+- Clinical or diagnostic use. Medical blocks are labelled "research use only".
+- Social media / sourcing data plugins beyond what demo 3 needs. They stay ordinary v2/v3 data plugins.
+- Tauri packaging.
+
+## 12. Functionality pass F1–F6 (added 2026-10-01; replaces all demo and fake behaviour)
+
+The audit (`docs/ui_audit.md`) found that most pages run on hardcoded data and several actions fake their results.
+The user asked for every page to become full stack: real backend features where the page is useful, removal where it
+isn't, and every visible control doing what it says. Each phase ships end to end (backend, API, UI, tests); no fake
+data or timers survive a phase.
+
+| Phase | Scope | Acceptance |
+|---|---|---|
+| **F1 Data foundation** (done) | New `services/data/`: SQLite catalog + DuckDB engine. Ingest: upload (CSV, TSV, Excel, Parquet, JSON, JSONL, GeoJSON), local file by reference, http(s) URL, SQLite/DuckDB database tables; other databases through SQLAlchemy when a driver is installed. Each dataset gets a profile (types, nulls, distinct values, min/max/mean, top values), a preview, and refresh, export (CSV/Parquet/Excel) and delete. A structured **query API** (select, filters, group by, aggregates, sort, limit, calculated fields in a safe expression language compiled to SQL, never raw SQL from the UI). The Data page and Grid are rebuilt on it. The demo CSVs become an opt-in "Load sample data" action that imports them as datasets tagged `sample`. | Every Data page control calls the backend. Group-by on 1M rows takes under 2 s. API and expression-safety tests. |
+| **F2 Visual analytics** (done) | **Authoring**: fields from the dataset schema; Columns/Rows/Color/Size/Label/Filter shelves become a query spec; Show Me; server-side calculated fields; multiple sheets, saved. **Dashboards**: persisted; widgets are saved sheets or queries; global filters; refresh re-queries; export CSV/PNG/PDF. **Globe**: any dataset with lat/lon or GeoJSON, value/colour/size encoding, sampling for large data. Preset dashboards, mock arrays and fake layers are removed. | Sheet → dashboard → globe round trip on an uploaded dataset; widget data matches a direct query. |
+| **F3 Canvas engine** (done; 42 nodes; catalog is `GET /api/flow/nodes`) | The backend node catalog (`GET /api/pipeline/nodes`) is the single source of truth: typed ports and parameter schemas, with the UI generating forms (column pickers from upstream schemas). The executor stores each node's output as a Parquet artefact with a cache key, and supports per-node preview, error, re-run-from-node and cancel. Core node families: I/O, transforms (filter, select, sort, join, union, pivot/unpivot, aggregate, rename/retype, fill missing, dedupe, sample, formula, conditional split), analysis (descriptive stats, correlation, hypothesis tests, regression, classification, clustering, anomaly detection, PCA, time series, feature importance), charts, text/audio (faster-whisper transcription, cleaning, keywords, topics), simulation (Monte Carlo, synthetic data, time-series generator, Gaussian plume dispersion), AI (LLM prompt via LLMRouter/agy, embeddings), report builder. A pipeline exports as a Python script. Nodes without an implementation are hidden (decision D7). The fake App.tsx analysis/simulation flows, the fake transcription widget and the random-data viewers are removed. | Every visible node runs; a 6-node pipeline re-runs from the middle using the cache; the exported script reproduces the output. |
+| **F4 Home and agent** (done; DECISION-014) | Home shows real recent items (datasets, dashboards, sheets, pipelines, papers, builds). The Ask box drives the orchestrator: real plan and log, with results as canvas nodes. Suggestions are derived from the user's datasets. The telemetry drawer shows real spans. | No hardcoded content on Home. |
+| **F5 Main features** | P3 (wrap + verify) and P4 (paper blocks as canvas nodes), as planned in §8. | §8 criteria. |
+| **F6 Sector plugins** | Earth observation (STAC scene search, Sentinel/Landsat), medical viewers, public social sources, product sourcing, built as plugins on the F1/F3 engine. | Per plugin. |
+
+**F4 design (2026-10-01).** The LangGraph orchestrator behind the old Home and Agent Console invents its plan (rule
+based) and its "diff" (a hardcoded example), and plans nodes for the removed canvas. F4 replaces it with **Ask**, built
+on the F3 engine:
+- `services/flow/agent.py`: a question (plus the datasets in scope) becomes a canvas graph. The LLM (Claude → agy →
+  Ollama, `services/flow/llm.py`) sees only the live node catalog and the dataset schemas, and returns nodes, edges,
+  parameters and a one-line reason per node. The host validates it (node types, parameters and options, port types,
+  required inputs, cycles), runs it on the flow engine, and on real errors sends them back with the columns each failing
+  node actually received, up to 2 repairs. A last call reads the answer nodes' outputs and writes the answer in prose.
+  Sessions persist under `data/flow/ask/`; the graph opens in the Canvas with its run.
+- Suggestions are deterministic templates over dataset profiles (measure by category, trend over time, distribution,
+  correlation, outliers, segments), so they run with no LLM at all.
+- `GET /api/home/recent` merges datasets, sheets, dashboards, pipelines, Ask sessions, papers and builds;
+  `GET /api/activity` lists real recent work (flow runs with per-node timings, Ask sessions, intake jobs, builds).
+- The mic button records audio and transcribes it locally with faster-whisper (`POST /api/ask/transcribe`).
+- Removed: `BIStudio` constants and timers, `AgentConsole`, `TelemetryDrawer`, the `/api/v1/orchestrator/*`,
+  `/api/nodes/plan` and old `/api/pipeline/*` routes (and the old pipeline runner they served), and the Superset mock
+  guest token (the endpoint returns 503 unless Superset is configured).
+
+Removed outright: the social media panel's invented posts, "recent reports", preset dashboards, the fake data
+sources and the scripted simulation flow. The Superset panel is shown only when `SUPERSET_URL` is set.

@@ -1,0 +1,48 @@
+{
+  "plugin_id": "example-biotech",
+  "name": "Biotech Sequence Toolkit",
+  "version": "1.0.0",
+  "sector": "biotech",
+  "ui_components": {
+    "left_panel": [
+      { "id": "run_mutation_analysis", "label": "Mutation Analysis", "tool": "mutation_analysis" }
+    ],
+    "right_panel": [
+      { "id": "structure_predict", "label": "Predict Structure", "tool": "structure_prediction" }
+    ],
+    "node_types": [
+      { "type": "molecule_viewer", "renderer": "assets/molecule_viewer.js" }
+    ]
+  },
+  "backend_tools": [
+    { "name": "mutation_analysis", "entry": "agent_tools.py:run_mutation_analysis", "sandbox_tier": "e2b" },
+    { "name": "structure_prediction", "entry": "agent_tools.py:predict_structure", "sandbox_tier": "e2b" },
+    { "name": "quick_transform", "entry": "agent_tools.py:normalize_sequence", "sandbox_tier": "wasm" }
+  ],
+  "knowledge_bank": {
+    "index": "knowledge_bank/index.csv",
+    "local_refs_dir": "knowledge_bank/local_refs/",
+    "embed_fields": ["title", "description", "tags"],
+    "namespace": "example-biotech"
+  },
+  "report_templates": [
+    {
+      "id": "eia_summary",
+      "label": "EIA Summary Report",
+      "file": "report_templates/eia_summary.md.j2",
+      "output_formats": ["md", "pdf"],
+      "sections": ["methodology", "findings_table", "risk_overlay_image", "source_citations"]
+    },
+    {
+      "id": "findings_report",
+      "label": "Full Findings Report (Word)",
+      "file": "report_templates/findings_report.docx.j2",
+      "output_formats": ["docx"],
+      "sections": ["executive_summary", "methodology", "findings_table", "appendix_sources"]
+    }
+  ],
+  "permissions": {
+    "network": ["nasa.earthdata.example.com"],
+    "filesystem": "sandbox-scoped-only"
+  }
+}

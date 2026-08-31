@@ -1,0 +1,38 @@
+[
+  {
+    "participant_id": "P01_ICU_Nurse",
+    "role": "Senior ICU Staff Nurse",
+    "experience_years": 11,
+    "mbi_emotional_exhaustion": 44,
+    "mbi_depersonalization": 22,
+    "mbi_personal_accomplishment": 28,
+    "interview_transcript": "[00:00 - 00:32] In the beginning, I gave everything to my patients. But after three continuous years of double shifts and zero administrative support, I walk into the ICU and feel totally numb. I don't see individuals anymore; I see bed numbers, vitals, and ventilator alarms. [00:33 - 01:10] It feels like the hospital leadership cares only about throughput and discharge metrics, while we are drowning. Last Tuesday, when a young patient crashed, I caught myself thinking about my parking meter before the cardiac rhythm. That terrifying realization shook me to the core\u2014I have dissociated just to survive."
+  },
+  {
+    "participant_id": "P02_ER_Physician",
+    "role": "Emergency Medicine Attending",
+    "experience_years": 8,
+    "mbi_emotional_exhaustion": 49,
+    "mbi_depersonalization": 26,
+    "mbi_personal_accomplishment": 31,
+    "interview_transcript": "[00:00 - 00:45] The moral injury is what destroys you, not the hours. When you have six critically ill patients in the hallway because inpatient beds are boarded, you are forced to provide suboptimal care by design. The institution tells us to practice mindfulness and drink herbal tea, which is frankly insulting when the problem is chronic systemic understaffing. [00:46 - 01:25] By hour nine of my shift, my empathy tank is completely bone dry. I treat the lacerations and arrhythmias like mechanic repairs. The only thing keeping me upright is my fellow attendings in the breakroom\u2014we share a dark, cynical humor that nobody outside medicine understands."
+  },
+  {
+    "participant_id": "P03_Clinical_Psychologist",
+    "role": "Inpatient Trauma Psychologist",
+    "experience_years": 14,
+    "mbi_emotional_exhaustion": 38,
+    "mbi_depersonalization": 14,
+    "mbi_personal_accomplishment": 36,
+    "interview_transcript": "[00:00 - 00:40] Working with acute trauma survivors without institutional emotional containment creates severe vicarious traumatization. I find myself carrying my patients' hypervigilance into my personal life. When I sit with my family, I am physically present but cognitively detached, replaying session dialogues in my mind. [00:41 - 01:15] Peer consultation and supervision are my protective lifelines. We hold weekly peer reflectives where we explicitly deconstruct our feelings of helplessness. Without that collective holding space, I would have surrendered my clinical license years ago."
+  },
+  {
+    "participant_id": "P04_Pediatric_Oncologist",
+    "role": "Pediatric Oncology Fellow",
+    "experience_years": 5,
+    "mbi_emotional_exhaustion": 42,
+    "mbi_depersonalization": 16,
+    "mbi_personal_accomplishment": 39,
+    "interview_transcript": "[00:00 - 00:50] The hardest part is the cumulative grief. You build profound bonds with these brave children and their parents, and when a treatment protocol fails, you carry that mourning in silence. There is an unspoken clinical culture that admitting distress is equivalent to clinical incompetence. [00:51 - 01:20] I have built a psychological armor. When I step onto the ward, I flip an emotional switch. It keeps me functioning during code events, but when I drive home, the dam breaks and the exhaustion is crushing."
+  }
+]

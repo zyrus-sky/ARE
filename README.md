@@ -1,0 +1,65 @@
+# ARE — Agentic Research Engine
+
+A spatial, agentic workspace for research — an infinite canvas where dropped-in research material (datasets, documents, audio, images) is automatically embedded and positioned by semantic similarity, so that spatial layout on the canvas is itself a finding, not decoration.
+
+## Architecture & Documentation
+
+- **Complete Technical Manual & Codebase Guide:** [`docs/CODEBASE_GUIDE.md`](docs/CODEBASE_GUIDE.md) — Exhaustive directory/file catalog, feature status matrix (working vs mock vs planned), UI layout, and developer maintenance guide.
+- **Canonical Architecture Spec:** [`docs/ARE_architecture.md`](docs/ARE_architecture.md) (or [`docs/ARE_architecture_v2.md`](docs/ARE_architecture_v2.md)).
+- **Build Tasklist & Progress Log:** [`docs/ARE_build_tasklist.md`](docs/ARE_build_tasklist.md).
+- **Architecture Decisions:** [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+## Quick Start
+
+### Prerequisites
+
+- **Rust** (stable) with `wasm32-unknown-unknown` target
+- **Node.js** 20+ with pnpm
+- **Python** 3.11+
+
+### Development
+
+```bash
+# Start the orchestrator API (http://127.0.0.1:8000) and the web UI (http://localhost:1420)
+./run.sh            # or .\run.ps1 on Windows
+
+# Or manually, from the repo root:
+python -m uvicorn services.orchestrator.api:app --host 127.0.0.1 --port 8000
+cd apps/desktop && npm install && npm run dev
+```
+
+The app currently runs as a web app (Vite + FastAPI). The Tauri shell (`apps/desktop/src-tauri/`) has not been created yet, so `pnpm tauri dev` does not work.
+
+Optional environment variables for paper intake (Library page): `ANTHROPIC_API_KEY` (Claude Method Card extraction), `LLM_MODEL` (Ollama model for local extraction; otherwise the largest installed chat model is used), `GITHUB_TOKEN` (raises GitHub's API limit from 60 to 5000 calls/hour), `HF_TOKEN`, `S2_API_KEY`, `ARE_INTAKE_LLM=auto|claude|agy|local|off` (`agy` = Antigravity CLI with your own login; model via `ARE_INTAKE_AGY_MODEL`, default `gemini-3.8-flash-medium`), `ARE_INTAKE_RESEARCH=auto|off` (web research for missing code/weights/data with agy; run `python tools/agy_allow_research.py` once to allow agy to read the research sites).
+
+Sandboxed builds of paper code ("Build in sandbox" on the Library page) need a running container engine: Podman (preferred; `podman machine start`) or Docker Desktop. Choose with `ARE_CONTAINER_ENGINE=auto|podman|docker`. Set `ARE_SKIP_CONTAINER_TESTS=1` to skip the tests that start real containers.
+
+Data and canvas: datasets are stored as Parquet under `data/datasets/` and pipeline outputs are cached under `data/flow/` (`ARE_FLOW_DIR`; cache size cap `ARE_FLOW_CACHE_GB`, default 5). Upload and URL import limits: `ARE_MAX_UPLOAD_MB` (default 2048), `ARE_MAX_URL_MB` (default 1024). The canvas "LLM prompt" node and Home's Ask box use the same backend order as paper intake (Claude, agy, Ollama); suggested analyses run without any model. Voice questions are transcribed locally with faster-whisper (`ARE_ASR_MODEL`, default `base`, downloaded on first use).
+
+### Tests
+
+```bash
+python -m pytest tests services
+```
+
+### Where this is going
+
+See [`implementation_plan.md`](implementation_plan.md): ARE v3 turns research papers into runnable, verified blocks and adds a research-objects layer (globe, scans, molecules). P0 (plugin installer hardening, shared types), P1 (paper intake: Readiness Report + Method Card, Library page) and P2 (sandboxed container builds with an allowlisting proxy) are implemented, as are F1–F3 of the functionality pass: a dataset catalog on DuckDB, Authoring/Dashboards/Globe on real queries, and a 42-node pipeline canvas with cached runs and script export, and Home's Ask (questions become canvas pipelines that run, repair themselves and are answered from their outputs).
+
+## Project Structure
+
+See [Architecture Doc §8](docs/ARE_architecture_v2.md) for the full layout.
+
+| Directory | Description |
+|---|---|
+| `apps/desktop/` | Tauri shell + React+TS+Tailwind frontend |
+| `apps/canvas-engine/` | Rust+wgpu infinite canvas, compiled to Wasm |
+| `services/` | Python backend services (orchestrator, data, flow, intake, blocks, embeddings, transcription, reports, sandbox) |
+| `plugins/` | Installed sector plugins |
+| `packages/` | Shared code (TS types, plugin SDK) |
+| `telemetry/` | OpenTelemetry configuration |
+| `tests/` | e2e, canvas, plugin-schema, sandbox-security test suites |
+
+## License
+
+Apache 2.0 — see [LICENSE](LICENSE).

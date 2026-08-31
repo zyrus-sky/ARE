@@ -1,0 +1,95 @@
+# Applied 2026-10-01 with the user's approval (AGENTS.md §2).
+diff --git a/services/sandbox/container/builder.py b/services/sandbox/container/builder.py
+index c163aeb..0bb60a7 100644
+--- services/sandbox/container/builder.py
++++ services/sandbox/container/builder.py
+@@ -287,8 +287,15 @@ def _unpin(line: str) -> str:
+     return m.group(0) if m else line
+ 
+ 
++_DOWNLOAD_FAILED_RE = re.compile(r"DO NOT MATCH THE HASHES|IncompleteRead|Connection broken|ConnectionResetError|"
++                                 r"ReadTimeoutError|Read timed out|ProtocolError")
++
++
+ def propose_repair(log_text: str, reqs: list[str], base: str, used: set[str]) -> tuple[str, list[str], str] | None:
+     """Return (description, new_requirements, new_base) or None when no rule applies."""
++    if _DOWNLOAD_FAILED_RE.search(log_text) and "retry-download" not in used:
++        used.add("retry-download")   # a truncated or corrupted download: the same attempt again, once
++        return ("retried after a failed or corrupted download", reqs, base)
+     m = re.search(rf"(?:No matching distribution found for|Could not find a version that satisfies the requirement)\s+({_NAME_RE})\s*(==|<=|>=|~=|<|>|!=)",
+                   log_text)
+     if m and f"unpin:{_req_name(m.group(1))}" not in used:
+@@ -421,6 +428,9 @@ class ContainerBuilder:
+     def _install(self, container: str, env: EnvSpec, reqs: list[str], gpu: bool) -> tuple[bool, str]:
+         index = [] if gpu else ["--extra-index-url", TORCH_CPU_INDEX]
+         pip = ["python", "-m", "pip", "install", "--progress-bar", "off", *index]
++        # A setup.py that runs `pip install` itself (MedSAM's does, with CUDA constraints) never sees our flags; the
++        # environment reaches it, so nested installs also prefer CPU torch and honour our pins.
++        pip_env = {} if gpu else {"PIP_EXTRA_INDEX_URL": TORCH_CPU_INDEX}
+         if reqs and not self._write(container, REQS_PATH, reqs):
+             return False, "could not write the requirements file into the build container"
+         env_pins = list(env.constraints)
+@@ -443,7 +453,8 @@ class ContainerBuilder:
+                 if not self._write(container, CONSTRAINTS_PATH, constraints):
+                     continue
+                 args = [*pip, "-c", CONSTRAINTS_PATH]
+-            ok, out = self._install_steps(container, env, reqs, args)
++            ok, out = self._install_steps(container, env, reqs, args,
++                                          {**pip_env, "PIP_CONSTRAINT": CONSTRAINTS_PATH} if constraints else pip_env)
+             if ok:
+                 notes = []
+                 if cpu_pins:
+@@ -458,17 +469,18 @@ class ContainerBuilder:
+                 return False, out
+         return False, out
+ 
+-    def _install_steps(self, container: str, env: EnvSpec, reqs: list[str], pip: list[str]) -> tuple[bool, str]:
++    def _install_steps(self, container: str, env: EnvSpec, reqs: list[str], pip: list[str],
++                       pip_env: dict[str, str] | None = None) -> tuple[bool, str]:
+         logs = []
+         if reqs:
+-            r = self.docker.exec(container, [*pip, "-r", REQS_PATH], timeout=PIP_TIMEOUT_S)
++            r = self.docker.exec(container, [*pip, "-r", REQS_PATH], timeout=PIP_TIMEOUT_S, env=pip_env)
+             logs.append(r.out[-6000:] + r.err[-6000:])
+             if not r.ok:
+                 return False, "\n".join(logs) + ("\n[timed out]" if r.timed_out else "")
+         if env.installable:
+             # Install the repository itself; without a requirements file its metadata supplies the dependencies
+             extra = [] if not reqs else ["--no-deps"]
+-            r = self.docker.exec(container, [*pip, *extra, "/opt/block/src"], timeout=PIP_TIMEOUT_S)
++            r = self.docker.exec(container, [*pip, *extra, "/opt/block/src"], timeout=PIP_TIMEOUT_S, env=pip_env)
+             logs.append(r.out[-4000:] + r.err[-4000:])
+             if not r.ok and not reqs:
+                 return False, "\n".join(logs)
+diff --git a/services/sandbox/container/runtime.py b/services/sandbox/container/runtime.py
+index 78fb887..cd682b7 100644
+--- services/sandbox/container/runtime.py
++++ services/sandbox/container/runtime.py
+@@ -135,5 +135,7 @@ class DockerCLI:
+             if i < retries - 1:
+                 time.sleep(delay_s)
+ 
+-    def exec(self, container: str, cmd: list[str], timeout: float = 600, user: str | None = None) -> Result:
+-        return self(["exec", *(["--user", user] if user else []), container, *cmd], timeout=timeout)
++    def exec(self, container: str, cmd: list[str], timeout: float = 600, user: str | None = None,
++             env: dict[str, str] | None = None) -> Result:
++        env_args = [a for k, v in (env or {}).items() for a in ("--env", f"{k}={v}")]
++        return self(["exec", *(["--user", user] if user else []), *env_args, container, *cmd], timeout=timeout)
+diff --git a/tests/sandbox-security/test_container_policy.py b/tests/sandbox-security/test_container_policy.py
+index aa58d26..fc395ed 100644
+--- tests/sandbox-security/test_container_policy.py
++++ tests/sandbox-security/test_container_policy.py
+@@ -155,6 +155,14 @@ def test_repair_switches_to_compilers_then_older_python_then_unpins_all():
+     assert propose_repair("ERROR: ResolutionImpossible", ["a==1"], base, used) is None  # each rule once
+ 
+ 
++def test_repair_retries_a_corrupted_download_once():
++    log = "ERROR: THESE PACKAGES DO NOT MATCH THE HASHES FROM THE REQUIREMENTS FILE.\n    unknown package:"
++    used: set[str] = set()
++    assert propose_repair(log, ["a"], "python:3.11-slim", used) == ("retried after a failed or corrupted download", ["a"], "python:3.11-slim")
++    assert propose_repair(log, ["a"], "python:3.11-slim", used) is None
++
++
+ def test_repairs_never_touch_repository_code():
+     # The only outputs are a new requirements list and a base image name
+     out = propose_repair("No matching distribution found for foo==9.9 ", ["foo==9.9"], "python:3.11-slim", set())

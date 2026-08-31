@@ -1,0 +1,222 @@
+/* GridAISidebar.css — Smart Data Grid AI panel styles
+   Matches ARE's dark glassmorphism design system tokens from index.css */
+
+.grid-ai-sidebar {
+  width: 280px;
+  min-width: 240px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: rgba(12, 12, 20, 0.98);
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+  overflow-y: auto;
+  padding: 14px 14px 20px;
+  font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* ---- Header ---- */
+.gas-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  margin-bottom: 14px;
+}
+.gas-icon { font-size: 20px; }
+.gas-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  letter-spacing: 0.02em;
+}
+.gas-subtitle {
+  font-size: 9px;
+  color: rgba(255, 255, 255, 0.35);
+  margin-top: 1px;
+}
+
+/* ---- Section label ---- */
+.gas-section-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.3);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+/* ---- Schema ---- */
+.gas-schema { margin-bottom: 14px; }
+.gas-schema-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.gas-schema-tag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 600;
+  background: rgba(59, 147, 247, 0.1);
+  border: 1px solid rgba(59, 147, 247, 0.2);
+  color: #93c5fd;
+  cursor: default;
+}
+.gas-schema-type {
+  font-size: 8px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.35);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+/* ---- Input area ---- */
+.gas-input-area { margin-bottom: 12px; }
+.gas-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 11px;
+  outline: none;
+  transition: border-color 150ms ease;
+  margin-bottom: 8px;
+  box-sizing: border-box;
+}
+.gas-input:focus {
+  border-color: rgba(59, 147, 247, 0.5);
+  background: rgba(59, 147, 247, 0.05);
+}
+.gas-input::placeholder { color: rgba(255, 255, 255, 0.25); }
+
+.gas-submit {
+  width: 100%;
+  padding: 8px 0;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  background: linear-gradient(135deg, rgba(59, 147, 247, 0.3), rgba(155, 92, 245, 0.3));
+  border: 1px solid rgba(59, 147, 247, 0.4);
+  color: #93c5fd;
+  cursor: pointer;
+  transition: all 150ms ease;
+  letter-spacing: 0.03em;
+}
+.gas-submit:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(59, 147, 247, 0.45), rgba(155, 92, 245, 0.45));
+}
+.gas-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+.gas-submit--loading { animation: pulse 1s ease infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+
+/* ---- Result card ---- */
+.gas-result {
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  margin-bottom: 12px;
+}
+.gas-result--error { border-color: rgba(248, 113, 113, 0.25); }
+
+.gas-code {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 5px;
+  margin-bottom: 7px;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.gas-code--formula { color: #34d399; }
+.gas-code--python { color: #a5f3fc; }
+
+.gas-error-msg {
+  font-size: 10px;
+  color: #f87171;
+  margin-bottom: 6px;
+}
+.gas-explanation {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.55);
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+
+/* ---- Action buttons ---- */
+.gas-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+.gas-btn {
+  padding: 5px 10px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 120ms ease;
+  border: 1px solid transparent;
+}
+.gas-btn--apply {
+  flex: 1;
+  background: rgba(52, 211, 153, 0.15);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #34d399;
+}
+.gas-btn--apply:hover {
+  background: rgba(52, 211, 153, 0.25);
+}
+.gas-btn--sandbox {
+  flex: 1;
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #f59e0b;
+}
+.gas-btn--dismiss {
+  width: 26px;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gas-btn--dismiss:hover { color: rgba(255, 255, 255, 0.7); }
+
+/* ---- History ---- */
+.gas-history { display: flex; flex-direction: column; gap: 4px; }
+.gas-history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+  text-align: left;
+  transition: background 120ms ease;
+}
+.gas-history-item:hover { background: rgba(255, 255, 255, 0.05); }
+.gas-history-instr {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.6);
+  font-style: italic;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gas-history-output {
+  font-size: 9px;
+  color: #34d399;
+  font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -1,0 +1,104 @@
+import { useCallback, useState } from 'react';
+import { AppNavRail, type AppPage } from './components/nav/AppNavRail';
+import { HomePage } from './components/home/HomePage';
+import type { RecentItem } from './components/home/homeApi';
+import { GlobeVisualization } from './components/bi-studio/GlobeVisualization';
+import { BIAuthoringCanvas } from './components/bi-studio/BIAuthoringCanvas';
+import { DataGridPanel } from './components/grid/DataGridPanel';
+import { AnalysisDashboard } from './components/dashboard/AnalysisDashboard';
+import { DataSourceManager } from './components/data-sources/DataSourceManager';
+import { FlowEditor, type IncomingPipeline } from './components/flow/FlowEditor';
+import { PluginManager } from './components/plugins/PluginManager';
+import { LibraryPage } from './components/library/LibraryPage';
+import { UserProfilePanel } from './components/user/UserProfilePanel';
+import './index.css';
+
+/**
+ * ARE — Agentic Research Engine. One navigation rail; every page reads and writes through the backend:
+ * Home (Ask, suggestions, recent work), Data (catalog), Grid, Authoring (sheets), Dashboards, Globe,
+ * Canvas (pipelines), Library (papers → blocks), Plugins.
+ */
+function App() {
+  const [activePage, setActivePage] = useState<AppPage>('bi_home');
+  const [gridDatasetRef, setGridDatasetRef] = useState('');
+  const [gridLabel, setGridLabel] = useState('');
+  const [globeDatasetId, setGlobeDatasetId] = useState<string | undefined>(undefined);
+  const [authoring, setAuthoring] = useState<{ sheetId?: string; chartType?: string } | null>(null);
+  const [incomingPipeline, setIncomingPipeline] = useState<IncomingPipeline | null>(null);
+  const [canvasMounted, setCanvasMounted] = useState(false);
+  const [askSessionId, setAskSessionId] = useState<string | null>(null);
+  // Which item a page opens on when it is reached from Home (cleared when the rail is used)
+  const [focus, setFocus] = useState<{ dataset?: string; dashboard?: string; paper?: string }>({});
+  if (activePage === 'canvas' && !canvasMounted) setCanvasMounted(true);   // adjust state during render, no extra effect pass
+
+  const navigate = useCallback((page: AppPage) => { setFocus({}); setAuthoring(null); setActivePage(page); }, []);
+  const openGrid = useCallback((ref: string, label: string) => {
+    setGridDatasetRef(ref); setGridLabel(label); setActivePage('grid');
+  }, []);
+  const openOnGlobe = useCallback((ref: string) => {
+    setGlobeDatasetId(ref); setActivePage('globe');
+  }, []);
+  const openSheet = useCallback((sheetId: string) => {
+    setAuthoring({ sheetId }); setActivePage('bi_authoring');
+  }, []);
+  const openInCanvas = useCallback((p: IncomingPipeline) => {
+    setIncomingPipeline(p); setActivePage('canvas');
+  }, []);
+  const openItem = useCallback((item: RecentItem) => {
+    switch (item.kind) {
+      case 'dataset': setFocus({ dataset: item.id }); setActivePage('data_sources'); break;
+      case 'sheet': openSheet(item.id); break;
+      case 'dashboard': setFocus({ dashboard: item.id }); setActivePage('dashboard'); break;
+      case 'pipeline': openInCanvas({ name: item.title, pipelineId: item.id }); break;
+      case 'paper': setFocus({ paper: item.id }); setActivePage('library'); break;
+      case 'build': setFocus({ paper: item.ref.intake_job_id }); setActivePage('library'); break;
+      default: break;
+    }
+  }, [openInCanvas, openSheet]);
+
+  return (
+    <div style={{ display: 'flex', width: '100vw', height: '100vh', overflow: 'hidden', background: '#080810' }}>
+      <AppNavRail activePage={activePage} onNavigate={navigate} />
+      <div style={{ flex: 1, height: '100%', position: 'relative', overflow: 'hidden', minWidth: 0 }}>
+        {activePage === 'bi_home' && (
+          <HomePage sessionId={askSessionId} onSessionChange={setAskSessionId} onNavigate={navigate} onOpenItem={openItem} onOpenInCanvas={openInCanvas} />
+        )}
+        {activePage === 'globe' && (
+          <GlobeVisualization onOpenAuthoring={() => setActivePage('bi_authoring')} onBackHome={() => setActivePage('bi_home')}
+            onPinToDashboard={() => setActivePage('dashboard')} onOpenInGrid={openGrid} initialDatasetId={globeDatasetId} />
+        )}
+        {activePage === 'bi_authoring' && (
+          <BIAuthoringCanvas onBack={() => setActivePage('bi_home')} initialChartType={authoring?.chartType} initialSheetId={authoring?.sheetId}
+            onSaveToCanvas={meta => openInCanvas({ name: `${meta.title} pipeline`, sheet: meta })} />
+        )}
+        {activePage === 'library' && <LibraryPage onNavigate={navigate} initialJobId={focus.paper} />}
+        {activePage === 'plugins' && <PluginManager onNavigate={navigate} />}
+        {activePage === 'grid' && (
+          <div style={{ width: '100%', height: '100%', position: 'relative' }}>
+            <DataGridPanel open datasetRef={gridDatasetRef} datasetLabel={gridLabel} onClose={() => setActivePage('data_sources')} />
+          </div>
+        )}
+        {activePage === 'dashboard' && (
+          <div style={{ width: '100%', height: '100%', background: '#07090e', overflow: 'hidden' }}>
+            <AnalysisDashboard onOpenSheet={openSheet} initialDashboardId={focus.dashboard} />
+          </div>
+        )}
+        {activePage === 'data_sources' && (
+          <div style={{ width: '100%', height: '100%', background: '#07090e', overflow: 'hidden' }}>
+            <DataSourceManager onOpenInGrid={openGrid} onOpenOnGlobe={openOnGlobe} initialDatasetId={focus.dataset} />
+          </div>
+        )}
+        {/* Mounted on first visit, then kept so an unsaved pipeline survives switching pages */}
+        {canvasMounted && (
+          // visibility (not display:none) keeps the canvas sized, so React Flow never sees a 0×0 container
+          <div style={{ visibility: activePage === 'canvas' ? 'visible' : 'hidden', position: 'absolute', inset: 0 }} aria-hidden={activePage !== 'canvas'}>
+            <FlowEditor incoming={incomingPipeline} onIncomingConsumed={() => setIncomingPipeline(null)} />
+          </div>
+        )}
+      </div>
+      <UserProfilePanel />
+    </div>
+  );
+}
+
+export default App;

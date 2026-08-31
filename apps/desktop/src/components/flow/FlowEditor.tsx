@@ -1,0 +1,464 @@
+/**
+ * Canvas (F3): build analysis pipelines from nodes and run them on the backend engine (/api/flow).
+ * Everything shown comes from the engine: the node catalog, parameter forms, column lists, run status and outputs.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import {
+  Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, addEdge, useEdgesState, useNodesState, useReactFlow,
+  type Connection, type Edge, type Node,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import {
+  Download, FilePlus2, FolderOpen, LayoutGrid, Loader2, Play, Save, Search, Square, Trash2, X,
+} from 'lucide-react';
+import type { ColumnInfo } from '../../../../../packages/types/src/dataset';
+import { useDatasetStore } from '../../stores/DatasetStore';
+import { sheets as sheetsApi } from '../../lib/api';
+import { BORDER, MUTED, btn, errorBox, input } from '../data-sources/styles';
+import { CATEGORY_COLORS, compatible, flowApi, type EngineGraph, type NodeSpec, type RunState } from './flowApi';
+import { FlowNode, type FlowNodeData } from './FlowNode';
+import { OutputView } from './OutputView';
+import { ParamField } from './ParamField';
+
+const NODE_MIME = 'application/x-are-flow-node';
+const LAST_PIPELINE = 'are.flow.lastPipeline';
+const nodeTypes = { flow: FlowNode };
+type FNode = Node<FlowNodeData>;
+
+type GraphNode = { id: string; type: string; position?: { x: number; y: number }; data: { params: Record<string, unknown>; label?: string } };
+type GraphEdge = { id?: string; source: string; sourceHandle: string | null; target: string; targetHandle: string | null };
+
+/** A pipeline handed over from another page: a sheet from Authoring, a graph (and its run) from Ask, or a saved pipeline. */
+export interface IncomingPipeline {
+  name: string;
+  sheet?: { title: string; chartType: string; columns: string[]; rows: string[]; sheetId?: string; datasetId: string };
+  graph?: { nodes: GraphNode[]; edges: GraphEdge[] };
+  run?: RunState;
+  pipelineId?: string;
+}
+
+function toEngine(nodes: FNode[], edges: Edge[]): EngineGraph {
+  return {
+    nodes: nodes.map(n => ({ id: n.id, type: n.data.nodeType, data: { params: n.data.params, label: n.data.label } })),
+    edges: edges.map(e => ({ source: e.source, sourceHandle: e.sourceHandle ?? null, target: e.target, targetHandle: e.targetHandle ?? null })),
+  };
+}
+
+function descendants(id: string, edges: Edge[]): Set<string> {
+  const out = new Set<string>([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const e of edges) if (out.has(e.source) && !out.has(e.target)) { out.add(e.target); grew = true; }
+  }
+  return out;
+}
+
+function Editor({ incoming, onIncomingConsumed }: { incoming?: IncomingPipeline | null; onIncomingConsumed?: () => void }) {
+  const [catalog, setCatalog] = useState<NodeSpec[]>([]);
+  const specs = useMemo(() => Object.fromEntries(catalog.map(s => [s.id, s])), [catalog]);
+  const [nodes, setNodes, onNodesChange] = useNodesState<FNode>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const [pipeline, setPipeline] = useState<{ id?: string; name: string }>({ name: 'Untitled pipeline' });
+  const [dirty, setDirty] = useState(false);
+  const [saved, setSaved] = useState<{ id: string; name: string; nodes: number; updated_at: string }[]>([]);
+  const [openList, setOpenList] = useState(false);
+  const [run, setRun] = useState<RunState | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [schema, setSchema] = useState<{ nodeId: string; cols: Record<string, ColumnInfo[]>; loading: boolean; error?: string } | null>(null);
+  const [search, setSearch] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [tab, setTab] = useState<string>('params');
+  const { datasets, loaded, refresh: refreshDatasets } = useDatasetStore();
+  const rf = useReactFlow();
+  const wrapper = useRef<HTMLDivElement>(null);
+  const idCounter = useRef(0);
+
+  useEffect(() => { flowApi.catalog().then(setCatalog).catch(e => setError((e as Error).message)); }, []);
+  useEffect(() => { if (!loaded) refreshDatasets(); }, [loaded, refreshDatasets]);
+  const loadList = useCallback(() => flowApi.pipelines().then(setSaved).catch(() => undefined), []);
+  useEffect(() => { loadList(); }, [loadList]);
+
+  const runTo = useRef<(id: string | null) => void>(() => undefined);
+
+  const decorate = useCallback((n: FNode): FNode => ({ ...n, type: 'flow', data: { ...n.data, spec: specs[n.data.nodeType], onRunTo: (id: string) => runTo.current(id) } }), [specs]);
+
+  const showGraph = useCallback((g: { nodes: GraphNode[]; edges: GraphEdge[] }, run?: RunState) => {
+    setNodes(g.nodes.map(n => decorate({ id: n.id, type: 'flow', position: n.position ?? { x: 0, y: 0 },
+      data: { nodeType: n.type, label: n.data.label ?? specs[n.type]?.label ?? n.type, params: n.data.params ?? {},
+        ...(run?.states[n.id] ? { state: run.states[n.id], stale: false } : {}) } })));
+    setEdges(g.edges.map(e => ({ ...e, id: e.id ?? `${e.source}-${e.sourceHandle}-${e.target}-${e.targetHandle}` })));
+    setRun(run ?? null); setSelectedId(null); setOpenList(false);
+    setTimeout(() => rf.fitView({ padding: 0.2 }), 50);
+  }, [decorate, rf, setEdges, setNodes, specs]);
+
+  const loadPipeline = useCallback(async (id: string) => {
+    try {
+      const p = await flowApi.pipeline(id);
+      showGraph(p.graph as { nodes: GraphNode[]; edges: GraphEdge[] });
+      setPipeline({ id: p.id, name: p.name });
+      setDirty(false);
+      try { localStorage.setItem(LAST_PIPELINE, id); } catch { /* storage unavailable */ }
+    } catch (e) { setError((e as Error).message); }
+  }, [showGraph]);
+
+  // Reopen the last pipeline once the catalog is known, unless another page is handing one over
+  useEffect(() => {
+    if (!catalog.length || incoming) return;
+    let last: string | null = null;
+    try { last = localStorage.getItem(LAST_PIPELINE); } catch { /* storage unavailable */ }
+    if (last) loadPipeline(last);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog.length]);
+
+  // A graph from Ask (with its run's results) or a saved pipeline opened from Home
+  useEffect(() => {
+    if (!incoming || incoming.sheet || !catalog.length) return;
+    if (incoming.pipelineId) loadPipeline(incoming.pipelineId);
+    else if (incoming.graph) {
+      showGraph(incoming.graph, incoming.run);
+      setPipeline({ name: incoming.name }); setDirty(true);
+    }
+    onIncomingConsumed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming, catalog.length]);
+
+  // A sheet sent from Authoring becomes Dataset → Chart with the sheet's fields and aggregation
+  useEffect(() => {
+    if (!incoming?.sheet || !catalog.length) return;
+    const meta = incoming.sheet;
+    (async () => {
+      const sheet = meta.sheetId ? await sheetsApi.get(meta.sheetId).catch(() => null) : null;
+      const x = sheet?.columns[0]?.field ?? meta.columns[0] ?? null;
+      const ys = sheet?.rows.map(r => r.field) ?? meta.rows;
+      const agg = sheet?.rows[0]?.agg ?? 'sum';
+      const mark = ['bar', 'line', 'area', 'scatter', 'pie', 'histogram', 'table', 'kpi', 'map'].includes(meta.chartType) ? meta.chartType : 'auto';
+      const src = decorate({ id: 'dataset_1', type: 'flow', position: { x: 0, y: 0 }, data: { nodeType: 'dataset_source', label: 'Dataset', params: { dataset: meta.datasetId } } });
+      const chart = decorate({ id: 'chart_1', type: 'flow', position: { x: 320, y: 0 }, data: { nodeType: 'chart', label: meta.title,
+        params: { mark, x, y: ys, agg: agg === 'none' ? 'none' : agg, color: sheet?.color?.field ?? null, title: meta.title } } });
+      setNodes([src, chart]);
+      setEdges([{ id: 'e1', source: 'dataset_1', sourceHandle: 'out', target: 'chart_1', targetHandle: 'in' }]);
+      setPipeline({ name: incoming.name }); setDirty(true); setRun(null); setSelectedId('chart_1');
+      setTimeout(() => rf.fitView({ padding: 0.3 }), 50);
+      onIncomingConsumed?.();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming, catalog.length]);
+
+  const markStale = useCallback((ids: Set<string>) => {
+    setNodes(ns => ns.map(n => (ids.has(n.id) && n.data.state ? { ...n, data: { ...n.data, stale: true } } : n)));
+  }, [setNodes]);
+
+  const addNode = useCallback((type: string, position?: { x: number; y: number }) => {
+    const spec = specs[type];
+    if (!spec) return;
+    const id = `${type}_${Date.now().toString(36)}${(idCounter.current++).toString(36)}`;
+    const params = Object.fromEntries(spec.params.map(p => [p.key, p.default]));
+    const rect = wrapper.current?.getBoundingClientRect();
+    setNodes(ns => {
+      // Next to the selected node, else the view centre; then step down until the spot is free
+      const sel = ns.find(n => n.selected);
+      let pos = position ?? (sel ? { x: sel.position.x + 300, y: sel.position.y }
+        : rf.screenToFlowPosition({ x: (rect?.left ?? 0) + (rect?.width ?? 800) / 2 - 100, y: (rect?.top ?? 0) + (rect?.height ?? 600) / 2 - 50 }));
+      while (!position && ns.some(n => Math.abs(n.position.x - pos.x) < 200 && Math.abs(n.position.y - pos.y) < 110)) pos = { x: pos.x, y: pos.y + 130 };
+      return [...ns.map(n => ({ ...n, selected: false })), decorate({ id, type: 'flow', position: pos, selected: true, data: { nodeType: type, label: spec.label, params } })];
+    });
+    setSelectedId(id); setTab('params'); setDirty(true);
+  }, [decorate, rf, setNodes, specs]);
+
+  const onConnect = useCallback((c: Connection) => {
+    setEdges(es => addEdge({ ...c, animated: false, style: { strokeWidth: 1.8 } }, es.filter(e => !(e.target === c.target && e.targetHandle === c.targetHandle))));
+    markStale(descendants(c.target!, edges));
+    setDirty(true);
+  }, [edges, markStale, setEdges]);
+
+  const isValidConnection = useCallback((c: Connection | Edge) => {
+    if (c.source === c.target) return false;
+    const s = nodes.find(n => n.id === c.source), t = nodes.find(n => n.id === c.target);
+    const out = s && specs[s.data.nodeType]?.outputs.find(p => p.id === c.sourceHandle);
+    const inp = t && specs[t.data.nodeType]?.inputs.find(p => p.id === c.targetHandle);
+    if (!out || !inp || !compatible(out.type, inp.type)) return false;
+    return !descendants(c.target, edges).has(c.source);   // no cycles
+  }, [edges, nodes, specs]);
+
+  const updateNode = useCallback((id: string, patch: Partial<FlowNodeData>, staleDownstream = true) => {
+    setNodes(ns => ns.map(n => (n.id === id ? { ...n, data: { ...n.data, ...patch } } : n)));
+    if (staleDownstream) markStale(descendants(id, edges));
+    setDirty(true);
+  }, [edges, markStale, setNodes]);
+
+  // ─── runs ───
+  const applyRun = useCallback((r: RunState) => {
+    setRun(r);
+    setNodes(ns => ns.map(n => {
+      const st = r.states[n.id];
+      return st ? { ...n, data: { ...n.data, state: st, stale: false } } : n;
+    }));
+  }, [setNodes]);
+
+  useEffect(() => {
+    if (run?.status !== 'running') return;
+    const t = setInterval(() => { flowApi.run(run.id).then(applyRun).catch(e => setError((e as Error).message)); }, 400);
+    return () => clearInterval(t);
+  }, [run?.id, run?.status, applyRun]);
+
+  const start = useCallback(async (target: string | null, useCache = true) => {
+    if (!nodes.length) return;
+    setError(null); setStatus(null);
+    try {
+      const r = await flowApi.start(toEngine(nodes, edges), target, useCache);
+      applyRun(r);
+    } catch (e) { setError((e as Error).message); }
+  }, [applyRun, edges, nodes]);
+  runTo.current = (id: string | null) => { start(id); };
+
+  useEffect(() => {
+    if (run && run.status !== 'running') {
+      const graphErr = run.states.__graph__?.error;
+      if (graphErr) setError(graphErr);
+      else if (run.status === 'done') setStatus(`Ran ${Object.keys(run.states).length} node(s) in ${((run.finished ?? run.started) - run.started).toFixed(1)} s`);
+      else if (run.status === 'error') setStatus(null);
+    }
+  }, [run]);
+
+  // ─── selection & schema ───
+  const selected = nodes.find(n => n.id === selectedId) ?? null;
+  const selectedSpec = selected ? specs[selected.data.nodeType] : undefined;
+  const needsColumns = !!selectedSpec?.params.some(p => ['column', 'columns', 'conditions', 'aggregations', 'mapping'].includes(p.type));
+
+  const loadSchema = useCallback(async (id: string) => {
+    setSchema({ nodeId: id, cols: {}, loading: true });
+    try {
+      const r = await flowApi.schema(toEngine(nodes, edges), id);
+      const errs = Object.values(r.states).filter(s => s.error).map(s => s.error);
+      setSchema({ nodeId: id, cols: r.columns, loading: false, error: errs[0] ?? undefined });
+    } catch (e) { setSchema({ nodeId: id, cols: {}, loading: false, error: (e as Error).message }); }
+  }, [edges, nodes]);
+
+  const incomingKey = selected ? edges.filter(e => e.target === selected.id).map(e => `${e.source}:${e.sourceHandle}:${e.targetHandle}`).sort().join('|') : '';
+  useEffect(() => {
+    if (selected && needsColumns && incomingKey) loadSchema(selected.id);
+    else if (selected) setSchema({ nodeId: selected.id, cols: {}, loading: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.id, incomingKey, needsColumns]);
+
+  // ─── pipelines ───
+  const save = useCallback(async () => {
+    const graph = { nodes: nodes.map(n => ({ id: n.id, type: n.data.nodeType, position: n.position, data: { params: n.data.params, label: n.data.label } })),
+      edges: edges.map(e => ({ id: e.id, source: e.source, sourceHandle: e.sourceHandle, target: e.target, targetHandle: e.targetHandle })) };
+    try {
+      const p = await flowApi.savePipeline({ id: pipeline.id, name: pipeline.name.trim() || 'Untitled pipeline', graph });
+      setPipeline({ id: p.id, name: p.name }); setDirty(false); setStatus('Saved');
+      try { localStorage.setItem(LAST_PIPELINE, p.id!); } catch { /* storage unavailable */ }
+      loadList();
+    } catch (e) { setError((e as Error).message); }
+  }, [edges, loadList, nodes, pipeline]);
+
+  const newPipeline = () => {
+    if (dirty && !window.confirm('Discard unsaved changes?')) return;
+    setNodes([]); setEdges([]); setPipeline({ name: 'Untitled pipeline' }); setDirty(false); setRun(null); setSelectedId(null);
+    try { localStorage.removeItem(LAST_PIPELINE); } catch { /* storage unavailable */ }
+  };
+
+  const removePipeline = async () => {
+    if (!pipeline.id || !window.confirm(`Delete the pipeline “${pipeline.name}”?`)) return;
+    try { await flowApi.deletePipeline(pipeline.id); newPipeline(); loadList(); } catch (e) { setError((e as Error).message); }
+  };
+
+  const exportPy = async () => {
+    try {
+      const text = await flowApi.exportScript(toEngine(nodes, edges), pipeline.name, run?.id);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/x-python' }));
+      a.download = `${pipeline.name.replace(/[^A-Za-z0-9_-]+/g, '_') || 'pipeline'}.py`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) { setError((e as Error).message); }
+  };
+
+  const autoLayout = () => {
+    const depth: Record<string, number> = {};
+    const order = [...nodes];
+    for (let pass = 0; pass < nodes.length; pass++) {
+      for (const e of edges) depth[e.target] = Math.max(depth[e.target] ?? 0, (depth[e.source] ?? 0) + 1);
+    }
+    const perCol: Record<number, number> = {};
+    setNodes(order.map(n => {
+      const d = depth[n.id] ?? 0;
+      const row = perCol[d] = (perCol[d] ?? -1) + 1;
+      return { ...n, position: { x: d * 300, y: row * 170 } };
+    }));
+    setDirty(true);
+    setTimeout(() => rf.fitView({ padding: 0.2 }), 50);
+  };
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    const type = e.dataTransfer.getData(NODE_MIME);
+    if (type) addNode(type, rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+  };
+
+  const categories = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const groups: Record<string, NodeSpec[]> = {};
+    catalog.filter(s => !q || s.label.toLowerCase().includes(q) || s.description.toLowerCase().includes(q) || s.category.toLowerCase().includes(q))
+      .forEach(s => { (groups[s.category] ??= []).push(s); });
+    const rank = (c: string) => { const i = Object.keys(CATEGORY_COLORS).indexOf(c); return i < 0 ? 99 : i; };
+    return Object.entries(groups).sort((a, b) => rank(a[0]) - rank(b[0]));
+  }, [catalog, search]);
+
+  const running = run?.status === 'running';
+  const st = selected?.data.state;
+
+  return (
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: '#07090e', color: '#fff' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderBottom: `1px solid ${BORDER}`, flexWrap: 'wrap' }}>
+        <input style={{ ...input, width: 220, fontWeight: 700 }} value={pipeline.name} onChange={e => { setPipeline(p => ({ ...p, name: e.target.value })); setDirty(true); }} />
+        {dirty && <span style={{ fontSize: 10, color: '#fbbf24' }}>● unsaved</span>}
+        <button style={btn('primary', !dirty)} disabled={!dirty} onClick={save}><Save size={13} /> Save</button>
+        <span style={{ position: 'relative' }}>
+          <button style={btn()} onClick={() => { loadList(); setOpenList(o => !o); }}><FolderOpen size={13} /> Open</button>
+          {openList && (
+            <div onMouseLeave={() => setOpenList(false)} style={{ position: 'absolute', top: '110%', left: 0, zIndex: 40, minWidth: 260, maxHeight: 340, overflowY: 'auto', background: '#0d1220', border: `1px solid ${BORDER}`, borderRadius: 8, padding: 4 }}>
+              {saved.length === 0 && <div style={{ padding: 8, fontSize: 12, color: MUTED }}>No saved pipelines yet.</div>}
+              {saved.map(p => (
+                <button key={p.id} onClick={() => { if (!dirty || window.confirm('Discard unsaved changes?')) loadPipeline(p.id); }}
+                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 8px', border: 'none', background: 'transparent', color: '#fff', cursor: 'pointer', borderRadius: 5 }}>
+                  <div style={{ fontSize: 12.5 }}>{p.name}</div><div style={{ fontSize: 10.5, color: MUTED }}>{p.nodes} nodes · {new Date(p.updated_at).toLocaleString()}</div>
+                </button>
+              ))}
+            </div>
+          )}
+        </span>
+        <button style={btn()} onClick={newPipeline} title="New pipeline"><FilePlus2 size={13} /></button>
+        {pipeline.id && <button style={btn('danger')} onClick={removePipeline} title="Delete pipeline"><Trash2 size={13} /></button>}
+        <span style={{ width: 1, height: 22, background: BORDER, margin: '0 4px' }} />
+        {running ? (
+          <button style={btn('danger')} onClick={() => run && flowApi.cancel(run.id).catch(e => setError((e as Error).message))}><Square size={12} /> Cancel</button>
+        ) : (
+          <>
+            <button style={btn('primary', !nodes.length)} disabled={!nodes.length} onClick={() => start(null)}><Play size={13} /> Run</button>
+            <button style={btn('ghost', !selected)} disabled={!selected} onClick={() => selected && start(selected.id)} title="Run the selected node and what it needs">Run to selected</button>
+            <button style={btn('ghost', !nodes.length)} disabled={!nodes.length} onClick={() => start(null, false)} title="Ignore cached results">Run fresh</button>
+          </>
+        )}
+        {running && <Loader2 size={14} className="spin" />}
+        <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
+          {status && <span style={{ fontSize: 11, color: '#34d399' }}>{status}</span>}
+          <button style={btn()} onClick={autoLayout} disabled={!nodes.length} title="Arrange nodes left to right"><LayoutGrid size={13} /></button>
+          <button style={btn('ghost', !nodes.length)} disabled={!nodes.length} onClick={exportPy} title="Download a script that re-runs this pipeline"><Download size={13} /> Python</button>
+        </span>
+      </div>
+      {error && <div style={{ ...errorBox, margin: '8px 12px 0', display: 'flex' }}><span style={{ flex: 1 }}>{error}</span><button style={{ ...btn(), padding: 2 }} onClick={() => setError(null)}><X size={12} /></button></div>}
+
+      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: `230px 1fr ${selected ? '370px' : '0px'}` }}>
+        {/* Palette */}
+        <div style={{ borderRight: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <div style={{ padding: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, ...input, padding: '5px 8px' }}>
+              <Search size={12} color={MUTED} />
+              <input value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${catalog.length} nodes`} style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: '#fff', fontSize: 12 }} />
+            </div>
+          </div>
+          <div style={{ flex: 1, overflowY: 'auto', padding: '0 6px 10px' }}>
+            {categories.map(([cat, list]) => (
+              <div key={cat}>
+                <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: CATEGORY_COLORS[cat] ?? MUTED, padding: '10px 6px 4px' }}>{cat}</div>
+                {list.map(s => (
+                  <div key={s.id} draggable onDragStart={e => e.dataTransfer.setData(NODE_MIME, s.id)} onClick={() => addNode(s.id)} title={s.description}
+                    style={{ display: 'flex', gap: 7, alignItems: 'center', padding: '5px 7px', borderRadius: 6, cursor: 'grab', fontSize: 12 }}
+                    onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.05)')} onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+                    <span style={{ width: 16, textAlign: 'center' }}>{s.icon}</span><span>{s.label}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Canvas */}
+        <div ref={wrapper} style={{ position: 'relative', minWidth: 0 }} onDragOver={e => e.preventDefault()} onDrop={onDrop}>
+          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes}
+            onNodesChange={changes => { onNodesChange(changes); if (changes.some(c => c.type === 'remove' || (c.type === 'position' && !c.dragging))) setDirty(true); }}
+            onEdgesChange={changes => {
+              const removed = changes.filter(c => c.type === 'remove').map(c => edges.find(e => e.id === c.id)?.target).filter(Boolean) as string[];
+              onEdgesChange(changes);
+              if (removed.length) { removed.forEach(t => markStale(descendants(t, edges))); setDirty(true); }
+            }}
+            onConnect={onConnect} isValidConnection={isValidConnection}
+            onSelectionChange={({ nodes: sel }) => { const id = sel[0]?.id ?? null; if (id !== selectedId) { setSelectedId(id); setTab('params'); } }}
+            deleteKeyCode={['Delete', 'Backspace']} fitView colorMode="dark"
+            defaultEdgeOptions={{ style: { strokeWidth: 1.8, stroke: 'rgba(148,163,184,0.7)' } }}>
+            <Background gap={22} color="rgba(255,255,255,0.05)" />
+            <Controls showInteractive={false} />
+            <MiniMap pannable zoomable style={{ background: '#0b0f19' }} nodeColor={n => CATEGORY_COLORS[specs[(n.data as FlowNodeData).nodeType]?.category ?? ''] ?? '#64748b'} />
+          </ReactFlow>
+          {!nodes.length && catalog.length > 0 && (
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+              <div style={{ color: MUTED, fontSize: 13, textAlign: 'center', lineHeight: 1.7 }}>
+                Drag nodes from the left (or click them) to build a pipeline.<br />Start with <b style={{ color: '#fff' }}>Dataset</b> under Input / output, then connect transforms, analyses and charts.
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Inspector */}
+        {selected && selectedSpec && (
+          <div style={{ borderLeft: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+            <div style={{ padding: '10px 12px', borderBottom: `1px solid ${BORDER}` }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <span>{selectedSpec.icon}</span>
+                <input style={{ ...input, fontWeight: 700 }} value={selected.data.label} onChange={e => updateNode(selected.id, { label: e.target.value }, false)} />
+                <button style={{ ...btn(), padding: 4 }} onClick={() => setSelectedId(null)} aria-label="Close"><X size={13} /></button>
+              </div>
+              <div style={{ fontSize: 11, color: MUTED, marginTop: 6 }}>{selectedSpec.category} · {selectedSpec.description}</div>
+              <div style={{ display: 'flex', gap: 4, marginTop: 8, flexWrap: 'wrap' }}>
+                {['params', ...(st?.key ? Object.keys(st.outputs ?? {}).map(p => `out:${p}`) : []), ...(st && (st.logs.length || st.queries.length) ? ['log'] : [])].map(t => (
+                  <button key={t} onClick={() => setTab(t)} style={{ ...btn(), padding: '3px 9px', fontSize: 11, ...(tab === t ? { color: '#38bdf8', border: '1px solid #38bdf866' } : {}) }}>
+                    {t === 'params' ? 'Settings' : t === 'log' ? 'Log & SQL' : selectedSpec.outputs.find(p => `out:${p.id}` === t)?.label ?? t.slice(4)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div style={{ flex: 1, overflowY: 'auto', padding: 12, display: 'grid', gap: 12, alignContent: 'start' }}>
+              {st?.status === 'error' && <div style={errorBox}>{st.error}</div>}
+              {selected.data.stale && <div style={{ fontSize: 11, color: '#fbbf24' }}>Settings or inputs changed since the last run — run again to update the outputs.</div>}
+              {tab === 'params' && (
+                <>
+                  {needsColumns && (
+                    <div style={{ fontSize: 11, color: MUTED, display: 'flex', gap: 6, alignItems: 'center' }}>
+                      {schema?.loading ? <><Loader2 size={11} className="spin" /> Reading input columns…</>
+                        : schema?.error ? <span style={{ color: '#fca5a5' }}>Upstream: {schema.error}</span>
+                          : !edges.some(e => e.target === selected.id) && selectedSpec.inputs.length ? 'Connect an input to choose columns.' : null}
+                    </div>
+                  )}
+                  {selectedSpec.params.length === 0 && <div style={{ fontSize: 12, color: MUTED }}>No settings.</div>}
+                  {selectedSpec.params.map(p => (
+                    <ParamField key={p.key} spec={p} value={selected.data.params[p.key]} datasets={datasets}
+                      columns={schema?.nodeId === selected.id && !schema.loading ? schema.cols[p.port] : undefined}
+                      onChange={v => updateNode(selected.id, { params: { ...selected.data.params, [p.key]: v } })} />
+                  ))}
+                  <button style={btn('primary')} onClick={() => start(selected.id)} disabled={running}><Play size={12} /> Run to here</button>
+                </>
+              )}
+              {tab.startsWith('out:') && st?.key && st.outputs[tab.slice(4)] && (
+                <OutputView key={`${st.key}:${tab}`} cacheKey={st.key} port={tab.slice(4)} summary={st.outputs[tab.slice(4)]} />
+              )}
+              {tab === 'log' && st && (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {st.logs.map((l, i) => <pre key={i} style={{ margin: 0, fontSize: 11, whiteSpace: 'pre-wrap', color: '#cbd5e1' }}>{l}</pre>)}
+                  {st.queries.map((q, i) => <pre key={`q${i}`} style={{ margin: 0, fontSize: 11, whiteSpace: 'pre-wrap', color: '#93c5fd', background: 'rgba(255,255,255,0.03)', padding: 8, borderRadius: 6 }}>{q}</pre>)}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function FlowEditor(props: { incoming?: IncomingPipeline | null; onIncomingConsumed?: () => void }) {
+  return <ReactFlowProvider><Editor {...props} /></ReactFlowProvider>;
+}

@@ -1,0 +1,48 @@
+[package]
+name = "are-canvas-engine"
+version = "0.1.0"
+edition = "2024"
+description = "ARE Infinite Canvas Engine — Rust+wgpu → Wasm"
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wgpu = { version = "24", features = ["webgl"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "HtmlCanvasElement",
+    "CanvasRenderingContext2d",
+    "OffscreenCanvas",
+    "Window",
+    "Document",
+    "Element",
+    "MouseEvent",
+    "WheelEvent",
+    "KeyboardEvent",
+    "DragEvent",
+    "DataTransfer",
+    "FileList",
+    "File",
+    "console",
+    "Performance",
+    "Navigator",
+    "Gpu",
+] }
+js-sys = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+console_log = { version = "1", features = ["color"] }
+console_error_panic_hook = "0.1"
+bytemuck = { version = "1", features = ["derive"] }
+glam = { version = "0.29", features = ["serde"] }
+
+[dev-dependencies]
+wasm-bindgen-test = "0.3"
+
+[profile.release]
+opt-level = "s"      # Optimize for size in Wasm
+lto = true

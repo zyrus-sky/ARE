@@ -1,0 +1,82 @@
+{
+  "id": "eia-environmental",
+  "plugin_id": "eia-environmental",
+  "name": "Environmental Impact Assessment & Simulation",
+  "version": "1.0.0",
+  "sector": "Environmental Science / Ecology",
+  "icon": "🌿",
+  "color": "#34d399",
+  "description": "Satellite vegetation layer analysis, canopy change detection, and automated EIA report generation.",
+  "model": {
+    "type": "ollama",
+    "model_id": "llama3.2",
+    "pull_if_missing": true
+  },
+  "tags": ["eia", "environmental", "satellite", "epa", "deforestation"],
+  "ui_components": {
+    "left_panel": [
+      {
+        "id": "eia-pull-satellite",
+        "label": "Pull Sentinel/Landsat NDVI Layer",
+        "tool": "pull_satellite_ndvi"
+      },
+      {
+        "id": "eia-run-simulation",
+        "label": "Run Canopy Loss Simulation (.R)",
+        "tool": "canopy_simulation"
+      }
+    ],
+    "right_panel": [
+      {
+        "id": "eia-nasa-connector",
+        "label": "NASA GIBS Satellite Connector",
+        "tool": "nasa_gibs"
+      }
+    ],
+    "node_types": [
+      {
+        "type": "raster_overlay",
+        "renderer": "RasterOverlayViewer"
+      }
+    ]
+  },
+  "backend_tools": [
+    {
+      "name": "pull_satellite_ndvi",
+      "entry": "agent_tools.py:pull_satellite_ndvi",
+      "sandbox_tier": "wasm"
+    },
+    {
+      "name": "canopy_simulation",
+      "entry": "agent_tools.py:run_canopy_simulation",
+      "sandbox_tier": "e2b"
+    }
+  ],
+  "knowledge_bank": {
+    "index": "knowledge_bank/index.csv",
+    "local_refs_dir": "knowledge_bank/references",
+    "embed_fields": ["title", "description", "tags"],
+    "namespace": "kb_eia_environmental"
+  },
+  "report_templates": [
+    {
+      "id": "eia_summary",
+      "label": "EIA Environmental Summary Report",
+      "file": "report_templates/eia_summary.md",
+      "output_formats": ["md", "pdf", "html"],
+      "sections": [
+        "executive_summary",
+        "methodology",
+        "findings_table",
+        "source_citations"
+      ]
+    }
+  ],
+  "permissions": {
+    "network": [
+      "https://gibs.earthdata.nasa.gov",
+      "https://api.nasa.gov"
+    ],
+    "filesystem": "sandbox-scoped-only"
+  }
+}
