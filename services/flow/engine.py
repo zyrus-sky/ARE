@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from services.flow import nodes_analysis, nodes_more, nodes_table  # noqa: F401 — register nodes
+from services.flow import nodes_analysis, nodes_blocks, nodes_more, nodes_table  # noqa: F401 — register nodes
 from services.flow.core import REGISTRY, Artifact, Cancelled, Ctx, NodeError
 
 ENGINE_VERSION = "1"
@@ -110,7 +110,10 @@ def _params(node: dict) -> dict:
 
 def cache_key(node: dict, input_keys: dict[str, str]) -> str:
     params = _params(node)
-    extra: dict[str, Any] = {}
+    spec = REGISTRY[node["type"]]
+    extra: dict[str, Any] = {"version": spec.version} if spec.version else {}
+    if spec.fingerprint:
+        extra["fingerprint"] = spec.fingerprint(params)
     if node["type"] == "dataset_source" and params.get("dataset"):
         from services.data.api import get_catalog
         info = get_catalog().get(params["dataset"])

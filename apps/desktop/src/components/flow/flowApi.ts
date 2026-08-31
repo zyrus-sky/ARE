@@ -2,11 +2,12 @@
 import type { ColumnInfo, DatasetInfo, QueryResult } from '../../../../../packages/types/src/dataset';
 import { api } from '../../lib/api';
 
-export type PortType = 'table' | 'model' | 'text' | 'json' | 'chart' | 'report' | 'any';
+export type PortType = 'table' | 'model' | 'text' | 'json' | 'chart' | 'report' | 'files' | 'any';
 export type ParamType = 'string' | 'text' | 'number' | 'integer' | 'boolean' | 'select' | 'column' | 'columns' | 'dataset'
   | 'expression' | 'code' | 'json' | 'conditions' | 'aggregations' | 'mapping';
 
-export interface PortSpec { id: string; label: string; type: PortType; optional: boolean }
+/** data_type: for files ports, what the files hold (Image2D, Volume, Audio, …: packages/types/src/data.ts). */
+export interface PortSpec { id: string; label: string; type: PortType; optional: boolean; data_type?: string | null }
 export interface ParamSpec {
   key: string; label: string; type: ParamType; default: unknown; options: unknown[] | null;
   required: boolean; help: string; port: string;
@@ -14,6 +15,7 @@ export interface ParamSpec {
 export interface NodeSpec {
   id: string; label: string; category: string; description: string; icon: string;
   inputs: PortSpec[]; outputs: PortSpec[]; params: ParamSpec[];
+  version?: string; badge?: { trust: string; block_id: string } | null;
 }
 
 export type NodeStatus = 'pending' | 'running' | 'done' | 'cached' | 'error' | 'skipped' | 'cancelled';
@@ -57,13 +59,28 @@ export const flowApi = {
     api<string>('/api/flow/export', { method: 'POST', body: JSON.stringify({ graph, name, run_id: runId ?? null }) }),
 };
 
-/** Whether an output port can feed an input port. */
-export function compatible(out: PortType, inp: PortType): boolean {
-  return inp === 'any' || out === inp || (inp === 'text' && out === 'report');
+/** Whether an output port can feed an input port (files must also hold the same kind of data, when both say). */
+export function compatible(out: PortSpec, inp: PortSpec): boolean {
+  if (inp.type === 'files' && out.type === 'files') return !inp.data_type || !out.data_type || inp.data_type === out.data_type;
+  return inp.type === 'any' || out.type === inp.type || (inp.type === 'text' && out.type === 'report');
+}
+
+/** Trust levels of paper blocks (implementation_plan.md S5), best first. */
+export const TRUST_STYLE: Record<string, { label: string; color: string; hint: string }> = {
+  reproduced: { label: 'Reproduced', color: '#34d399', hint: "matched the paper's reported metric" },
+  example: { label: 'Example', color: '#22d3ee', hint: "matched the repository's own example output" },
+  smoke: { label: 'Smoke', color: '#a3e635', hint: 'ran on a synthetic input and produced valid output' },
+  modified: { label: 'Modified', color: '#fbbf24', hint: 'adapter edited since it was last verified' },
+  unverified: { label: 'Unverified', color: '#94a3b8', hint: 'not verified yet' },
+};
+
+/** URL of one file of a files output; preview=true returns a browser-viewable PNG. */
+export function outputFileUrl(key: string, port: string, name: string, preview = false): string {
+  return `/api/flow/outputs/${key}/file?port=${encodeURIComponent(port)}&name=${encodeURIComponent(name)}${preview ? '&preview=true' : ''}`;
 }
 
 /** Category colours, in the order the palette lists categories (the order a pipeline usually flows). */
 export const CATEGORY_COLORS: Record<string, string> = {
   'Input / output': '#fbbf24', Transform: '#38bdf8', Combine: '#22d3ee', Statistics: '#a78bfa', 'Machine learning': '#f472b6',
-  Text: '#34d399', Simulation: '#fb923c', AI: '#e879f9', Visualise: '#60a5fa',
+  Text: '#34d399', Simulation: '#fb923c', AI: '#e879f9', 'Paper blocks': '#f59e0b', Visualise: '#60a5fa',
 };

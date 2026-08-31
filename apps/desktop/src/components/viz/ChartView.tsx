@@ -114,7 +114,7 @@ export function ChartView({ sheet, palette, height = '100%', compact = false }: 
             label={compact ? false : ({ name: n, percent }: { name?: string; percent?: number }) => `${n} ${((percent ?? 0) * 100).toFixed(0)}%`}>
             {data.map((_, i) => <Cell key={i} fill={colors[i % colors.length]} stroke="none" />)}
           </Pie>
-          <Tooltip formatter={(v: number) => formatNumber(v)} contentStyle={tooltipStyle} />
+          <Tooltip formatter={v => formatNumber(Number(v))} contentStyle={tooltipStyle} />
           {!compact && <Legend wrapperStyle={{ fontSize: 11 }} />}
         </PieChart>
       </ResponsiveContainer>
@@ -138,7 +138,7 @@ export function ChartView({ sheet, palette, height = '100%', compact = false }: 
           <XAxis type="number" dataKey={xKey} name={xKey} tick={AXIS} tickFormatter={formatNumber} />
           <YAxis type="number" dataKey={yKey} name={yKey} tick={AXIS} tickFormatter={formatNumber} width={56} />
           {enc.size && <ZAxis type="number" dataKey={enc.size} range={[20, 400]} name={enc.size} />}
-          <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => formatNumber(v)} />
+          <Tooltip contentStyle={tooltipStyle} formatter={v => formatNumber(Number(v))} />
           {colorDim && !compact && <Legend wrapperStyle={{ fontSize: 11 }} />}
           {[...groups.entries()].slice(0, MAX_SERIES).map(([g, data], i) => (
             <Scatter key={g} name={g} data={data} fill={colors[i % colors.length]} fillOpacity={0.75} />
@@ -158,7 +158,7 @@ export function ChartView({ sheet, palette, height = '100%', compact = false }: 
     : <YAxis tick={AXIS} tickFormatter={formatNumber} width={56} />;
   const common = { data, margin: { top: 10, right: 16, bottom: 4, left: 4 } };
   const legend = series.length > 1 && !compact ? <Legend wrapperStyle={{ fontSize: 11 }} /> : null;
-  const tip = <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => formatNumber(v)} />;
+  const tip = <Tooltip contentStyle={tooltipStyle} formatter={v => formatNumber(Number(v))} />;
 
   return (
     <ResponsiveContainer width="100%" height={height as number}>

@@ -11,7 +11,8 @@ export const API_BASE: string = (import.meta.env.VITE_ARE_API as string | undefi
 const CLIENT_HEADER = { 'X-ARE-Client': 'desktop' };
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  status: number;
+  constructor(status: number, message: string) { super(message); this.status = status; }
 }
 
 async function parse<T>(res: Response): Promise<T> {

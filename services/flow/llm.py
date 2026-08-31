@@ -37,7 +37,7 @@ def backends() -> list[str]:
     return found
 
 
-def complete(system: str, user: str, schema: dict[str, Any]) -> tuple[dict, str]:
+def complete(system: str, user: str, schema: dict[str, Any], timeout_s: float = 240) -> tuple[dict, str]:
     """Returns (structured answer, backend name)."""
     mode = os.environ.get("ARE_INTAKE_LLM", "auto").lower()
     errors = []
@@ -47,7 +47,7 @@ def complete(system: str, user: str, schema: dict[str, Any]) -> tuple[dict, str]
         except ExtractionError as e:
             errors.append(str(e))
     if mode in ("auto", "agy") and (exe := agy.find_agy()):
-        runner = agy.AgyRunner(exe, AGENT, AGENT_MD, timeout_s=240)
+        runner = agy.AgyRunner(exe, AGENT, AGENT_MD, timeout_s=timeout_s)
         try:
             return runner.run(schema, lambda _p: f"{system}\n\n{user}"), f"agy:{runner.model_used}"
         except agy.AgyError as e:

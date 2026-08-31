@@ -65,7 +65,7 @@ jobs:
         working-directory: apps/desktop
 
       - name: TypeScript check
-        run: npx tsc --noEmit
+        run: npm run typecheck
         working-directory: apps/desktop
 
       - name: Build

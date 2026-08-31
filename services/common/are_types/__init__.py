@@ -6,7 +6,7 @@ the TypeScript interfaces mirror them for the frontend.
 
 from services.common.are_types.data import DataRef, DataTypeName
 from services.common.are_types.block import (
-    BlockManifest, BlockRuntime, BlockSource, BlockLicense, BuildJob, ParamSpec, PortSpec, TrustLevel,
+    BlockManifest, BlockRuntime, BlockSource, BlockLicense, BuildJob, ParamSpec, PortSpec, TrustLevel, WrapJob,
 )
 from services.common.are_types.dataset import (
     Aggregate, CalculatedField, ColumnInfo, ColumnProfile, DashboardSpec, DashboardWidget, DatasetInfo, DatasetSource,
@@ -22,7 +22,7 @@ from services.common.are_types.objects import (
 
 __all__ = [
     "DataRef", "DataTypeName",
-    "BlockManifest", "BlockRuntime", "BlockSource", "BlockLicense", "BuildJob", "ParamSpec", "PortSpec", "TrustLevel",
+    "BlockManifest", "BlockRuntime", "BlockSource", "BlockLicense", "BuildJob", "ParamSpec", "PortSpec", "TrustLevel", "WrapJob",
     "Availability", "EntryPoint", "Evidence", "Evidenced", "HardwareNeeds", "IntakeJob", "IntakeStageStatus",
     "MethodCard", "MetricClaim", "PaperMeta", "PortContract", "ReadinessReport", "RepoRef", "WebFinding", "WeightRef",
     "Aggregate", "CalculatedField", "ColumnInfo", "ColumnProfile", "DatasetInfo", "DatasetSource", "Filter", "GeoInfo",

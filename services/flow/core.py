@@ -1,7 +1,8 @@
 """Dataflow canvas engine (F3): node specs, artefacts passed between nodes, and the per-node run context.
 
 A node declares typed ports and parameters (the UI builds its forms from them) and a ``run`` function. Tables travel
-between nodes as Parquet files; models as joblib files; text, JSON, charts and reports as values. SQL-backed nodes
+between nodes as Parquet files; models as joblib files; folders of files (images, volumes, audio) as directories;
+text, JSON, charts and reports as values. SQL-backed nodes
 record the queries they ran, which the pipeline export lists next to the reproducible run script.
 """
 
@@ -18,7 +19,7 @@ import duckdb
 from services.data import engine as data_engine
 from services.data.expr import quote_str
 
-PortType = Literal["table", "model", "text", "json", "chart", "report", "any"]
+PortType = Literal["table", "model", "text", "json", "chart", "report", "files", "any"]
 ParamType = Literal["string", "text", "number", "integer", "boolean", "select", "column", "columns", "dataset",
                     "expression", "code", "json", "conditions", "aggregations", "mapping"]
 
@@ -37,6 +38,7 @@ class Port:
     label: str
     type: PortType = "table"
     optional: bool = False
+    data_type: str | None = None        # files ports: Image2D, Volume, Audio, … (services/common/are_types/data.py)
 
 
 @dataclass
@@ -62,10 +64,15 @@ class NodeSpec:
     params: list[Param]
     run: Callable[["Ctx", dict[str, "Artifact"], dict[str, Any]], dict[str, "Artifact"]]
     icon: str = "◆"
+    version: str = ""                   # part of the cache key: a re-wrapped paper block never reuses old results
+    badge: dict[str, str] | None = None  # shown on the node, e.g. a paper block's trust level
+    # Extra cache-key material computed from the parameters, e.g. a fingerprint of the files a folder holds
+    fingerprint: Callable[[dict[str, Any]], str] | None = None
 
     def meta(self) -> dict:
         d = asdict(self)
-        d.pop("run")
+        for k in ("run", "fingerprint"):
+            d.pop(k)
         return d
 
 
@@ -92,7 +99,7 @@ class Artifact:
 
     def summary(self) -> dict:
         return {"kind": self.kind, "columns": self.columns, "rows": self.rows,
-                "value": self.value if self.kind in ("text", "json", "chart", "report", "model") else None}
+                "value": self.value if self.kind in ("text", "json", "chart", "report", "model", "files") else None}
 
     def to_json(self) -> dict:
         return {"kind": self.kind, "path": self.path, "value": self.value, "columns": self.columns, "rows": self.rows}
@@ -124,6 +131,14 @@ class Ctx:
     def new_path(self, suffix: str = ".parquet") -> Path:
         self._n += 1
         return self.out_dir / f"out{self._n}{suffix}"
+
+    # ─── folders of files ───
+    def files_artifact(self, folder: Path, data_type: str | None) -> Artifact:
+        """Describe a folder of files as a ``files`` output (relative names, count, total size)."""
+        names = sorted(str(p.relative_to(folder)).replace("\\", "/") for p in folder.rglob("*") if p.is_file())
+        size = sum((folder / n).stat().st_size for n in names)
+        return Artifact(kind="files", path=str(folder), rows=len(names),
+                        value={"data_type": data_type, "files": names[:500], "count": len(names), "bytes": size})
 
     # ─── tables ───
     @staticmethod

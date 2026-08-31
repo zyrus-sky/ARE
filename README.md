@@ -44,7 +44,7 @@ python -m pytest tests services
 
 ### Where this is going
 
-See [`implementation_plan.md`](implementation_plan.md): ARE v3 turns research papers into runnable, verified blocks and adds a research-objects layer (globe, scans, molecules). P0 (plugin installer hardening, shared types), P1 (paper intake: Readiness Report + Method Card, Library page) and P2 (sandboxed container builds with an allowlisting proxy) are implemented, as are F1–F3 of the functionality pass: a dataset catalog on DuckDB, Authoring/Dashboards/Globe on real queries, and a 42-node pipeline canvas with cached runs and script export, and Home's Ask (questions become canvas pipelines that run, repair themselves and are answered from their outputs).
+See [`implementation_plan.md`](implementation_plan.md): ARE v3 turns research papers into runnable, verified blocks and adds a research-objects layer (globe, scans, molecules). P0 (plugin installer hardening, shared types), P1 (paper intake: Readiness Report + Method Card, Library page) and P2 (sandboxed container builds with an allowlisting proxy) are implemented, as are F1–F3 of the functionality pass: a dataset catalog on DuckDB, Authoring/Dashboards/Globe on real queries, and a 42-node pipeline canvas with cached runs and script export, and Home's Ask (questions become canvas pipelines that run, repair themselves and are answered from their outputs). A built paper can be wrapped as a verified **paper block** (Library → "Wrap as block") and used as a Canvas node on your own files.
 
 ## Project Structure
 

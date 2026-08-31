@@ -1,0 +1,275 @@
+"""P3/P4: proposal checks, synthetic inputs, output checks, registry ↔ canvas sync, the wrap repair loop, block nodes.
+
+No container engine needed: sandbox runs are replaced by fakes that follow the adapter contract.
+"""
+
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+from PIL import Image
+
+from services.blocks import adapter, verify, wrap
+from services.blocks.registry import BlockRegistry
+from services.common.are_types import BlockManifest, BlockRuntime, BlockSource, BlockLicense, ParamSpec, PortSpec
+from services.flow import engine, nodes_blocks
+from services.flow.core import REGISTRY
+
+GOOD_ADAPTER = '''import json, os
+from pathlib import Path
+from PIL import Image
+
+def main():
+    params = json.load(open("/in/.are/params.json"))
+    out = Path("/out/mask"); out.mkdir(parents=True, exist_ok=True)
+    for f in sorted(Path("/in/image").iterdir()):
+        im = Image.open(f).convert("L")
+        im.point(lambda v: 255 if v > params.get("threshold", 50) else 0).save(out / (f.stem + ".png"))
+
+if __name__ == "__main__":
+    main()
+'''
+
+
+def proposal(code: str = GOOD_ADAPTER, **over) -> dict:
+    raw = {"summary": "Thresholds images into masks.",
+           "inputs": [{"name": "image", "type": "Image2D", "doc": "photos"}],
+           "outputs": [{"name": "mask", "type": "LabelMap", "doc": "binary masks"}],
+           "params": [{"name": "threshold", "type": "int", "default": "50", "min": 0, "max": 255, "doc": "cut-off",
+                       "evidence": "README §Usage"}],
+           "adapter": code, "example": {"inputs": {"image": "assets/dog.png"}}, "notes": []}
+    raw.update(over)
+    return raw
+
+
+# ─── fakes for the sandbox ────────────────────────────────────────────────────
+
+def fake_run(stage: Path, out: Path) -> verify.RunResult:
+    """Execute the adapter's logic on the host with /in and /out remapped (the test adapters are trusted)."""
+    code = (stage / ".are" / adapter.ADAPTER_NAME).read_text(encoding="utf-8")
+    if "raise" in code.split("def main")[1]:
+        return verify.RunResult("error", 1, "", "Traceback ...\nRuntimeError: model weights not found", 0.1)
+    code = code.replace('"/in/', f'"{stage.as_posix()}/').replace('"/out/', f'"{out.as_posix()}/')
+    out.mkdir(parents=True, exist_ok=True)
+    ns: dict = {"__name__": "__main__"}
+    exec(compile(code, "are_block.py", "exec"), ns)
+    return verify.RunResult("ok", 0, "done", "", 0.1)
+
+
+@pytest.fixture
+def sandbox(monkeypatch, tmp_path):
+    def run_in_block(image, command, inputs_dir, outputs_dir, **kw):
+        if command[:2] == ["python", "-c"]:          # copy the repo's example out of the "image"
+            outputs_dir.mkdir(parents=True, exist_ok=True)
+            (outputs_dir / "image").mkdir()
+            img = Image.new("RGB", (64, 64), (10, 10, 10))
+            img.paste((240, 240, 240), (16, 16, 48, 48))
+            img.save(outputs_dir / "image" / "dog.png")
+            return verify.RunResult("ok", 0, "", "", 0.1)
+        return fake_run(Path(inputs_dir), Path(outputs_dir))
+    monkeypatch.setattr(verify, "run_in_block", run_in_block)
+    return tmp_path
+
+
+@pytest.fixture
+def registry(tmp_path, monkeypatch):
+    reg = BlockRegistry(tmp_path / "registry")
+    monkeypatch.setattr("services.blocks.registry._registry", reg)
+    reg.on_change(nodes_blocks.sync)
+    yield reg
+    for k in [k for k in REGISTRY if k.startswith("block:")]:
+        REGISTRY.pop(k)
+
+
+# ─── proposal checks ──────────────────────────────────────────────────────────
+
+def test_check_proposal_normalises_and_reports():
+    p, problems = wrap.check_proposal(proposal())
+    assert problems == []
+    assert p["params"][0]["default"] == 50 and p["params"][0]["range"] == (0.0, 255.0)
+    assert p["example"] == {"inputs": {"image": "/opt/block/src/assets/dog.png"}, "expected": {}}
+    _, problems = wrap.check_proposal(proposal(code="def main(:\n", inputs=[{"name": "x", "type": "Photo", "doc": ""}],
+                                               params=[{"name": "mode", "type": "enum", "doc": ""}]))
+    text = " | ".join(problems)
+    assert "syntax error" in text and "unknown type 'Photo'" in text and "enum 'mode' needs choices" in text
+
+
+def test_pick_files_prefers_entry_points_and_packages():
+    tree = [["segment_anything/__init__.py", 300], ["segment_anything/predictor.py", 9000], ["notebooks/x.py", 10],
+            ["scripts/amg.py", 5000], ["setup.py", 800], ["huge.py", 900_000]]
+    assert wrap.pick_files(tree, ["scripts/amg.py"])[:3] == ["scripts/amg.py", "segment_anything/__init__.py",
+                                                             "segment_anything/predictor.py"]
+
+
+# ─── synthetic inputs and output checks ───────────────────────────────────────
+
+@pytest.mark.parametrize("data_type", sorted(adapter.ALL_TYPES))
+def test_synthetic_input_for_every_type(tmp_path, data_type):
+    why = verify.synthesize(data_type, tmp_path, "x")
+    if why:
+        assert data_type in ("Structure",), why
+        return
+    assert (tmp_path / "x.parquet").is_file() or (tmp_path / "x.json").is_file() or any((tmp_path / "x").iterdir())
+
+
+def test_synthetic_volume_is_a_readable_nifti(tmp_path):
+    verify.synthesize("Volume", tmp_path, "ct")
+    raw = (tmp_path / "ct" / "synthetic.nii").read_bytes()
+    assert int.from_bytes(raw[:4], "little") == 348 and raw[344:347] == b"n+1"
+    assert len(raw) == 352 + 48 * 48 * 32 * 4
+
+
+def test_check_output_catches_missing_and_degenerate(tmp_path):
+    out = tmp_path / "out"
+    assert "wrote no files" in verify.check_output("LabelMap", out, "mask")
+    (out / "mask").mkdir(parents=True)
+    Image.new("L", (8, 8), 0).save(out / "mask" / "a.png")
+    assert "single value" in verify.check_output("LabelMap", out, "mask")
+    Image.fromarray(np.eye(8, dtype=np.uint8) * 255).save(out / "mask" / "b.png")
+    assert verify.check_output("LabelMap", out, "mask") is None
+    pd.DataFrame({"a": [None, None]}).to_csv(out / "stats.csv", index=False)
+    assert "only missing values" in verify.check_output("Table", out, "stats")
+
+
+# ─── verification and the wrap loop ───────────────────────────────────────────
+
+def test_verify_runs_smoke_then_example(sandbox):
+    p, _ = wrap.check_proposal(proposal())
+    v = verify.verify("are-block/x:1", p["adapter"], p["inputs"], p["outputs"], {"threshold": 50}, sandbox / "w", p["example"])
+    assert [(lv["level"], lv["status"]) for lv in v.levels] == [("L0", "pass"), ("L1", "ran")]
+    assert v.trust == "smoke"
+
+
+class Model:
+    def __init__(self, *answers):
+        self.answers, self.prompts = list(answers), []
+
+    def __call__(self, system, user, schema, timeout):
+        self.prompts.append(user)
+        return self.answers.pop(0), "fake"
+
+
+def test_wrap_repairs_from_sandbox_errors_and_registers(sandbox, registry, monkeypatch):
+    monkeypatch.setattr(wrap, "inspect_image", lambda image, want, docker=None: {
+        "tree": [["thresh/__init__.py", 10], ["thresh/predict.py", 100]], "readme": "Thresholding", "python": "3.11",
+        "files": {w: "def predict(): ..." for w in want}, "weights": [], "packages": ["pillow==11.0"]})
+    broken = GOOD_ADAPTER.replace("    params = json.load", "    raise RuntimeError('no weights')\n    params = json.load")
+    model = Model(proposal(code="def main(:"), proposal(code=broken), proposal())
+    store = wrap.WrapStore(sandbox / "wraps", registry=registry, complete=model, docker_factory=lambda: None)
+    job = store.submit("are-block/thresh:abc1234", wait=True)
+    assert job.status == "done", job.log
+    assert job.attempts == 3 and job.trust == "smoke"
+    assert "syntax error" in model.prompts[1] and "model weights not found" in model.prompts[2]
+    m = registry.get(job.block_id)
+    assert m.trust["level"] == "smoke" and m.inputs[0].type == "Image2D" and m.params[0].default == 50
+    assert registry.adapter_code(m.id) == GOOD_ADAPTER
+    spec = REGISTRY[f"block:{m.id}"]                                  # the canvas catalog follows the registry
+    assert spec.category == "Paper blocks" and spec.badge["trust"] == "smoke"
+    assert [(p.id, p.type, p.data_type) for p in spec.inputs] == [("image", "files", "Image2D")]
+    assert spec.params[0].type == "integer" and "README §Usage" in spec.params[0].help
+
+
+def test_wrap_gives_up_when_nothing_passes(sandbox, registry, monkeypatch):
+    monkeypatch.setattr(wrap, "inspect_image", lambda image, want, docker=None: {
+        "tree": [], "readme": "", "python": "3.11", "files": {}, "weights": [], "packages": []})
+    broken = GOOD_ADAPTER.replace("    params = json.load", "    raise RuntimeError('x')\n    params = json.load")
+    store = wrap.WrapStore(sandbox / "wraps", registry=registry, complete=Model(*[proposal(code=broken)] * 3),
+                           docker_factory=lambda: None)
+    job = store.submit("are-block/thresh:abc1234", wait=True)
+    assert job.status == "failed" and "never passed the smoke test" in job.error
+    assert registry.list() == []
+
+
+# ─── canvas: folders, block nodes, edits ──────────────────────────────────────
+
+def manifest(block_id: str = "paper.test.threshold") -> BlockManifest:
+    return BlockManifest(id=block_id, name="Threshold", version="abc1234+0", source=BlockSource(),
+                         inputs=[PortSpec(name="image", type="Image2D")], outputs=[PortSpec(name="mask", type="LabelMap")],
+                         params=[ParamSpec(name="threshold", type="int", default=50, range=(0, 255))],
+                         runtime=BlockRuntime(tier="container", image="are-block/thresh:abc1234"),
+                         trust={"level": "smoke"}, license=BlockLicense())
+
+
+@pytest.fixture
+def flow_root(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "ROOT", tmp_path / "flow")
+    return tmp_path
+
+
+def run_graph(graph):
+    return engine.execute(engine.Run(id="t", graph=graph, target=None))
+
+
+def test_folder_to_paper_block_to_statistics(sandbox, registry, flow_root):
+    photos = flow_root / "photos"
+    photos.mkdir()
+    for i in range(3):
+        a = np.zeros((32, 32, 3), dtype=np.uint8)
+        a[8:8 + 4 * (i + 1), 8:24] = 200
+        Image.fromarray(a).save(photos / f"p{i}.png")
+    registry.save(manifest(), GOOD_ADAPTER, None, {"trust": "smoke"})
+    g = {"nodes": [{"id": "src", "type": "file_source", "data": {"params": {"folder": str(photos), "pattern": "*.png"}}},
+                   {"id": "blk", "type": "block:paper.test.threshold", "data": {"params": {"threshold": 100}}},
+                   {"id": "stats", "type": "files_table", "data": {"params": {}}}],
+         "edges": [{"source": "src", "sourceHandle": "out", "target": "blk", "targetHandle": "image"},
+                   {"source": "blk", "sourceHandle": "mask", "target": "stats", "targetHandle": "in"}]}
+    r = run_graph(g)
+    assert r.status == "done", {k: v.error for k, v in r.states.items()}
+    assert r.states["blk"].outputs["mask"]["value"]["count"] == 3
+    df = pd.read_parquet(engine.load_output(r.states["stats"].key, "out").path)
+    assert list(df["file"]) == ["p0.png", "p1.png", "p2.png"]
+    assert df["foreground_fraction"].round(4).tolist() == [round(64 / 1024, 4), round(128 / 1024, 4), round(192 / 1024, 4)]
+    # cached on a second run; a changed file or an edited adapter invalidates exactly what depends on it
+    assert run_graph(g).states["blk"].status == "cached"
+    time.sleep(0.01)
+    Image.fromarray(np.full((32, 32, 3), 250, dtype=np.uint8)).save(photos / "p0.png")
+    os.utime(photos / "p0.png", None)
+    assert run_graph(g).states["src"].status == "done"
+    registry.update_adapter("paper.test.threshold", GOOD_ADAPTER + "\n# tweak\n")
+    assert REGISTRY["block:paper.test.threshold"].badge["trust"] == "modified"
+    r2 = run_graph(g)
+    assert r2.states["src"].status == "cached" and r2.states["blk"].status == "done"
+
+
+def test_block_node_reports_the_sandbox_error(sandbox, registry, flow_root):
+    photos = flow_root / "photos"
+    photos.mkdir()
+    Image.new("RGB", (8, 8)).save(photos / "a.png")
+    broken = GOOD_ADAPTER.replace("    params = json.load", "    raise RuntimeError('x')\n    params = json.load")
+    registry.save(manifest(), broken, None, {"trust": "smoke"})
+    r = run_graph({"nodes": [{"id": "src", "type": "file_source", "data": {"params": {"folder": str(photos)}}},
+                             {"id": "blk", "type": "block:paper.test.threshold", "data": {"params": {}}}],
+                   "edges": [{"source": "src", "sourceHandle": "out", "target": "blk", "targetHandle": "image"}]})
+    assert r.states["blk"].status == "error" and "model weights not found" in r.states["blk"].error
+    registry.delete("paper.test.threshold")
+    assert "block:paper.test.threshold" not in REGISTRY
+
+
+def test_file_preview_endpoint(sandbox, registry, flow_root):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from services.flow.api import router
+    photos = flow_root / "photos"
+    photos.mkdir()
+    Image.fromarray((np.arange(64).reshape(8, 8) % 3).astype(np.uint8)).save(photos / "labels.png")   # values 0-2
+    r = run_graph({"nodes": [{"id": "src", "type": "file_source", "data": {"params": {"folder": str(photos)}}}], "edges": []})
+    key = r.states["src"].key
+    app = FastAPI()
+    app.include_router(router)
+    c = TestClient(app)
+    res = c.get(f"/api/flow/outputs/{key}/file", params={"name": "labels.png", "preview": True})
+    assert res.status_code == 200 and res.headers["content-type"] == "image/png"
+    from io import BytesIO
+    assert np.asarray(Image.open(BytesIO(res.content))).max() == 255            # label values stretched to be visible
+    assert c.get(f"/api/flow/outputs/{key}/file", params={"name": "../../secret.txt"}).status_code == 404
+    # label maps get one colour per instance, background black
+    r = run_graph({"nodes": [{"id": "src", "type": "file_source", "data": {"params": {"folder": str(photos), "data_type": "LabelMap"}}}],
+                   "edges": []})
+    res = c.get(f"/api/flow/outputs/{r.states['src'].key}/file", params={"name": "labels.png", "preview": True})
+    rgb = np.asarray(Image.open(BytesIO(res.content)))
+    assert rgb.shape == (8, 8, 3) and (rgb[0, 0] == 0).all() and len({tuple(p) for p in rgb.reshape(-1, 3)}) == 3

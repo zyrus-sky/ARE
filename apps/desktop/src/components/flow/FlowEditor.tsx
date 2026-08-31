@@ -178,7 +178,7 @@ function Editor({ incoming, onIncomingConsumed }: { incoming?: IncomingPipeline 
     const s = nodes.find(n => n.id === c.source), t = nodes.find(n => n.id === c.target);
     const out = s && specs[s.data.nodeType]?.outputs.find(p => p.id === c.sourceHandle);
     const inp = t && specs[t.data.nodeType]?.inputs.find(p => p.id === c.targetHandle);
-    if (!out || !inp || !compatible(out.type, inp.type)) return false;
+    if (!out || !inp || !compatible(out, inp)) return false;
     return !descendants(c.target, edges).has(c.source);   // no cycles
   }, [edges, nodes, specs]);
 

@@ -1,6 +1,6 @@
 # Implementation Plan: ARE v3, Paper-to-Block Engine + Research Objects
 
-**Status (2026-10-01):** Approved. **P0 done** (installer hardening, shared types, spec/ADR updates). **P1 done except its acceptance target:** the pilot matched 16/20 with no false "ready" against a ≥18/20 target (`docs/intake_pilot_results.md`). The Method Card's LLM half now runs live through agy (MedSAM: 19/19 quotes verified), and S1b web research fills report gaps (DECISION-011). **P2 done:** all security tests pass on Podman, and 8/10 pilot repos build without human help, against a ≥7/10 target (`docs/build_pilot_results.md`). Builds now infer undeclared dependencies and must pass a smoke import in the run sandbox; the two failures need an approved patch (SatMAE) or an allowlist addition (hls-foundation-os). **F1–F4 done** (§12, DECISION-013/014): datasets, Authoring, Dashboards, Globe and the Canvas run on one DuckDB engine with no demo data; Home's Ask plans, runs, repairs and answers through canvas graphs. **P3+, F5 and F6 not started.**
+**Status (2026-10-01):** Approved. **P0 done** (installer hardening, shared types, spec/ADR updates). **P1 done except its acceptance target:** the pilot matched 16/20 with no false "ready" against a ≥18/20 target (`docs/intake_pilot_results.md`). The Method Card's LLM half now runs live through agy (MedSAM: 19/19 quotes verified), and S1b web research fills report gaps (DECISION-011). **P2 done:** all security tests pass on Podman, and 8/10 pilot repos build without human help, against a ≥7/10 target (`docs/build_pilot_results.md`). Builds now infer undeclared dependencies and must pass a smoke import in the run sandbox; the two failures need an approved patch (SatMAE) or an allowlist addition (hls-foundation-os). **F1–F4 done** (§12, DECISION-013/014): datasets, Authoring, Dashboards, Globe and the Canvas run on one DuckDB engine with no demo data; Home's Ask plans, runs, repairs and answers through canvas graphs. **P3/P4 first slice done** (DECISION-015): wrap → L0/L1 verify → register → Canvas node, proven on Segment Anything; converters, L2, the domain-shift check and the spot-check are next. **Proposed, not started:** the tool library and domain packs (§13) and simulation fitted to real data (§14); P5+ and F6.
 **Date:** 2026-09-30
 **Touches:** orchestrator, sandbox (**approval required**), plugin-sdk (**approval required**), types, desktop UI, reports, embeddings, docs.
 
@@ -290,6 +290,38 @@ The 93 existing nodes become the hidden-by-default **core library** that the pla
 
 ---
 
+### P3/P4 implementation slice (2026-10-01)
+
+The first end-to-end slice: a built repository becomes a verified block that runs as a Canvas node on the user's data.
+
+- **Adapter contract** (`services/blocks/adapter.py`). The block runs as `python /in/.are/are_block.py` in the run
+  sandbox (no network, read-only root, `/in` read-only, `/out` writable). Inputs arrive as `/in/<port>/` (a folder of
+  files) or `/in/<port>.parquet` and `.csv` (tables); parameters arrive in `/in/.are/params.json`. Outputs are written
+  the same way to `/out`, plus `<port>.json` or `<port>.txt` for JSON and text. The adapter travels in `/in`, so the
+  image and the sandbox code stay unchanged, and editing an adapter never rebuilds an image.
+- **Wrap (S4)** (`services/blocks/wrap.py`). Inside the sandbox ARE lists the repository, its README, its entry points
+  and the fetched weights. The model (Claude → agy → Ollama) gets these plus the Method Card and writes the adapter,
+  the typed ports (`DataTypeName`), the parameters (with paper evidence) and the repo's own example input if one
+  exists. The host checks the proposal (Python syntax, known types, port names), then verifies it. When verification
+  fails, the sandbox error goes back to the model for a corrected adapter, at most twice.
+- **Verify (S5)** (`services/blocks/verify.py`). **L0 Smoke** uses a synthetic input generated per type (Image2D PNG,
+  Table, TimeSeries, Audio WAV, Volume NIfTI, Document text). It checks that every declared output exists and is not
+  degenerate (not empty, not all one value, no NaN-only columns). **L1 Example** runs the repo's own example input
+  from the image; the block counts as L1 when the outputs pass the same checks and match the repo's expected output
+  file when one exists. `verification.json` records levels, logs, timings, the image, the commit and the adapter hash.
+- **Register (S6)** (`services/blocks/registry.py`). `data/blocks/registry/<id>/` holds `block.json` (manifest v3),
+  `method_card.json`, `are_block.py`, `verification.json` and the lockfile. Editing the adapter sets trust to
+  "modified" until it is re-verified.
+- **Canvas (P4)** (`services/flow/nodes_blocks.py`). Every registered block is a node in a "Paper blocks" category:
+  typed ports from `block.json`, parameters as forms, and a trust badge. A new `files` port type carries folders of
+  images, volumes or audio; a `file_source` node reads a local folder, and the output view shows image galleries.
+  The cache key includes the block's adapter hash and image, so a re-wrapped block never reuses stale results.
+- **Library (S7)**: "Wrap as block" on a built paper, live wrap progress, a block list with trust badges, re-verify,
+  adapter editing and "Open on Canvas".
+
+Not in this slice: automatic converters between data types (P4 adapter chips), the domain-shift check, the
+spot-check, L2 reproduction, and object actions (P5).
+
 ## 9. Pilot set (P1–P3)
 
 Candidates. **Licenses and weight availability get confirmed in P1**; any that fail are swapped out.
@@ -358,3 +390,39 @@ on the F3 engine:
 
 Removed outright: the social media panel's invented posts, "recent reports", preset dashboards, the fake data
 sources and the scripted simulation flow. The Superset panel is shown only when `SUPERSET_URL` is set.
+
+## 13. Tool library and domain packs (proposed 2026-10-01, not started)
+
+**Today.** Plugins install from a zip, a GitHub repo or a folder, with a hardened, validated installer. A manifest can declare agent tools, a knowledge bank, a model and report templates. `script_library/` holds 6 small scripts with manifests, and `services/embeddings/script_indexer.py` can embed them into LanceDB for search. None of this reaches the Canvas or Ask yet, the scripts have no tests, and the plugin tool tiers (`wasm`, `e2b`) are not wired to the container sandbox.
+
+**Proposal.**
+- **Tool** = a Python or R script plus a manifest. The manifest has typed inputs and outputs (the same port types as Canvas nodes and paper blocks), parameters with documentation, a licence, provenance and **golden tests** (fixture input → expected output). Every tool becomes a Canvas node automatically and runs in the run sandbox on a shared "tools" image (Python scientific stack; R with tidyverse, lme4, psych, lavaan, survival). A tool counts as verified when its golden tests pass in the sandbox, with the same trust badges as paper blocks.
+- **Domain pack** = a plugin (manifest `kind: "pack"`) bundling:
+  - tools;
+  - a knowledge bank (reference documents and standards, embedded for retrieval and cited in answers);
+  - instructions (a playbook: how analyses are done in this field, conventions, pitfalls);
+  - reference datasets;
+  - models: fine-tuned weights with model cards, run as blocks;
+  - report templates.
+
+  Packs install with the existing installer.
+- **Agent use.** Ask retrieves the relevant tools and playbook sections for a question and plans with them alongside the core nodes. When a tool needs tailoring, the agent writes a modified copy. You see the diff and approve it (the AGENTS.md diff gate). The copy is checked against the original's golden tests and saved as your variant, marked "modified".
+- **Content.** Tools are curated by wrapping established open-source functions (scipy, statsmodels, pingouin, lifelines, scikit-learn; R psych, lavaan, lme4, survival), not hand-written. Starting packs:
+  - psychology (scale scoring, reliability, factor analysis, mixed models);
+  - medical (survival, ROC, DICOM/NIfTI, MONAI blocks);
+  - earth observation and geography (STAC search, indices, change detection, zonal statistics);
+  - business (cohorts, RFM, forecasting, A/B tests);
+  - language (tokenising, sentiment, topics, named entities);
+  - AI evaluation (metrics, robustness and bias tests);
+  - history (date normalisation, gazetteer geocoding).
+
+## 14. Simulation fitted to real data (proposed 2026-10-01, not started)
+
+**Today.** The simulation nodes (Monte Carlo, synthetic data, time-series generator, Gaussian plume) generate from parameters the user types in.
+
+**Proposal: "fit, then simulate" nodes.** Each one learns from a real dataset and reports how well it reproduces held-out real data.
+- **Tabular:** a Gaussian-copula synthesiser (marginals, rank correlations, category frequencies), with an optional CTGAN, plus a fidelity report (per-column distance, correlation error) and a privacy check (no copied rows, nearest-neighbour distance).
+- **Time series:** fit ETS, ARIMA or a seasonal block bootstrap, then simulate many futures and scenarios with shocks.
+- **Social media:** fit a self-exciting (Hawkes) process or cascade model to post and reshare timestamps, then simulate interventions (for example "reshares −20%"), including agent-based spread on an inferred network.
+- **Satellite:** fit a per-region harmonic NDVI model to a STAC time series, then simulate drought or deforestation scenarios as rasters. A land-cover transition (CA-Markov) model is fitted from two classified maps and projected forward. This depends on the earth-observation pack (§13).
+- **Calibrate:** tune any simulation's parameters to match observed data (approximate Bayesian computation or Bayesian optimisation).

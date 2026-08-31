@@ -80,6 +80,48 @@ def output(key: str, port: str = "out", limit: int = 100, offset: int = 0) -> di
                                                  sql="", elapsed_ms=round((time.perf_counter() - t0) * 1000, 1)).model_dump()}
 
 
+BROWSER_IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
+
+
+@router.get("/api/flow/outputs/{key}/file")
+def output_file(key: str, name: str, port: str = "out", preview: bool = False):
+    """One file of a ``files`` output. ``preview`` returns a PNG a browser can show: label maps and 16-bit or float
+    images are stretched to 0-255, TIFFs are converted."""
+    import io
+    from fastapi.responses import FileResponse, Response
+    art = _artifact(key, port)
+    if art.kind != "files" or not art.path:
+        raise HTTPException(400, "not a files output")
+    root = Path(art.path).resolve()
+    f = (root / name).resolve()
+    if root not in f.parents or not f.is_file():
+        raise HTTPException(404, "file not found")
+    if not preview:
+        return FileResponse(f, filename=f.name)
+    try:
+        import numpy as np
+        from PIL import Image
+        with Image.open(f) as im:
+            arr = np.asarray(im)
+        if (art.value or {}).get("data_type") == "LabelMap" and arr.ndim == 2 and np.issubdtype(arr.dtype, np.integer) \
+                and 0 <= int(arr.min()) and int(arr.max()) < 65536:
+            # one distinct colour per instance (0 = background stays black)
+            palette = np.random.default_rng(7).integers(60, 256, size=(int(arr.max()) + 1, 3), dtype=np.uint8)
+            palette[0] = 0
+            arr = palette[arr]
+        elif arr.dtype != np.uint8 or (arr.ndim == 2 and arr.max() < 32):   # wide types and small label values: stretch
+            arr = arr.astype("float64")
+            lo, hi = float(arr.min()), float(arr.max())
+            arr = ((arr - lo) / (hi - lo) * 255 if hi > lo else arr * 0).astype("uint8")
+        img = Image.fromarray(arr)
+        img.thumbnail((1024, 1024))
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+    except Exception as e:
+        raise HTTPException(415, f"no preview for this file: {type(e).__name__}") from e
+    return Response(buf.getvalue(), media_type="image/png")
+
+
 class SaveOutput(BaseModel):
     port: str = "out"
     name: str

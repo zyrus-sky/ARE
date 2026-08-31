@@ -37,7 +37,7 @@ MAX_NODES = 14
 MAX_QUESTION_CHARS = 2000
 MAX_DATASETS_IN_PROMPT = 8
 EVIDENCE_ROWS = 25
-HIDDEN = {"save_dataset", "export_file", "url_source", "transcribe"}   # side effects or network: Canvas only
+HIDDEN = {"save_dataset", "export_file", "url_source", "transcribe", "file_source"}   # side effects, network, local files: Canvas only
 ACTIVE = ("planning", "running", "repairing", "explaining")
 
 Complete = Callable[[str, str, dict], tuple[dict, str]]

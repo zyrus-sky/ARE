@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BlocksPanel, WrapSection } from './BlocksPanel';
+import type { IncomingPipeline } from '../flow/FlowEditor';
 import {
   ArrowLeft, BookOpen, CheckCircle, AlertCircle, Circle, Loader2, Upload, Search,
   GitBranch, Box, FileText, Scale, Cpu, Database, ChevronDown, ChevronRight, ExternalLink,
@@ -11,6 +13,7 @@ import type {
 interface LibraryPageProps {
   onNavigate: (page: AppPage) => void;
   initialJobId?: string;     // a paper opened from Home
+  onOpenInCanvas?: (p: IncomingPipeline) => void;
 }
 
 const API = 'http://localhost:8000';
@@ -20,7 +23,8 @@ const ACCENT = '#f59e0b';
 const FUTURE_STAGES = ['Verifying', 'Ready'];
 const STAGE_LABEL: Record<string, string> = { resolving: 'Found', researching: 'Researched', understanding: 'Understood' };
 
-export function LibraryPage({ onNavigate, initialJobId }: LibraryPageProps) {
+export function LibraryPage({ onNavigate, initialJobId, onOpenInCanvas }: LibraryPageProps) {
+  const [tab, setTab] = useState<'papers' | 'blocks'>('papers');
   const [query, setQuery] = useState('');
   const [jobs, setJobs] = useState<IntakeJob[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(initialJobId ?? null);
@@ -88,7 +92,14 @@ export function LibraryPage({ onNavigate, initialJobId }: LibraryPageProps) {
         <div style={s.iconBox}><BookOpen size={18} color={ACCENT} /></div>
         <div>
           <div style={s.title}>Library</div>
-          <div style={s.subtitle}>Turn a paper into a runnable block: find its code, weights and licence, then read what it needs</div>
+          <div style={s.subtitle}>Turn a paper into a runnable block: find its code, weights and licence, build it, verify it, run it on the Canvas</div>
+        </div>
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+          {(['papers', 'blocks'] as const).map(t => (
+            <button key={t} onClick={() => setTab(t)} style={{ ...s.ghostBtn, ...(tab === t ? { color: ACCENT, border: `1px solid ${ACCENT}88` } : {}) }}>
+              {t === 'papers' ? 'Papers' : 'Blocks'}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -96,6 +107,7 @@ export function LibraryPage({ onNavigate, initialJobId }: LibraryPageProps) {
         <div style={s.banner}><AlertCircle size={14} /> Backend offline — start the ARE orchestrator to use the Library</div>
       )}
 
+      {tab === 'blocks' ? <div style={{ flex: 1, overflow: 'auto', padding: 20 }}><BlocksPanel onOpenInCanvas={onOpenInCanvas} /></div> : (
       <div style={s.body}>
         {/* Left: intake + history */}
         <div style={s.left}>
@@ -133,7 +145,7 @@ export function LibraryPage({ onNavigate, initialJobId }: LibraryPageProps) {
 
         {/* Right: detail */}
         <div style={s.detail}>
-          {selected ? <JobDetail job={selected} onUseRepo={startQuery} /> : (
+          {selected ? <JobDetail job={selected} onUseRepo={startQuery} onOpenInCanvas={onOpenInCanvas} /> : (
             <div style={s.empty}>
               <BookOpen size={40} color={`${ACCENT}44`} />
               <p>Paste a paper link to see whether its method can run on your data.</p>
@@ -141,13 +153,14 @@ export function LibraryPage({ onNavigate, initialJobId }: LibraryPageProps) {
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }
 
 // ─── Detail ──────────────────────────────────────────────────────────────────
 
-function JobDetail({ job, onUseRepo }: { job: IntakeJob; onUseRepo: (url: string) => void }) {
+function JobDetail({ job, onUseRepo, onOpenInCanvas }: { job: IntakeJob; onUseRepo: (url: string) => void; onOpenInCanvas?: (p: IncomingPipeline) => void }) {
   const r = job.readiness;
   const { builds, sandbox, startBuild, error: buildError } = useBuilds(job);
   const latest = builds[0];
@@ -184,7 +197,7 @@ function JobDetail({ job, onUseRepo }: { job: IntakeJob; onUseRepo: (url: string
             <div key={name} style={{ ...s.stageRow, opacity: 0.35 }}>
               <Circle size={13} />
               <span style={s.stageName}>{name}</span>
-              <span style={s.stageDetail}>wrapping and verification against the paper: coming in P3</span>
+              <span style={s.stageDetail}>{name === 'Verifying' ? 'wrap the built image as a block below' : "reproducing the paper's reported metric (L2): not yet"}</span>
             </div>
           ))}
         </div>
@@ -203,6 +216,7 @@ function JobDetail({ job, onUseRepo }: { job: IntakeJob; onUseRepo: (url: string
         {buildError && <div style={s.error}>{buildError}</div>}
       </div>
 
+      {latest?.status === 'built' && <WrapSection buildId={latest.id} onOpenInCanvas={onOpenInCanvas} />}
       {latest && <BuildView build={latest} />}
       {r && <Readiness report={r} onUseRepo={onUseRepo} />}
       {job.method_card && <MethodCardView card={job.method_card} />}

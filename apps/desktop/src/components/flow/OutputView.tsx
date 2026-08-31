@@ -4,7 +4,7 @@ import type { QueryResult, SheetResult } from '../../../../../packages/types/src
 import { useDatasetStore } from '../../stores/DatasetStore';
 import { ChartView } from '../viz/ChartView';
 import { btn, displayValue, errorBox, input, table, td, th } from '../data-sources/styles';
-import { flowApi, type OutputSummary } from './flowApi';
+import { flowApi, outputFileUrl, type OutputSummary } from './flowApi';
 
 const PAGE = 100;
 
@@ -81,6 +81,7 @@ export function OutputView({ cacheKey, port, summary }: { cacheKey: string; port
     return <div style={{ height: 280 }}><ChartView sheet={sheet} /></div>;
   }
   if (summary.kind === 'report') return <ReportView report={value as ReportValue} />;
+  if (summary.kind === 'files') return <FilesView cacheKey={cacheKey} port={port} value={value as FilesValue} />;
   if (summary.kind === 'model') {
     const m = value as { task: string; algorithm: string; target: string; features: string[]; metrics: Record<string, number> };
     return (
@@ -91,6 +92,45 @@ export function OutputView({ cacheKey, port, summary }: { cacheKey: string; port
     );
   }
   return <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12, margin: 0, maxHeight: 320, overflow: 'auto' }}>{typeof value === 'string' ? value : JSON.stringify(value, null, 1)}</pre>;
+}
+
+interface FilesValue { data_type: string | null; files: string[]; count: number; bytes: number }
+const VIEWABLE = /\.(png|jpe?g|gif|webp|bmp|tiff?)$/i;
+
+/** A folder output: image thumbnails (label maps stretched so they are visible) and download links for the rest. */
+function FilesView({ cacheKey, port, value }: { cacheKey: string; port: string; value: FilesValue }) {
+  const images = value.files.filter(f => VIEWABLE.test(f));
+  const others = value.files.filter(f => !VIEWABLE.test(f));
+  const [shown, setShown] = useState(24);
+  return (
+    <div>
+      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+        {value.count.toLocaleString()} {value.data_type ?? 'file'}{value.count === 1 ? '' : 's'} · {(value.bytes / 1e6).toFixed(value.bytes > 1e7 ? 0 : 2)} MB
+        {value.count > value.files.length && ` (first ${value.files.length} listed)`}
+      </div>
+      {images.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 6, maxHeight: 360, overflow: 'auto' }}>
+          {images.slice(0, shown).map(f => (
+            <a key={f} href={outputFileUrl(cacheKey, port, f, true)} target="_blank" rel="noreferrer" title={f}
+              style={{ display: 'block', background: '#05070c', borderRadius: 6, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.06)' }}>
+              <img src={outputFileUrl(cacheKey, port, f, true)} alt={f} loading="lazy" style={{ width: '100%', height: 96, objectFit: 'contain', display: 'block' }} />
+              <div style={{ fontSize: 10, padding: '2px 5px', color: 'rgba(255,255,255,0.55)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f}</div>
+            </a>
+          ))}
+        </div>
+      )}
+      {images.length > shown && <button style={{ ...btn(), marginTop: 6 }} onClick={() => setShown(n => n + 48)}>Show more</button>}
+      {others.length > 0 && (
+        <div style={{ marginTop: 8, display: 'grid', gap: 2, maxHeight: 200, overflow: 'auto', fontSize: 11.5 }}>
+          {others.slice(0, 200).map(f => (
+            <a key={f} href={outputFileUrl(cacheKey, port, f)} style={{ color: '#7dd3fc', textDecoration: 'none' }} download>
+              <Download size={10} /> {f}
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function ReportView({ report }: { report: ReportValue }) {

@@ -62,9 +62,50 @@ export interface BlockManifest {
   outputs: PortSpec[];
   params: ParamSpec[];
   runtime: BlockRuntime;
-  trust: { level: TrustLevel; report?: string };
+  trust: { level: TrustLevel; report?: string; adapter?: string; summary?: string; verified_at?: string; edited_at?: string };
   license: BlockLicense;
   method_card?: string;
+}
+
+/** One verification level of a block (S5): L0 synthetic smoke test, L1 the repository's own example. */
+export interface VerificationLevel {
+  level: 'L0' | 'L1' | 'L2';
+  status: 'pass' | 'fail' | 'ran' | 'skipped';
+  detail: string;
+  seconds: number;
+}
+
+/** verification.json of a registered block (services/blocks/wrap.py). */
+export interface BlockVerification {
+  levels?: VerificationLevel[];
+  trust?: TrustLevel;
+  image?: string;
+  commit?: string;
+  adapter?: string;
+  backend?: string;
+  notes?: string[];
+  example?: { inputs: Record<string, string>; expected: Record<string, string> } | null;
+  verified_at?: string;
+}
+
+/** Wrapping a built image as a verified block, or re-verifying one (Python: are_types/block.py WrapJob). */
+export interface WrapJob {
+  id: string;
+  mode: 'wrap' | 'verify';
+  image: string;
+  intake_job_id: string | null;
+  build_id: string | null;
+  block_id: string | null;
+  status: 'queued' | 'running' | 'done' | 'failed';
+  stage: 'queued' | 'inspecting' | 'writing' | 'verifying' | 'repairing' | 'registering' | 'done' | 'failed';
+  attempts: number;
+  backend: string;
+  trust: TrustLevel | null;
+  verification: BlockVerification | null;
+  log: { t: number; text: string }[];
+  error: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 // ─── Evidence ────────────────────────────────────────────────────────────────

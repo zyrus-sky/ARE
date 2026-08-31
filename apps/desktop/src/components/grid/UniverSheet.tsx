@@ -77,7 +77,6 @@ export const UniverSheet = forwardRef<UniverSheetHandle, UniverSheetProps>(funct
         const univer = new core.Univer({ theme: (design as any).defaultTheme, locale, locales: { [locale]: messages } });
         univer.registerPlugin(render.UniverRenderEnginePlugin);
         univer.registerPlugin(formulaEngine.UniverFormulaEnginePlugin);
-        // @ts-expect-error — Univer SDK type mismatch (upstream issue)
         univer.registerPlugin(ui.UniverUIPlugin, { container: containerRef.current!, footer: false });
         univer.registerPlugin(docs.UniverDocsPlugin, { hasScroll: false });
         univer.registerPlugin(docsUi.UniverDocsUIPlugin);

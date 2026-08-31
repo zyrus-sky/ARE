@@ -71,7 +71,7 @@ function App() {
           <BIAuthoringCanvas onBack={() => setActivePage('bi_home')} initialChartType={authoring?.chartType} initialSheetId={authoring?.sheetId}
             onSaveToCanvas={meta => openInCanvas({ name: `${meta.title} pipeline`, sheet: meta })} />
         )}
-        {activePage === 'library' && <LibraryPage onNavigate={navigate} initialJobId={focus.paper} />}
+        {activePage === 'library' && <LibraryPage onNavigate={navigate} initialJobId={focus.paper} onOpenInCanvas={openInCanvas} />}
         {activePage === 'plugins' && <PluginManager onNavigate={navigate} />}
         {activePage === 'grid' && (
           <div style={{ width: '100%', height: '100%', position: 'relative' }}>

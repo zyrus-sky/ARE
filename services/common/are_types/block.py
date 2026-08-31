@@ -64,6 +64,27 @@ class BlockManifest(BaseModel):
     method_card: str | None = None
 
 
+class WrapJob(BaseModel):
+    """Wrapping a built image as a verified block (S4-S6, services/blocks/wrap.py), or re-verifying one."""
+
+    id: str
+    mode: Literal["wrap", "verify"] = "wrap"
+    image: str
+    intake_job_id: str | None = None
+    build_id: str | None = None
+    block_id: str | None = None
+    status: Literal["queued", "running", "done", "failed"] = "queued"
+    stage: Literal["queued", "inspecting", "writing", "verifying", "repairing", "registering", "done", "failed"] = "queued"
+    attempts: int = 0
+    backend: str = ""
+    trust: str | None = None
+    verification: dict[str, Any] | None = None
+    log: list[dict[str, Any]] = Field(default_factory=list)
+    error: str | None = None
+    created_at: str
+    updated_at: str
+
+
 class BuildJob(BaseModel):
     """A sandboxed S3 build of an intake job's repository (services/blocks/jobs.py)."""
 
