@@ -1,0 +1,52 @@
+{
+ "id": "biomedclip",
+ "description": "BiomedCLIP (Microsoft): a vision-language model pretrained on 15 million figure-caption pairs from PubMed Central, for zero-shot labelling of medical images.",
+ "requirements": [
+  "torch",
+  "torchvision",
+  "open_clip_torch",
+  "transformers",
+  "pillow",
+  "pandas",
+  "pyarrow"
+ ],
+ "imports": [
+  "torch",
+  "open_clip",
+  "transformers",
+  "PIL",
+  "pandas",
+  "pyarrow"
+ ],
+ "assets": [
+  {
+   "hf": "microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224",
+   "to": "models/biomedclip",
+   "files": [
+    "open_clip_config.json",
+    "open_clip_pytorch_model.bin",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "vocab.txt"
+   ]
+  },
+  {
+   "hf": "microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract",
+   "to": "models/biomedbert",
+   "files": [
+    "config.json",
+    "tokenizer_config.json",
+    "vocab.txt"
+   ]
+  }
+ ],
+ "models": [
+  {
+   "name": "BiomedCLIP-PubMedBERT_256-vit_base_patch16_224",
+   "source": "huggingface.co/microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224 (Zhang et al., NEJM AI 2025)",
+   "license": "MIT",
+   "notes": "Research use; the model card asks that it is not used for clinical decisions."
+  }
+ ]
+}

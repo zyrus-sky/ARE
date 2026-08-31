@@ -1,0 +1,19 @@
+{
+ "description": "60% vs 40%, alpha 0.05 two-sided, power 0.8: 97 per group",
+ "inputs": {},
+ "params": {
+  "design": "two_proportions",
+  "p1": 0.6,
+  "p2": 0.4
+ },
+ "expected": {
+  "result": {
+   "file": "expected.csv",
+   "key": "quantity",
+   "columns": [
+    "value"
+   ],
+   "rtol": 0
+  }
+ }
+}

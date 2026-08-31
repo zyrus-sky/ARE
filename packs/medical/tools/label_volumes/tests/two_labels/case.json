@@ -1,0 +1,24 @@
+{
+ "description": "Label 1: 125 voxels of 8 mm\u00b3 = 1 mL, mean 100; label 2: 1000 voxels = 8 mL, mean 50",
+ "inputs": {
+  "labels": "labels",
+  "images": "images"
+ },
+ "params": {
+  "label_names": "1=liver\n2=spleen"
+ },
+ "expected": {
+  "volumes": {
+   "file": "expected.csv",
+   "key": "label",
+   "columns": [
+    "name",
+    "voxels",
+    "volume_ml",
+    "mean_intensity",
+    "sd_intensity"
+   ],
+   "rtol": 1e-06
+  }
+ }
+}

@@ -1,0 +1,157 @@
+{
+ "id": "core.predict_target",
+ "name": "Predict an outcome",
+ "description": "Trains a model (random forest by default) to predict a column from others; reports held-out metrics and which features matter.",
+ "category": "Machine learning",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "target",
+   "label": "Column to predict",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "train",
+     "param": "target"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "features",
+   "label": "Predictor columns",
+   "kind": "columns",
+   "targets": [
+    {
+     "node": "train",
+     "param": "features"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "task",
+   "label": "Task",
+   "kind": "select",
+   "targets": [
+    {
+     "node": "train",
+     "param": "task"
+    }
+   ],
+   "default": "classification",
+   "choices": [
+    "classification",
+    "regression"
+   ]
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Data",
+     "params": {}
+    }
+   },
+   {
+    "id": "train",
+    "type": "train_model",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Train",
+     "params": {}
+    }
+   },
+   {
+    "id": "imp",
+    "type": "chart",
+    "position": {
+     "x": 660,
+     "y": -60
+    },
+    "data": {
+     "label": "Feature importance",
+     "params": {
+      "mark": "bar",
+      "x": "feature",
+      "y": [
+       "importance"
+      ],
+      "agg": "sum",
+      "title": "Feature importance"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Prediction model",
+      "headings": "Feature importance\nHeld-out metrics"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_train_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "train",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_train_importance_imp_in",
+    "source": "train",
+    "sourceHandle": "importance",
+    "target": "imp",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_imp_chart_report_a",
+    "source": "imp",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_train_metrics_report_b",
+    "source": "train",
+    "sourceHandle": "metrics",
+    "target": "report",
+    "targetHandle": "b"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "train"
+ ],
+ "references": []
+}

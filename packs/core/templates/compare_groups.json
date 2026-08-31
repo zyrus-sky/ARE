@@ -1,0 +1,195 @@
+{
+ "id": "core.compare_groups",
+ "name": "Compare groups",
+ "description": "Average and count of a measure per group as a bar chart, with the right significance test (Welch t-test, Mann-Whitney, ANOVA or Kruskal-Wallis).",
+ "category": "Statistics",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "group",
+   "label": "Group column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "agg",
+     "param": "group_by",
+     "as_list": true
+    },
+    {
+     "node": "test",
+     "param": "group"
+    },
+    {
+     "node": "bar",
+     "param": "x"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "measure",
+   "label": "Measure column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "test",
+     "param": "value"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "test",
+   "label": "Test",
+   "kind": "select",
+   "targets": [
+    {
+     "node": "test",
+     "param": "test"
+    }
+   ],
+   "default": "welch_t_test",
+   "choices": [
+    "welch_t_test",
+    "t_test",
+    "mann_whitney",
+    "anova",
+    "kruskal"
+   ]
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 80
+    },
+    "data": {
+     "label": "Data",
+     "params": {}
+    }
+   },
+   {
+    "id": "agg",
+    "type": "aggregate",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Per group",
+     "params": {
+      "aggregations": [
+       {
+        "fn": "count",
+        "field": null,
+        "alias": "n"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "test",
+    "type": "hypothesis_test",
+    "position": {
+     "x": 330,
+     "y": 220
+    },
+    "data": {
+     "label": "Significance test",
+     "params": {}
+    }
+   },
+   {
+    "id": "bar",
+    "type": "chart",
+    "position": {
+     "x": 660,
+     "y": 0
+    },
+    "data": {
+     "label": "Chart",
+     "params": {
+      "mark": "bar",
+      "y": [
+       "n"
+      ],
+      "agg": "sum",
+      "title": "Group sizes"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 80
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Group comparison",
+      "headings": "Group sizes\nSignificance test"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_agg_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "agg",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_data_out_test_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "test",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_agg_out_bar_in",
+    "source": "agg",
+    "sourceHandle": "out",
+    "target": "bar",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_bar_chart_report_a",
+    "source": "bar",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_test_out_report_b",
+    "source": "test",
+    "sourceHandle": "out",
+    "target": "report",
+    "targetHandle": "b"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "test"
+ ],
+ "references": []
+}

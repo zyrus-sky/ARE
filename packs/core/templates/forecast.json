@@ -1,0 +1,180 @@
+{
+ "id": "core.forecast",
+ "name": "Forecast a time series",
+ "description": "Fits exponential smoothing to a measure over time and forecasts ahead, with a line chart.",
+ "category": "Time series",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "time",
+   "label": "Date/time column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "fc",
+     "param": "time"
+    },
+    {
+     "node": "line",
+     "param": "x"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "value",
+   "label": "Value column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "fc",
+     "param": "value"
+    },
+    {
+     "node": "line",
+     "param": "y",
+     "as_list": true
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "frequency",
+   "label": "Frequency",
+   "kind": "select",
+   "targets": [
+    {
+     "node": "fc",
+     "param": "frequency"
+    }
+   ],
+   "default": "D",
+   "choices": [
+    "h",
+    "D",
+    "W",
+    "MS",
+    "QS",
+    "YS"
+   ]
+  },
+  {
+   "key": "horizon",
+   "label": "Periods to forecast",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "fc",
+     "param": "horizon"
+    }
+   ],
+   "default": 12
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Data",
+     "params": {}
+    }
+   },
+   {
+    "id": "fc",
+    "type": "time_series",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Forecast",
+     "params": {
+      "operation": "forecast"
+     }
+    }
+   },
+   {
+    "id": "line",
+    "type": "chart",
+    "position": {
+     "x": 660,
+     "y": 0
+    },
+    "data": {
+     "label": "Chart",
+     "params": {
+      "mark": "line",
+      "agg": "none",
+      "title": "Forecast"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Forecast",
+      "headings": "Forecast\nValues"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_fc_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "fc",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_fc_out_line_in",
+    "source": "fc",
+    "sourceHandle": "out",
+    "target": "line",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_line_chart_report_a",
+    "source": "line",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_fc_out_report_b",
+    "source": "fc",
+    "sourceHandle": "out",
+    "target": "report",
+    "targetHandle": "b"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "line"
+ ],
+ "references": []
+}

@@ -161,3 +161,45 @@ should include the date, context, decision, and rationale.
 **Decision:** A block is the built image plus `are_block.py`. ARE runs `python /in/.are/are_block.py` through the existing `run_in_block` (no network, read-only root, `/in` read-only, `/out` writable), staging the adapter, `params.json` and the inputs under `/in`. File layout per port: tables as `<port>.parquet` and `.csv`, file types as a folder `<port>/`, JSON as `<port>.json` (`services/blocks/adapter.py`). The model writes the adapter from the Method Card and the real repository (tree, README, entry files, weights listing, packages, all read inside the sandbox). The host checks it, then verifies it: L0 runs a synthetic input of each declared type and checks the outputs are not degenerate; L1 runs the repository's own example from the image and passes only against a shipped expected output. Failures go back to the model with the sandbox output, at most twice. Registered blocks live in `data/blocks/registry/<id>/`. They appear on the Canvas as "Paper blocks" nodes with typed ports (new `files` port type with a data type), parameters with evidence, and a trust badge. The cache key includes the adapter hash and the image. A hand edit marks the block "modified" until it is verified again.
 **Rationale:** Editing an adapter takes seconds and never touches an image or the sandbox code. The run policy that already passes the security tests applies unchanged. The first real block, Segment Anything (arXiv 2304.02643), was wrapped by agy in one attempt. The adapter calls the repo's own `SamAutomaticMaskGenerator`, exposes five parameters with `file:line` evidence, and outputs instance label maps plus a per-object table. L0 passed in 210 s and L1 ran on the repo's `dog.jpg`. On the Canvas, folder → SAM → statistics took 63 s on CPU and produced 29 objects.
 **Ref:** `services/blocks/{adapter,verify,wrap,registry}.py`, `services/flow/nodes_blocks.py`, `apps/desktop/src/components/library/BlocksPanel.tsx`
+
+## DECISION-016: Domain packs: sandboxed tools on ARE-owned runtimes, trusted by golden tests
+
+**Date:** 2026-10-02
+**Context:** The user asked for a library of verified Python/R tools and domain packs (tools, instructions, data and fine-tuned models) that the agent can use and adapt, starting with a medical pack (implementation_plan.md §13).
+**Decision:**
+- A pack is a folder (`packs/<id>/`) with `pack.json`, runtimes, tools, templates, a playbook and knowledge files.
+- **Tools** are scripts with typed ports and parameters. They run with the paper-block adapter contract in the unchanged run sandbox, on a runtime image named in their manifest.
+- **Runtimes** are ARE-owned images: a requirements list, the model files and a `main.py` that names what the smoke test must import.
+  - They are built by the existing hardened builder; a subclass replaces only `fetch_source` (allowlisting proxy, CPU torch, pickle scan and smoke import all still apply).
+  - Model files are downloaded on the host from their official source with sha256 recorded, and are never executed there. This is needed because the weight fetcher inside the sandbox accepts weight extensions only, while models also need tokenizers, configs and zipped weights.
+- **Trust** comes from golden tests whose expected values are independent of the tool:
+  - published results: the Freireich remission trial (log-rank 16.79), Shrout & Fleiss ICCs, metafor's BCG meta-analysis;
+  - independent calculations: statsmodels' Cox model and Wilson intervals, explicit DeLong components;
+  - for models, the authors' own reference outputs (TotalSegmentator's example segmentation, BiomedCLIP's example images).
+
+  A tool's trust is "tested" only for the exact tool and runtime version that passed.
+- Every tool is a Canvas node in its pack's category. Ask sees only tools whose runtime is built, and gets the playbook of the pack a question is about.
+- Templates are ready-made graphs with declared inputs.
+- Gated models (MedGemma, BiomedParse) are listed but never fetched, because ARE never passes tokens into a sandbox.
+
+Three things are not done here; each is a change at a trust boundary and goes to approval:
+- installing third-party packs from a zip or GitHub (needs `packages/plugin-sdk/validator.py` to accept `kind: "pack"`);
+- an R runtime (the builder installs pip packages only);
+- a writable `/dev/shm` in the run sandbox on Podman (Python multiprocessing, which nnU-Net/TotalSegmentator needs).
+
+**Rationale:** Running pack code in the run sandbox means a third-party or agent-modified tool can never reach the network or the host. Building runtimes through the same builder keeps one hardened path for every image. Golden tests with known answers are what "full proof and verified" can mean in practice, and the first real run caught three tool bugs (pingouin 0.7 labels, a lifelines attribute, split sub-word entities) before any user saw them.
+**Ref:** `services/packs/`, `services/flow/nodes_tools.py`, `packs/medical/`, `packs/core/`, `apps/desktop/src/components/packs/`
+
+## DECISION-017: Simulation is fitted to real data and reports its own fidelity
+
+**Date:** 2026-10-02
+**Context:** The user asked for simulation inferred from real-world data (social media, satellite) rather than parameters typed in (§14).
+**Decision:** New Canvas nodes each learn from a real table or series and report how well they reproduce real data:
+- **Fit distributions:** maximum likelihood with AIC ranking. It feeds Monte Carlo through a new optional input.
+- **Synthetic copy of a table:** a Gaussian copula with empirical marginals, plus fidelity (KS, total variation, correlation error) and privacy (exact copies, distance to the closest real row versus real rows' own distances).
+- **Simulated futures of a series:** damped-trend exponential smoothing or a residual block bootstrap, with a backtest on held-out data and an optional shock.
+- **Spread of posts:** an exponential-kernel Hawkes process fitted by maximum likelihood, simulated by Ogata thinning with an intervention on the branching ratio, and checked with the time-rescaling theorem.
+- **Vegetation-index scenarios:** harmonic regression with a trend per region, with drought and degradation scenarios and a holdout RMSE.
+
+**Rationale:** A simulator that cannot show it reproduces observed data is a guess. Each node's tests generate data from known parameters and require the fit to recover them; for example the Hawkes test recovers a branching ratio of 0.6 within 0.08 and passes the time-rescaling check.
+**Ref:** `services/flow/nodes_sim.py`, `tests/flow/test_sim.py`

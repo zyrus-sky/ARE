@@ -1,4 +1,4 @@
-import { type LucideIcon, LayoutDashboard, GitBranch, Globe, BarChart3, Database, Telescope, Grid2x2, Layers, Puzzle, BookOpen } from 'lucide-react';
+import { type LucideIcon, LayoutDashboard, GitBranch, Globe, BarChart3, Database, Telescope, Grid2x2, Layers, Puzzle, BookOpen, Package } from 'lucide-react';
 import { useUserStore } from '../../stores/UserStore';
 
 export type AppPage =
@@ -10,7 +10,8 @@ export type AppPage =
   | 'dashboard'
   | 'data_sources'
   | 'library'
-  | 'plugins';
+  | 'plugins'
+  | 'packs';
 
 interface NavItem {
   page: AppPage;
@@ -28,6 +29,7 @@ const NAV_ITEMS: NavItem[] = [
   { page: 'dashboard',   icon: Layers,     label: 'Dashboard',  color: '#60a5fa' },
   { page: 'data_sources',icon: Database,   label: 'Data',       color: '#fbbf24' },
   { page: 'library',     icon: BookOpen,   label: 'Library',    color: '#f59e0b' },
+  { page: 'packs',       icon: Package,    label: 'Packs',      color: '#fb7185' },
   { page: 'plugins',     icon: Puzzle,     label: 'Plugins',    color: '#22d3ee' },
 ];
 

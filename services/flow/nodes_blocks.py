@@ -117,6 +117,38 @@ def files_table(ctx: Ctx, i, p):
     return {"out": ctx.write_df(pd.DataFrame(rows))}
 
 
+@node("files_from_table", "Files from table", "Transform",
+      "Collects the files whose paths are listed in a table column (e.g. a dataset of image paths) into a folder output, "
+      "for paper blocks and file tools.", icon="🗂",
+      inputs=[Port("in", "Table")], outputs=[Port("out", "Files", "files")],
+      params=[Param("path", "Path column", "column", None, required=True),
+              Param("base_folder", "Base folder for relative paths", "string", ""),
+              Param("data_type", "Data type", "select", "Image2D", options=FILE_TYPES)])
+def files_from_table(ctx: Ctx, i, p):
+    col = ctx.require_columns(i["in"], p.get("path"))[0]
+    base = Path(str(p.get("base_folder") or "")).expanduser()
+    dest = ctx.out_dir / "files"
+    dest.mkdir(parents=True, exist_ok=True)
+    missing, used = [], set()
+    for raw in ctx.df(i["in"])[col].dropna().astype(str):
+        src = Path(raw).expanduser()
+        src = src if src.is_absolute() or not str(base) else base / src
+        if not src.is_file():
+            missing.append(raw)
+            continue
+        name, k = src.name, 1
+        while name in used:                 # same file name in different folders
+            name, k = f"{src.stem}_{k}{src.suffix}", k + 1
+        used.add(name)
+        shutil.copy2(src, dest / name)
+        ctx.check()
+    if not used:
+        raise NodeError(f"none of the listed files exist (first: {missing[0] if missing else 'no paths'})")
+    if missing:
+        ctx.log(f"{len(missing)} listed file(s) not found, e.g. {missing[0]}")
+    return {"out": ctx.files_artifact(dest, p.get("data_type"))}
+
+
 # ─── registered paper blocks ──────────────────────────────────────────────────
 
 def _port(p, data_type: str) -> Port:

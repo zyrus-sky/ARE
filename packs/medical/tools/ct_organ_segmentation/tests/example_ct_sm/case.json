@@ -1,0 +1,27 @@
+{
+ "description": "TotalSegmentator's own example CT: output must match the authors' fast-model reference",
+ "inputs": {
+  "scans": "scans"
+ },
+ "params": {},
+ "expected": {
+  "masks": {
+   "count": 1,
+   "nifti_dice": {
+    "file": "example_seg_fast.nii.gz",
+    "min_mean": 0.95
+   }
+  },
+  "label_names": {
+   "min_rows": 100,
+   "contains": {
+    "name": [
+     "liver",
+     "spleen",
+     "kidney_left"
+    ]
+   }
+  }
+ },
+ "source": "https://raw.githubusercontent.com/wasserth/TotalSegmentator/master/tests/reference_files/example_ct_sm.nii.gz; https://raw.githubusercontent.com/wasserth/TotalSegmentator/master/tests/reference_files/example_seg_fast.nii.gz"
+}

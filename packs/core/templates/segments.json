@@ -1,0 +1,109 @@
+{
+ "id": "core.segments",
+ "name": "Find natural segments",
+ "description": "k-means clustering on the columns you choose, with each segment's averages and size.",
+ "category": "Machine learning",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "columns",
+   "label": "Numeric columns",
+   "kind": "columns",
+   "targets": [
+    {
+     "node": "cl",
+     "param": "columns"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "k",
+   "label": "Number of segments",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "cl",
+     "param": "k"
+    }
+   ],
+   "default": 3
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Data",
+     "params": {}
+    }
+   },
+   {
+    "id": "cl",
+    "type": "clustering",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Clusters",
+     "params": {
+      "method": "kmeans"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 660,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Segments",
+      "headings": "Segment profiles"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_cl_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "cl",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_cl_summary_report_a",
+    "source": "cl",
+    "sourceHandle": "summary",
+    "target": "report",
+    "targetHandle": "a"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "cl"
+ ],
+ "references": []
+}

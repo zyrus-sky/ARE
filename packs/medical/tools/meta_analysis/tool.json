@@ -1,0 +1,29 @@
+{
+  "id": "meta_analysis",
+  "name": "Meta-analysis",
+  "description": "Pools study results with fixed-effect (inverse variance) and random-effects (DerSimonian-Laird or REML) models: pooled estimate with CI, heterogeneity (Q, I², tau²), the prediction interval, and per-study weights for a forest plot. Takes effect sizes with standard errors, or event counts (risk ratio, odds ratio or risk difference).",
+  "runtime": "medical-core",
+  "inputs": [{"name": "studies", "type": "Table", "doc": "One row per study"}],
+  "outputs": [
+    {"name": "forest", "type": "Table", "doc": "study, effect, ci_lower, ci_upper, weight_fixed, weight_random (log scale for RR/OR), plus exp() columns"},
+    {"name": "pooled", "type": "Table", "doc": "model, estimate, se, ci, z, p, tau2, I2, Q, prediction interval"}
+  ],
+  "params": [
+    {"name": "study", "type": "column", "label": "Study name", "port": "studies", "required": true},
+    {"name": "input", "type": "enum", "label": "Data", "default": "effects", "choices": ["effects", "counts"]},
+    {"name": "effect", "type": "column", "label": "Effect size (effects)", "port": "studies", "doc": "e.g. log odds ratio or mean difference"},
+    {"name": "se", "type": "column", "label": "Standard error (effects)", "port": "studies"},
+    {"name": "events_treatment", "type": "column", "label": "Events, treatment (counts)", "port": "studies"},
+    {"name": "n_treatment", "type": "column", "label": "Total, treatment (counts)", "port": "studies"},
+    {"name": "events_control", "type": "column", "label": "Events, control (counts)", "port": "studies"},
+    {"name": "n_control", "type": "column", "label": "Total, control (counts)", "port": "studies"},
+    {"name": "measure", "type": "enum", "label": "Measure (counts)", "default": "RR", "choices": ["RR", "OR", "RD"]},
+    {"name": "tau_method", "type": "enum", "label": "Random-effects estimator", "default": "DL", "choices": ["DL", "REML"]}
+  ],
+  "references": [
+    {"text": "DerSimonian R, Laird N. Meta-analysis in clinical trials. Control Clin Trials. 1986;7:177-188.", "url": "https://doi.org/10.1016/0197-2456(86)90046-2"},
+    {"text": "Higgins JPT, Thompson SG. Quantifying heterogeneity in a meta-analysis. Stat Med. 2002;21:1539-1558.", "url": "https://doi.org/10.1002/sim.1186"},
+    {"text": "Viechtbauer W. Conducting meta-analyses in R with the metafor package. J Stat Softw. 2010;36(3).", "url": "https://doi.org/10.18637/jss.v036.i03"}
+  ],
+  "tags": ["meta-analysis", "systematic review", "forest plot", "heterogeneity"]
+}

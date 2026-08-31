@@ -1,0 +1,71 @@
+{
+  "id": "slice_preview",
+  "name": "Slice previews",
+  "description": "PNG previews of 3D scans: the middle axial, coronal and sagittal slices (or an axial montage), windowed for CT (soft tissue, lung, bone, brain) or by percentiles, with segmentation masks drawn as coloured overlays.",
+  "runtime": "medical-core",
+  "inputs": [
+    {
+      "name": "volumes",
+      "type": "Volume",
+      "doc": "Scans (.nii / .nii.gz)"
+    },
+    {
+      "name": "masks",
+      "type": "LabelMap",
+      "doc": "Optional: label maps matched by file name",
+      "optional": true
+    }
+  ],
+  "outputs": [
+    {
+      "name": "previews",
+      "type": "Image2D",
+      "doc": "PNG images"
+    }
+  ],
+  "params": [
+    {
+      "name": "window",
+      "type": "enum",
+      "label": "Window",
+      "default": "auto",
+      "choices": [
+        "auto",
+        "soft_tissue",
+        "lung",
+        "bone",
+        "brain"
+      ]
+    },
+    {
+      "name": "layout",
+      "type": "enum",
+      "label": "Layout",
+      "default": "three_planes",
+      "choices": [
+        "three_planes",
+        "axial_montage"
+      ]
+    },
+    {
+      "name": "opacity",
+      "type": "float",
+      "label": "Mask opacity",
+      "default": 0.45,
+      "min": 0,
+      "max": 1
+    }
+  ],
+  "references": [
+    {
+      "text": "Brett M, Markiewicz CJ, Hanke M, et al. nibabel: access a cacophony of neuro-imaging file formats (software). Zenodo.",
+      "url": "https://doi.org/10.5281/zenodo.591597"
+    }
+  ],
+  "tags": [
+    "imaging",
+    "visualisation",
+    "qa",
+    "converter"
+  ]
+}

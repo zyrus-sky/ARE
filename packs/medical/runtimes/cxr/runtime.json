@@ -1,0 +1,13 @@
+{
+  "id": "cxr",
+  "description": "TorchXRayVision: chest X-ray classifiers pretrained on public datasets (CPU).",
+  "requirements": ["torch", "torchvision", "torchxrayvision", "scikit-image", "pillow", "pandas", "pyarrow"],
+  "imports": ["torch", "torchvision", "torchxrayvision", "skimage", "PIL", "pandas", "pyarrow"],
+  "assets": [
+    {"url": "https://github.com/mlmed/torchxrayvision/releases/download/v1/nih-pc-chex-mimic_ch-google-openi-kaggle-densenet121-d121-tw-lr001-rot45-tr15-sc15-seed0-best.pt", "to": "models/txv"}
+  ],
+  "models": [
+    {"name": "TorchXRayVision densenet121-res224-all", "source": "github.com/mlmed/torchxrayvision (Cohen et al., MIDL 2022)", "license": "Apache-2.0",
+     "notes": "DenseNet-121 trained on NIH, PadChest, CheXpert, MIMIC-CXR, Google, OpenI, Kaggle and RSNA images; 18 findings. Outputs are uncalibrated scores, not diagnoses."}
+  ]
+}

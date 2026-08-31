@@ -11,6 +11,8 @@ import { FlowEditor, type IncomingPipeline } from './components/flow/FlowEditor'
 import { PluginManager } from './components/plugins/PluginManager';
 import { LibraryPage } from './components/library/LibraryPage';
 import { UserProfilePanel } from './components/user/UserProfilePanel';
+import { PacksPage } from './components/packs/PacksPage';
+import { TemplatesDialog } from './components/packs/TemplatesDialog';
 import './index.css';
 
 /**
@@ -27,6 +29,7 @@ function App() {
   const [incomingPipeline, setIncomingPipeline] = useState<IncomingPipeline | null>(null);
   const [canvasMounted, setCanvasMounted] = useState(false);
   const [askSessionId, setAskSessionId] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<{ id?: string } | null>(null);   // the Templates dialog, open on a template
   // Which item a page opens on when it is reached from Home (cleared when the rail is used)
   const [focus, setFocus] = useState<{ dataset?: string; dashboard?: string; paper?: string }>({});
   if (activePage === 'canvas' && !canvasMounted) setCanvasMounted(true);   // adjust state during render, no extra effect pass
@@ -61,7 +64,8 @@ function App() {
       <AppNavRail activePage={activePage} onNavigate={navigate} />
       <div style={{ flex: 1, height: '100%', position: 'relative', overflow: 'hidden', minWidth: 0 }}>
         {activePage === 'bi_home' && (
-          <HomePage sessionId={askSessionId} onSessionChange={setAskSessionId} onNavigate={navigate} onOpenItem={openItem} onOpenInCanvas={openInCanvas} />
+          <HomePage sessionId={askSessionId} onSessionChange={setAskSessionId} onNavigate={navigate} onOpenItem={openItem} onOpenInCanvas={openInCanvas}
+            onOpenTemplates={id => setTemplates({ id })} />
         )}
         {activePage === 'globe' && (
           <GlobeVisualization onOpenAuthoring={() => setActivePage('bi_authoring')} onBackHome={() => setActivePage('bi_home')}
@@ -73,6 +77,7 @@ function App() {
         )}
         {activePage === 'library' && <LibraryPage onNavigate={navigate} initialJobId={focus.paper} onOpenInCanvas={openInCanvas} />}
         {activePage === 'plugins' && <PluginManager onNavigate={navigate} />}
+        {activePage === 'packs' && <PacksPage onUseTemplate={id => setTemplates({ id })} />}
         {activePage === 'grid' && (
           <div style={{ width: '100%', height: '100%', position: 'relative' }}>
             <DataGridPanel open datasetRef={gridDatasetRef} datasetLabel={gridLabel} onClose={() => setActivePage('data_sources')} />
@@ -92,10 +97,11 @@ function App() {
         {canvasMounted && (
           // visibility (not display:none) keeps the canvas sized, so React Flow never sees a 0×0 container
           <div style={{ visibility: activePage === 'canvas' ? 'visible' : 'hidden', position: 'absolute', inset: 0 }} aria-hidden={activePage !== 'canvas'}>
-            <FlowEditor incoming={incomingPipeline} onIncomingConsumed={() => setIncomingPipeline(null)} />
+            <FlowEditor incoming={incomingPipeline} onIncomingConsumed={() => setIncomingPipeline(null)} onOpenTemplates={() => setTemplates({})} />
           </div>
         )}
       </div>
+      {templates && <TemplatesDialog initialId={templates.id} onClose={() => setTemplates(null)} onOpen={openInCanvas} onOpenPacks={() => navigate('packs')} />}
       <UserProfilePanel />
     </div>
   );

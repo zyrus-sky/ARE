@@ -1,0 +1,30 @@
+{
+ "description": "Six 16x16 CT slices 2.5 mm apart become one volume; the 1-slice scout is skipped; no patient name in the output",
+ "inputs": {
+  "dicom": "dicom"
+ },
+ "params": {},
+ "expected": {
+  "volumes": {
+   "count": 1
+  },
+  "series": {
+   "file": "expected.csv",
+   "key": "series_number",
+   "columns": [
+    "modality",
+    "slices",
+    "rows",
+    "columns",
+    "spacing_mm"
+   ],
+   "not_contains": {
+    "file": [
+     "Synthetic^",
+     "Test"
+    ]
+   },
+   "rows": 1
+  }
+ }
+}

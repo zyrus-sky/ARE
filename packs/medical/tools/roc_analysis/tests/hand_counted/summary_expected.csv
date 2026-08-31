@@ -1,0 +1,2 @@
+auc,auc_se,youden_threshold,sensitivity_at_threshold,specificity_at_threshold,n_diseased,n_healthy
+0.9,0.09545214042184236,0.4,1.0,0.6666666666666666,5,6

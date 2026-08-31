@@ -1,0 +1,123 @@
+diff --git a/services/sandbox/container/builder.py b/services/sandbox/container/builder.py
+index 6bf242a..c36e5d8 100644
+--- a/services/sandbox/container/builder.py
++++ b/services/sandbox/container/builder.py
+@@ -117,6 +117,7 @@ class BuildResult:
+     weights: dict = field(default_factory=dict)
+     scan: dict = field(default_factory=dict)
+     smoke: dict = field(default_factory=dict)  # {"modules": [...], "failed": {module: error}, "status": run status}
++    skipped_imports: list = field(default_factory=list)  # imported modules that cannot be installed here
+     notes: list[str] = field(default_factory=list)
+     duration_s: float = 0.0
+ 
+@@ -530,9 +531,11 @@ class ContainerBuilder:
+         if not missing:
+             return imports
+         reqs, unavailable = to_requirements(missing)
++        result.skipped_imports += unavailable
+         if reqs:
+             log.info("installing %d package(s) inferred from imports: %s", len(reqs), ", ".join(reqs))
+             installed, failed = self._install_inferred(container, reqs, gpu)
++            result.skipped_imports += [m for m in missing if to_requirements([m])[0][:1] and to_requirements([m])[0][0] in failed]
+             if installed:
+                 result.env_spec = f"{env.kind}+imports"
+                 result.notes.append("dependencies inferred from imports (the repository does not declare them): "
+@@ -725,7 +728,8 @@ class ContainerBuilder:
+                     return result
+                 result.notes += [line[6:].strip() for line in install_log.splitlines() if line.startswith("[ARE] ")]
+                 imports = self._infer_dependencies(builder, src, env, req.gpu, result)
+-                smoke_modules = [*imports.packages, *core_modules(imports)]
++                # modules that could not be installed (optional desktop plugins, CUDA-only) are reported, not smoke-tested
++                smoke_modules = [m for m in (*imports.packages, *core_modules(imports)) if m not in result.skipped_imports]
+                 if smoke_modules:
+                     still = self._settle_imports(builder, smoke_modules, set(imports.counts), req.gpu, result)
+                     if still and missing_system_libraries(still) and base.endswith("-slim"):
+diff --git a/services/sandbox/container/deps.py b/services/sandbox/container/deps.py
+index 813e273..d51f22d 100644
+--- a/services/sandbox/container/deps.py
++++ b/services/sandbox/container/deps.py
+@@ -47,6 +47,7 @@ IMPORT_TO_PYPI: dict[str, str | None] = {
+     "torch": "torch", "torchvision": "torchvision", "torchaudio": "torchaudio", "tqdm": "tqdm", "requests": "requests",
+     "deepforest": "deepforest", "segment_anything": "segment-anything", "IPython": "ipython", "ipywidgets": "ipywidgets",
+     "jupyter": None, "google": None, "setuptools": None, "pkg_resources": None, "distutils": None,
++    "qgis": None, "arcpy": None,   # desktop GIS applications, not installable from PyPI (optional plugins in GIS repos)
+ }
+ # Development-only tools that should never be installed into a block just because a script imports them
+ DEV_ONLY = {"pytest", "flake8", "black", "isort", "mypy", "pylint", "sphinx", "setuptools", "pip", "wheel"}
+diff --git a/services/sandbox/container/policy.py b/services/sandbox/container/policy.py
+index 3fc592f..b16f31b 100644
+--- a/services/sandbox/container/policy.py
++++ b/services/sandbox/container/policy.py
+@@ -55,6 +55,7 @@ class Limits:
+     pids: int = 256
+     timeout_s: float = 600.0
+     tmpfs_size: str = "1g"
++    shm_size: str = "256m"         # /dev/shm: POSIX semaphores and shared memory (Python multiprocessing, PyTorch loaders)
+ 
+ 
+ BUILD_LIMITS = Limits(memory="6g", cpus="4", pids=2048, timeout_s=1800.0, tmpfs_size="2g")
+@@ -103,6 +104,10 @@ def run_args(spec: RunSpec, engine: str = "docker") -> list[str]:
+         # Podman otherwise adds writable tmpfs mounts on /run, /var/tmp and /dev/shm to read-only containers
+         *(["--read-only-tmpfs=false"] if engine == "podman" else []),
+         "--tmpfs", f"/tmp:rw,nosuid,nodev,size={spec.limits.tmpfs_size}",
++        # Docker keeps a writable /dev/shm on read-only containers; Podman's --read-only-tmpfs=false removes it, which
++        # breaks multiprocessing (semaphores live there). Give both the same bounded, noexec /dev/shm.
++        *(["--tmpfs", f"/dev/shm:rw,nosuid,nodev,noexec,size={spec.limits.shm_size}"] if engine == "podman"
++          else ["--shm-size", spec.limits.shm_size]),
+         "--cap-drop", "ALL",
+         "--security-opt", "no-new-privileges",
+         "--pids-limit", str(spec.limits.pids),
+diff --git a/tests/sandbox-security/test_container_policy.py b/tests/sandbox-security/test_container_policy.py
+index dd7cb34..99d439d 100644
+--- a/tests/sandbox-security/test_container_policy.py
++++ b/tests/sandbox-security/test_container_policy.py
+@@ -27,6 +27,14 @@ def _flag(args, name):
+     return args[args.index(name) + 1]
+ 
+ 
++def test_run_gets_a_bounded_noexec_shm():
++    spec = policy.RunSpec(image="are-block/x:1", command=["python"], name="r")
++    podman, docker = policy.run_args(spec, engine="podman"), policy.run_args(spec, engine="docker")
++    shm = podman[podman.index("/dev/shm:rw,nosuid,nodev,noexec,size=256m") - 1]
++    assert shm == "--tmpfs" and podman.index("/dev/shm:rw,nosuid,nodev,noexec,size=256m") < podman.index("are-block/x:1")
++    assert docker[docker.index("--shm-size") + 1] == "256m" and not any(a.startswith("/dev/shm") for a in docker)
++
++
+ def test_podman_run_gets_no_implicit_writable_tmpfs():
+     spec = policy.RunSpec(image="are-block/x:1", command=["true"], name="are-run-1")
+     podman, docker = policy.run_args(spec, engine="podman"), policy.run_args(spec)
+diff --git a/tests/sandbox-security/test_container_tier.py b/tests/sandbox-security/test_container_tier.py
+index 82785f3..7d1cf56 100644
+--- a/tests/sandbox-security/test_container_tier.py
++++ b/tests/sandbox-security/test_container_tier.py
+@@ -81,6 +81,21 @@ def test_run_filesystem_is_read_only_except_out_and_tmp(docker, tmp_path):
+     assert not (tmp_path / "in" / "pwn").exists()
+ 
+ 
++def test_run_supports_multiprocessing_but_shm_is_noexec(docker, tmp_path):
++    code = (
++        "import multiprocessing as mp, os, subprocess\n"
++        "lock = mp.Lock(); lock.acquire(); lock.release()\n"
++        "with mp.Pool(2) as pool: print(sum(pool.map(abs, [-1, -2, 3])))\n"
++        "open('/dev/shm/x.sh', 'w').write('#!/bin/sh\\necho RAN')\n"
++        "os.chmod('/dev/shm/x.sh', 0o755)\n"
++        "try:\n    print(subprocess.run(['/dev/shm/x.sh'], capture_output=True, text=True).stdout.strip() or 'noexec')\n"
++        "except PermissionError: print('noexec')\n"
++    )
++    r = _run(docker, code, tmp_path)
++    assert r.status == "ok", r.stderr
++    assert r.stdout.split() == ["6", "noexec"]
++
++
+ def test_run_is_unprivileged_with_no_capabilities(docker, tmp_path):
+     code = (
+         "import os\n"
+@@ -104,7 +119,7 @@ def test_run_sees_no_host_environment(docker, tmp_path, monkeypatch):
+ def test_run_only_expected_mounts(docker, tmp_path):
+     r = _run(docker, "print('\\n'.join(l.split()[1] + ' ' + l.split()[3].split(',')[0] for l in open('/proc/mounts')))", tmp_path)
+     opts = dict(line.split() for line in r.stdout.splitlines())
+-    expected = {"/", "/in", "/out", "/tmp", "/etc/hosts", "/etc/hostname", "/etc/resolv.conf"}
++    expected = {"/", "/in", "/out", "/tmp", "/etc/hosts", "/etc/hostname", "/etc/resolv.conf", "/dev/shm"}
+     if docker.engine == "podman":
+         # Podman's metadata (empty for unprivileged containers) and the machine's default mounts.conf entry
+         # (public Red Hat subscription config and CA certificates), both read-only

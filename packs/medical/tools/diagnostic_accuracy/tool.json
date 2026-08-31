@@ -1,0 +1,25 @@
+{
+  "id": "diagnostic_accuracy",
+  "name": "Diagnostic accuracy (2x2)",
+  "description": "Sensitivity, specificity, predictive values, accuracy and prevalence with Wilson score intervals, likelihood ratios with log-method intervals and the diagnostic odds ratio, from a binary test (or a score cut at a threshold) against a reference standard. Follows the STARD 2015 reporting items.",
+  "runtime": "medical-core",
+  "inputs": [{"name": "data", "type": "Table", "doc": "One row per subject"}],
+  "outputs": [
+    {"name": "metrics", "type": "Table", "doc": "metric, value, ci_lower, ci_upper"},
+    {"name": "confusion", "type": "Table", "doc": "The 2x2 table: TP, FP, FN, TN"}
+  ],
+  "params": [
+    {"name": "truth", "type": "column", "label": "Reference standard (disease)", "port": "data", "required": true},
+    {"name": "positive", "type": "string", "label": "Value meaning 'diseased'", "default": ""},
+    {"name": "test", "type": "column", "label": "Index test result or score", "port": "data", "required": true},
+    {"name": "test_positive", "type": "string", "label": "Value meaning 'test positive'", "default": "", "doc": "For a two-label test column"},
+    {"name": "threshold", "type": "float", "label": "Score threshold", "doc": "Optional: score >= threshold counts as test positive"},
+    {"name": "confidence", "type": "float", "label": "Confidence level", "default": 0.95, "min": 0.5, "max": 0.999}
+  ],
+  "references": [
+    {"text": "Bossuyt PM, Reitsma JB, Bruns DE, et al. STARD 2015: an updated list of essential items for reporting diagnostic accuracy studies. BMJ. 2015;351:h5527.", "url": "https://doi.org/10.1136/bmj.h5527"},
+    {"text": "Wilson EB. Probable inference, the law of succession, and statistical inference. J Am Stat Assoc. 1927;22:209-212.", "url": "https://doi.org/10.1080/01621459.1927.10502953"},
+    {"text": "Simel DL, Samsa GP, Matchar DB. Likelihood ratios with confidence: sample size estimation for diagnostic test studies. J Clin Epidemiol. 1991;44:763-770.", "url": "https://doi.org/10.1016/0895-4356(91)90128-V"}
+  ],
+  "tags": ["diagnostic accuracy", "sensitivity", "specificity", "stard"]
+}

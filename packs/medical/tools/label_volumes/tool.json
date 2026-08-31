@@ -1,0 +1,20 @@
+{
+  "id": "label_volumes",
+  "name": "Volumes per label",
+  "description": "Volume in millilitres (and voxel count) of every label in segmentation masks (NIfTI), optionally the mean and SD of an image's intensity inside each label (e.g. Hounsfield units on CT). Label names come from a table, from a 'label=name' list, or from TotalSegmentator's naming.",
+  "runtime": "medical-core",
+  "inputs": [
+    {"name": "labels", "type": "LabelMap", "doc": "Label maps (.nii / .nii.gz), one per scan; or a folder per scan with one binary mask per structure"},
+    {"name": "images", "type": "Volume", "doc": "Optional: the scans, matched to the masks by file name, for intensity statistics", "optional": true},
+    {"name": "names", "type": "Table", "doc": "Optional: columns label, name", "optional": true}
+  ],
+  "outputs": [{"name": "volumes", "type": "Table", "doc": "scan, label, name, voxels, volume_ml, mean_intensity, sd_intensity"}],
+  "params": [
+    {"name": "label_names", "type": "text", "label": "Label names", "default": "", "doc": "Optional: one 'label=name' per line or comma-separated"},
+    {"name": "skip_empty", "type": "bool", "label": "Leave out labels with no voxels", "default": true}
+  ],
+  "references": [
+    {"text": "Brett M, Markiewicz CJ, Hanke M, et al. nibabel (software). Zenodo.", "url": "https://doi.org/10.5281/zenodo.591597"}
+  ],
+  "tags": ["imaging", "segmentation", "volumetry", "radiomics"]
+}

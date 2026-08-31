@@ -1,0 +1,8 @@
+{
+  "id": "medical-core",
+  "description": "Clinical statistics and medical-image utilities: lifelines, statsmodels, scikit-learn, tableone, pingouin, SciPy; nibabel, SimpleITK, pydicom, dicom2nifti. No deep learning.",
+  "requirements": ["pandas", "numpy", "scipy", "statsmodels", "scikit-learn", "lifelines", "tableone", "pingouin", "pyarrow",
+                   "nibabel", "SimpleITK", "pydicom", "dicom2nifti", "pillow"],
+  "imports": ["pandas", "numpy", "scipy", "statsmodels", "sklearn", "lifelines", "tableone", "pingouin", "pyarrow",
+              "nibabel", "SimpleITK", "pydicom", "dicom2nifti", "PIL"]
+}

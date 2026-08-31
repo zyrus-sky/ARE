@@ -1,0 +1,176 @@
+{
+ "id": "medical.risk_model_calibration",
+ "name": "Calibration of a risk model (TRIPOD+AI)",
+ "description": "Predicted versus observed risk per risk group, Brier score, calibration slope and intercept, O/E ratio and discrimination (AUC).",
+ "category": "Prediction models",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "probability",
+   "label": "Predicted probability column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "cal",
+     "param": "probability"
+    },
+    {
+     "node": "roc",
+     "param": "score"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "outcome",
+   "label": "Observed outcome column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "cal",
+     "param": "outcome"
+    },
+    {
+     "node": "roc",
+     "param": "truth"
+    }
+   ],
+   "from_input": "dataset"
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 80
+    },
+    "data": {
+     "label": "Predictions",
+     "params": {}
+    }
+   },
+   {
+    "id": "cal",
+    "type": "tool:medical.calibration",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Calibration",
+     "params": {}
+    }
+   },
+   {
+    "id": "roc",
+    "type": "tool:medical.roc_analysis",
+    "position": {
+     "x": 330,
+     "y": 220
+    },
+    "data": {
+     "label": "Discrimination",
+     "params": {}
+    }
+   },
+   {
+    "id": "plot",
+    "type": "chart",
+    "position": {
+     "x": 660,
+     "y": -60
+    },
+    "data": {
+     "label": "Calibration plot",
+     "params": {
+      "mark": "scatter",
+      "x": "mean_predicted",
+      "y": [
+       "observed_rate"
+      ],
+      "agg": "none",
+      "title": "Observed vs predicted risk"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 80
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Model performance",
+      "headings": "Calibration plot\nCalibration measures\nDiscrimination"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_cal_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "cal",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_data_out_roc_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "roc",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_cal_groups_plot_in",
+    "source": "cal",
+    "sourceHandle": "groups",
+    "target": "plot",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_plot_chart_report_a",
+    "source": "plot",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_cal_summary_report_b",
+    "source": "cal",
+    "sourceHandle": "summary",
+    "target": "report",
+    "targetHandle": "b"
+   },
+   {
+    "id": "e_roc_summary_report_c",
+    "source": "roc",
+    "sourceHandle": "summary",
+    "target": "report",
+    "targetHandle": "c"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "cal",
+  "roc"
+ ],
+ "references": []
+}

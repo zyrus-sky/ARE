@@ -1,0 +1,20 @@
+{
+  "id": "ct_organ_segmentation",
+  "name": "CT organ segmentation (TotalSegmentator)",
+  "description": "Segments 117 anatomical structures (organs, bones, muscles, vessels) in CT scans with TotalSegmentator 2's fast 3 mm model, on CPU. Outputs one multi-label mask per scan and the label names, ready for volumes per organ.",
+  "runtime": "totalseg",
+  "inputs": [{"name": "scans", "type": "Volume", "doc": "CT scans as NIfTI (.nii / .nii.gz); convert DICOM first"}],
+  "outputs": [
+    {"name": "masks", "type": "LabelMap", "doc": "One multi-label NIfTI per scan, same grid as the scan"},
+    {"name": "label_names", "type": "Table", "doc": "label, name"}
+  ],
+  "params": [
+    {"name": "roi_subset", "type": "text", "label": "Only these structures (optional)", "default": "",
+     "doc": "Comma-separated TotalSegmentator names, e.g. liver, spleen, kidney_left; empty: all 117"}
+  ],
+  "references": [
+    {"text": "Wasserthal J, Breit HC, Meyer MT, et al. TotalSegmentator: robust segmentation of 104 anatomic structures in CT images. Radiol Artif Intell. 2023;5:e230024.", "url": "https://doi.org/10.1148/ryai.230024"},
+    {"text": "Isensee F, Jaeger PF, Kohl SAA, et al. nnU-Net. Nat Methods. 2021;18:203-211.", "url": "https://doi.org/10.1038/s41592-020-01008-z"}
+  ],
+  "tags": ["imaging", "ct", "segmentation", "anatomy", "pretrained model"]
+}

@@ -1,0 +1,171 @@
+{
+ "id": "core.vegetation_scenarios",
+ "name": "Vegetation scenarios from satellite data",
+ "description": "Fits the seasonal cycle and trend of an NDVI/EVI series per region (e.g. exported from Sentinel-2 or Landsat) and simulates drought and degradation scenarios.",
+ "category": "Simulation",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "time",
+   "label": "Date column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "v",
+     "param": "time"
+    },
+    {
+     "node": "line",
+     "param": "x"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "value",
+   "label": "NDVI / EVI column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "v",
+     "param": "value"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "region",
+   "label": "Region column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "v",
+     "param": "region"
+    }
+   ],
+   "from_input": "dataset",
+   "required": false
+  },
+  {
+   "key": "drought_percent",
+   "label": "Drought: seasonal peak lower by %",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "v",
+     "param": "drought_percent"
+    }
+   ],
+   "default": 30
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Index series",
+     "params": {}
+    }
+   },
+   {
+    "id": "v",
+    "type": "vegetation_scenarios",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Fit and simulate",
+     "params": {}
+    }
+   },
+   {
+    "id": "line",
+    "type": "chart",
+    "position": {
+     "x": 660,
+     "y": -60
+    },
+    "data": {
+     "label": "Scenarios",
+     "params": {
+      "mark": "line",
+      "y": [
+       "median"
+      ],
+      "agg": "avg",
+      "color": "scenario",
+      "title": "Vegetation index scenarios"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Vegetation scenarios",
+      "headings": "Scenarios\nFit per region"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_v_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "v",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_v_scenarios_line_in",
+    "source": "v",
+    "sourceHandle": "scenarios",
+    "target": "line",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_line_chart_report_a",
+    "source": "line",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_v_fit_report_b",
+    "source": "v",
+    "sourceHandle": "fit",
+    "target": "report",
+    "targetHandle": "b"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "line",
+  "v"
+ ],
+ "references": []
+}

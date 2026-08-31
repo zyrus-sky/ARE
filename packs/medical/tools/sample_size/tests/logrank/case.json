@@ -1,0 +1,19 @@
+{
+ "description": "Hazard ratio 0.7, 1:1, alpha 0.05, power 0.8: Schoenfeld gives 247 events",
+ "inputs": {},
+ "params": {
+  "design": "survival_logrank",
+  "hazard_ratio": 0.7,
+  "event_probability": 0.5
+ },
+ "expected": {
+  "result": {
+   "file": "expected.csv",
+   "key": "quantity",
+   "columns": [
+    "value"
+   ],
+   "rtol": 0
+  }
+ }
+}

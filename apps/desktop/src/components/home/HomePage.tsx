@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity as ActivityIcon, ArrowRight, BarChart3, BookOpen, Box, Database, GitBranch, Globe, Layers, Loader2,
-  MessageSquare, Mic, Sparkles, Square, Upload, type LucideIcon,
+  LayoutTemplate, MessageSquare, Mic, Sparkles, Square, Upload, type LucideIcon,
 } from 'lucide-react';
 import { datasets as datasetsApi } from '../../lib/api';
 import { useDatasetStore } from '../../stores/DatasetStore';
@@ -12,6 +12,7 @@ import { errorBox } from '../data-sources/styles';
 import { AskSessionView } from './AskSessionView';
 import { ActivityDrawer } from './ActivityDrawer';
 import { ACTIVE, ago, askApi, homeApi, type AskSession, type RecentItem, type RecentKind, type Suggestion } from './homeApi';
+import { packsApi, type TemplateSummary } from '../packs/packsApi';
 
 const KIND_ICON: Record<RecentKind, { icon: LucideIcon; color: string; label: string }> = {
   dataset: { icon: Database, color: '#fbbf24', label: 'Dataset' },
@@ -33,6 +34,7 @@ interface Props {
   onNavigate: (page: AppPage) => void;
   onOpenItem: (item: RecentItem) => void;
   onOpenInCanvas: (p: IncomingPipeline) => void;
+  onOpenTemplates: (id?: string) => void;
 }
 
 function greeting(name: string): string {
@@ -41,7 +43,7 @@ function greeting(name: string): string {
 }
 
 /** Home: ask a question about your datasets (planned and run on the canvas engine), suggestions, recent work. */
-export function HomePage({ sessionId, onSessionChange, onNavigate, onOpenItem, onOpenInCanvas }: Props) {
+export function HomePage({ sessionId, onSessionChange, onNavigate, onOpenItem, onOpenInCanvas, onOpenTemplates }: Props) {
   const displayName = useUserStore(s => s.displayName);
   const { datasets, loaded, refresh: refreshDatasets } = useDatasetStore();
   const [query, setQuery] = useState('');
@@ -54,6 +56,7 @@ export function HomePage({ sessionId, onSessionChange, onNavigate, onOpenItem, o
   const [mic, setMic] = useState<'idle' | 'recording' | 'transcribing'>('idle');
   const [showActivity, setShowActivity] = useState(false);
   const [samplesBusy, setSamplesBusy] = useState(false);
+  const [templates, setTemplates] = useState<TemplateSummary[] | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const lastStatus = useRef<string | null>(null);
 
@@ -61,6 +64,7 @@ export function HomePage({ sessionId, onSessionChange, onNavigate, onOpenItem, o
   useEffect(() => { askApi.status().then(setLlm).catch(() => setLlm({ llm: [], can_plan: false })); }, []);
   const loadRecent = useCallback(() => { homeApi.recent(12).then(setRecent).catch(e => { setRecent([]); setError((e as Error).message); }); }, []);
   useEffect(() => { loadRecent(); }, [loadRecent]);
+  useEffect(() => { packsApi.templates().then(setTemplates).catch(() => setTemplates([])); }, []);
   useEffect(() => {
     let alive = true;
     askApi.suggestions(scope || undefined).then(s => alive && setSuggestions(s)).catch(() => alive && setSuggestions([]));
@@ -207,6 +211,24 @@ export function HomePage({ sessionId, onSessionChange, onNavigate, onOpenItem, o
                     ))}
                   </div>
                 )}
+            </section>
+          )}
+
+          {templates && templates.length > 0 && (
+            <section style={{ marginTop: 32 }}>
+              <div style={{ ...sectionTitle, justifyContent: 'space-between' }}>
+                <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><LayoutTemplate size={12} color="#fb7185" /> Start from a template</span>
+                <button onClick={() => onOpenTemplates()} style={{ ...navBtn, padding: '4px 10px' }}>All {templates.length} templates</button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
+                {[...templates].sort((a, b) => Number(b.ready) - Number(a.ready) || (a.pack === 'core' ? 1 : 0) - (b.pack === 'core' ? 1 : 0)).slice(0, 6).map(t => (
+                  <button key={t.id} style={suggestionCard} onClick={() => onOpenTemplates(t.id)}>
+                    <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.45)' }}>{t.icon} {t.pack_name} · {t.category}</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9', margin: '5px 0 3px' }}>{t.name}</div>
+                    <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.5)', lineHeight: 1.45 }}>{t.description}</div>
+                  </button>
+                ))}
+              </div>
             </section>
           )}
 

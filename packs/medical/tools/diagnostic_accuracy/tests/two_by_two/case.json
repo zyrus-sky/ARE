@@ -1,0 +1,22 @@
+{
+ "description": "Sensitivity 0.9, specificity 0.8, PPV 0.818, NPV 0.889, LR+ 4.5, DOR 36 (Wilson CIs from statsmodels)",
+ "inputs": {
+  "data": "data.csv"
+ },
+ "params": {
+  "truth": "disease",
+  "test": "test"
+ },
+ "expected": {
+  "metrics": {
+   "file": "metrics_expected.csv",
+   "key": "metric",
+   "columns": [
+    "value",
+    "ci_lower",
+    "ci_upper"
+   ],
+   "rtol": 0.0001
+  }
+ }
+}

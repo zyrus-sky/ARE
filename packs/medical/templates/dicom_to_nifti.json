@@ -1,0 +1,107 @@
+{
+ "id": "medical.dicom_to_nifti",
+ "name": "DICOM folder to NIfTI volumes",
+ "description": "Converts a folder of DICOM files into one NIfTI volume per series, lists the series, and previews every volume.",
+ "category": "Imaging",
+ "inputs": [
+  {
+   "key": "folder",
+   "label": "Folder of DICOM files",
+   "kind": "folder",
+   "targets": [
+    {
+     "node": "dicom",
+     "param": "folder"
+    }
+   ],
+   "data_type": "Volume"
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "dicom",
+    "type": "file_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "DICOM files",
+     "params": {
+      "pattern": "*",
+      "data_type": "Volume",
+      "recursive": true
+     }
+    }
+   },
+   {
+    "id": "conv",
+    "type": "tool:medical.dicom_to_nifti",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Convert",
+     "params": {}
+    }
+   },
+   {
+    "id": "prev",
+    "type": "tool:medical.slice_preview",
+    "position": {
+     "x": 660,
+     "y": -40
+    },
+    "data": {
+     "label": "Previews",
+     "params": {}
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 660,
+     "y": 160
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "DICOM series",
+      "headings": "Series"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_dicom_out_conv_dicom",
+    "source": "dicom",
+    "sourceHandle": "out",
+    "target": "conv",
+    "targetHandle": "dicom"
+   },
+   {
+    "id": "e_conv_volumes_prev_volumes",
+    "source": "conv",
+    "sourceHandle": "volumes",
+    "target": "prev",
+    "targetHandle": "volumes"
+   },
+   {
+    "id": "e_conv_series_report_a",
+    "source": "conv",
+    "sourceHandle": "series",
+    "target": "report",
+    "targetHandle": "a"
+   }
+  ]
+ },
+ "answer": [
+  "conv",
+  "prev"
+ ],
+ "references": []
+}

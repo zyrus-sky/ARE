@@ -1,0 +1,25 @@
+{
+ "description": "Shrout & Fleiss (1979) six subjects, four judges: ICC(1,1) .17 \u2026 ICC(3,k) .91",
+ "inputs": {
+  "data": "data.csv"
+ },
+ "params": {
+  "raters": [
+   "j1",
+   "j2",
+   "j3",
+   "j4"
+  ],
+  "method": "icc"
+ },
+ "expected": {
+  "results": {
+   "file": "expected.csv",
+   "key": "measure",
+   "columns": [
+    "value"
+   ],
+   "rtol": 0.0001
+  }
+ }
+}

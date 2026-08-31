@@ -64,6 +64,29 @@ def _artifact(key: str, port: str):
         raise HTTPException(404, "output not found: run the pipeline again") from e
 
 
+CORE_CONVERTERS = ["files_from_table", "files_table"]
+
+
+@router.get("/api/flow/converters")
+def converters() -> list[dict]:
+    """Nodes that turn one kind of port into another, for automatic insertion between mismatched ports: core
+    converters plus pack tools tagged "converter"."""
+    from services.packs.registry import get_registry
+    ids = list(CORE_CONVERTERS)
+    for pack in get_registry().packs().values():
+        ids += [f"tool:{t.key}" for t in pack.tools.values() if "converter" in t.spec.tags]
+    out = []
+    for nid in ids:
+        spec = REGISTRY.get(nid)
+        if not spec or not spec.inputs or not spec.outputs or spec.version.endswith("|unbuilt"):
+            continue
+        src = next(p for p in spec.inputs if not p.optional)
+        for dst in spec.outputs:
+            out.append({"node": nid, "label": spec.label, "in_port": src.id, "out_port": dst.id,
+                        "from": {"type": src.type, "data_type": src.data_type}, "to": {"type": dst.type, "data_type": dst.data_type}})
+    return out
+
+
 @router.get("/api/flow/outputs/{key}")
 def output(key: str, port: str = "out", limit: int = 100, offset: int = 0) -> dict:
     art = _artifact(key, port)

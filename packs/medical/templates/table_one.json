@@ -1,0 +1,108 @@
+{
+ "id": "medical.table_one",
+ "name": "Table 1 (baseline characteristics)",
+ "description": "The baseline table of a clinical study by group, with p-values and standardised mean differences.",
+ "category": "Descriptive",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "columns",
+   "label": "Variables",
+   "kind": "columns",
+   "targets": [
+    {
+     "node": "t1",
+     "param": "columns"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "group",
+   "label": "Group column (e.g. trial arm)",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "t1",
+     "param": "group"
+    }
+   ],
+   "from_input": "dataset",
+   "required": false
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Patients",
+     "params": {}
+    }
+   },
+   {
+    "id": "t1",
+    "type": "tool:medical.table_one",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Table 1",
+     "params": {}
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 660,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Baseline characteristics",
+      "headings": "Table 1"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_t1_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "t1",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_t1_table_report_a",
+    "source": "t1",
+    "sourceHandle": "table",
+    "target": "report",
+    "targetHandle": "a"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "t1"
+ ],
+ "references": []
+}

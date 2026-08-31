@@ -1,0 +1,103 @@
+{
+ "id": "core.synthetic_copy",
+ "name": "Synthetic copy of a dataset",
+ "description": "Generates a synthetic table with the same distributions and correlations as a real one (Gaussian copula), with fidelity and privacy reports, for sharing or testing without the real rows.",
+ "category": "Simulation",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "rows",
+   "label": "Rows to generate (0: same as the input)",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "syn",
+     "param": "rows"
+    }
+   ],
+   "default": 0,
+   "required": false
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Real data",
+     "params": {}
+    }
+   },
+   {
+    "id": "syn",
+    "type": "synthesize_table",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Synthesise",
+     "params": {}
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 660,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Synthetic copy",
+      "headings": "Fidelity per column\nPrivacy check"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_syn_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "syn",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_syn_fidelity_report_a",
+    "source": "syn",
+    "sourceHandle": "fidelity",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_syn_privacy_report_b",
+    "source": "syn",
+    "sourceHandle": "privacy",
+    "target": "report",
+    "targetHandle": "b"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "syn"
+ ],
+ "references": []
+}

@@ -1,0 +1,135 @@
+{
+ "id": "core.fitted_monte_carlo",
+ "name": "Monte Carlo from fitted distributions",
+ "description": "Fits the best distribution to each numeric input from real data, then simulates an outcome formula over them.",
+ "category": "Simulation",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "columns",
+   "label": "Uncertain inputs (numeric columns)",
+   "kind": "columns",
+   "targets": [
+    {
+     "node": "fit",
+     "param": "columns"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "formula",
+   "label": "Outcome formula (use the column names)",
+   "kind": "text",
+   "targets": [
+    {
+     "node": "mc",
+     "param": "formula"
+    }
+   ]
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Observations",
+     "params": {}
+    }
+   },
+   {
+    "id": "fit",
+    "type": "fit_distributions",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Fit distributions",
+     "params": {}
+    }
+   },
+   {
+    "id": "mc",
+    "type": "monte_carlo",
+    "position": {
+     "x": 660,
+     "y": 0
+    },
+    "data": {
+     "label": "Monte Carlo",
+     "params": {
+      "variables": [],
+      "trials": 20000
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Simulation",
+      "headings": "Fitted distributions\nOutcome"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_fit_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "fit",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_fit_out_mc_fitted",
+    "source": "fit",
+    "sourceHandle": "out",
+    "target": "mc",
+    "targetHandle": "fitted"
+   },
+   {
+    "id": "e_fit_out_report_a",
+    "source": "fit",
+    "sourceHandle": "out",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_mc_summary_report_b",
+    "source": "mc",
+    "sourceHandle": "summary",
+    "target": "report",
+    "targetHandle": "b"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "mc"
+ ],
+ "references": []
+}

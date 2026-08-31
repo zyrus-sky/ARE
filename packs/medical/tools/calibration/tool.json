@@ -1,0 +1,23 @@
+{
+  "id": "calibration",
+  "name": "Calibration of predicted risks",
+  "description": "How well predicted probabilities match observed outcomes: grouped calibration table (predicted vs observed per risk group), Brier score, calibration-in-the-large, calibration slope, observed/expected ratio and the Hosmer-Lemeshow test. Follows TRIPOD+AI.",
+  "runtime": "medical-core",
+  "inputs": [{"name": "data", "type": "Table", "doc": "One row per subject: predicted probability and observed outcome"}],
+  "outputs": [
+    {"name": "groups", "type": "Table", "doc": "group, n, mean_predicted, observed_rate, events, expected_events"},
+    {"name": "summary", "type": "Table", "doc": "measure, value"}
+  ],
+  "params": [
+    {"name": "probability", "type": "column", "label": "Predicted probability", "port": "data", "required": true},
+    {"name": "outcome", "type": "column", "label": "Observed outcome", "port": "data", "required": true},
+    {"name": "positive", "type": "string", "label": "Value meaning 'event'", "default": ""},
+    {"name": "groups", "type": "int", "label": "Risk groups", "default": 10, "min": 2, "max": 50}
+  ],
+  "references": [
+    {"text": "Collins GS, Moons KGM, Dhiman P, et al. TRIPOD+AI statement. BMJ. 2024;385:e078378.", "url": "https://doi.org/10.1136/bmj-2023-078378"},
+    {"text": "Van Calster B, McLernon DJ, van Smeden M, et al. Calibration: the Achilles heel of predictive analytics. BMC Med. 2019;17:230.", "url": "https://doi.org/10.1186/s12916-019-1466-7"},
+    {"text": "Hosmer DW, Lemeshow S. Goodness of fit tests for the multiple logistic regression model. Commun Stat Theory Methods. 1980;9:1043-1069.", "url": "https://doi.org/10.1080/03610928008827941"}
+  ],
+  "tags": ["prediction model", "calibration", "brier", "tripod"]
+}

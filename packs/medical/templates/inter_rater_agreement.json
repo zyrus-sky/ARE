@@ -1,0 +1,116 @@
+{
+ "id": "medical.inter_rater_agreement",
+ "name": "Inter-rater agreement",
+ "description": "Agreement between raters or measurement methods: kappa for categories, ICC (and Bland-Altman for two methods) for measurements.",
+ "category": "Reliability",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "raters",
+   "label": "Rater / method columns",
+   "kind": "columns",
+   "targets": [
+    {
+     "node": "agr",
+     "param": "raters"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "method",
+   "label": "Measure",
+   "kind": "select",
+   "targets": [
+    {
+     "node": "agr",
+     "param": "method"
+    }
+   ],
+   "default": "auto",
+   "choices": [
+    "auto",
+    "kappa",
+    "weighted_kappa_linear",
+    "weighted_kappa_quadratic",
+    "fleiss_kappa",
+    "icc",
+    "bland_altman"
+   ]
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Ratings",
+     "params": {}
+    }
+   },
+   {
+    "id": "agr",
+    "type": "tool:medical.agreement",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Agreement",
+     "params": {}
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 660,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Agreement",
+      "headings": "Agreement and reliability"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_agr_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "agr",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_agr_results_report_a",
+    "source": "agr",
+    "sourceHandle": "results",
+    "target": "report",
+    "targetHandle": "a"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "agr"
+ ],
+ "references": []
+}

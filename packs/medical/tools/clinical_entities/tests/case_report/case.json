@@ -1,0 +1,27 @@
+{
+ "description": "Medications, dosage and symptoms in a short case report",
+ "inputs": {
+  "notes": "notes.csv"
+ },
+ "params": {
+  "text": "note",
+  "id": "id"
+ },
+ "expected": {
+  "entities": {
+   "min_rows": 4,
+   "contains": {
+    "text": [
+     "aspirin",
+     "nitroglycerin",
+     "shortness of breath",
+     "fever"
+    ]
+   }
+  },
+  "counts": {
+   "min_rows": 3
+  }
+ },
+ "source": ""
+}

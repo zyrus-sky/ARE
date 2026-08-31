@@ -1,0 +1,24 @@
+{
+  "id": "deidentify_notes",
+  "name": "De-identify clinical notes",
+  "description": "Replaces protected health information in free text (names, dates, ages, locations, hospitals, phone numbers, IDs, professions) with type tags such as [NAME] or [DATE], using a RoBERTa-large model fine-tuned on the i2b2 2014 de-identification corpus. Always review a sample: no automatic de-identifier is perfect.",
+  "runtime": "clinical-nlp",
+  "inputs": [{"name": "notes", "type": "Table", "doc": "One row per note"}],
+  "outputs": [
+    {"name": "deidentified", "type": "Table", "doc": "The input with the text column de-identified and a phi_found count"},
+    {"name": "phi", "type": "Table", "doc": "row, type, start, end, score (the found text itself only if 'Keep found text' is on)"}
+  ],
+  "params": [
+    {"name": "text", "type": "column", "label": "Text column", "port": "notes", "required": true},
+    {"name": "replacement", "type": "enum", "label": "Replace with", "default": "type_tag", "choices": ["type_tag", "stars", "remove"]},
+    {"name": "min_score", "type": "float", "label": "Minimum confidence", "default": 0.3, "min": 0, "max": 1,
+     "doc": "Lower catches more (safer), higher keeps more text"},
+    {"name": "keep_found_text", "type": "bool", "label": "Keep found text in the PHI table", "default": false,
+     "doc": "Off by default: the PHI table would itself contain the identifiers"}
+  ],
+  "references": [
+    {"text": "Stubbs A, Kotfila C, Uzuner Ö. Automated systems for the de-identification of longitudinal clinical narratives (i2b2/UTHealth 2014). J Biomed Inform. 2015;58:S11-S19.", "url": "https://doi.org/10.1016/j.jbi.2015.06.007"},
+    {"text": "Model: obi/deid_roberta_i2b2 (MIT).", "url": "https://huggingface.co/obi/deid_roberta_i2b2"}
+  ],
+  "tags": ["text", "privacy", "de-identification", "hipaa", "pretrained model"]
+}

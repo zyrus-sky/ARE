@@ -1,0 +1,23 @@
+{
+  "id": "km_survival",
+  "name": "Kaplan-Meier survival",
+  "description": "Survival curves (product-limit estimate with confidence bands), median survival with its confidence interval per group, and the log-rank test across groups.",
+  "runtime": "medical-core",
+  "inputs": [{"name": "data", "type": "Table", "doc": "One row per subject: follow-up time, event indicator, optional group"}],
+  "outputs": [
+    {"name": "curves", "type": "Table", "doc": "group, time, survival, ci_lower, ci_upper, at_risk, events"},
+    {"name": "summary", "type": "Table", "doc": "group, n, events, median survival and its CI, log-rank chi-square, df and p"}
+  ],
+  "params": [
+    {"name": "time", "type": "column", "label": "Follow-up time", "port": "data", "required": true, "doc": "Time to event or censoring (any unit)"},
+    {"name": "event", "type": "column", "label": "Event happened", "port": "data", "required": true, "doc": "1/0, true/false or two labels"},
+    {"name": "event_value", "type": "string", "label": "Value meaning 'event'", "default": "", "doc": "Only needed when the event column has two text labels"},
+    {"name": "group", "type": "column", "label": "Compare groups", "port": "data", "doc": "Optional: a curve per group and the log-rank test"},
+    {"name": "confidence", "type": "float", "label": "Confidence level", "default": 0.95, "min": 0.5, "max": 0.999}
+  ],
+  "references": [
+    {"text": "Kaplan EL, Meier P. Nonparametric estimation from incomplete observations. J Am Stat Assoc. 1958;53:457-481.", "url": "https://doi.org/10.1080/01621459.1958.10501452"},
+    {"text": "Davidson-Pilon C. lifelines: survival analysis in Python. J Open Source Softw. 2019;4(40):1317.", "url": "https://doi.org/10.21105/joss.01317"}
+  ],
+  "tags": ["survival", "time-to-event", "kaplan-meier", "log-rank"]
+}

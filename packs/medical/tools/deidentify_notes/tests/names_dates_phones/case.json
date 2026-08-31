@@ -1,0 +1,31 @@
+{
+ "description": "Names, a hospital, a date and a phone number are replaced; the clinical content stays",
+ "inputs": {
+  "notes": "notes.csv"
+ },
+ "params": {
+  "text": "note"
+ },
+ "expected": {
+  "deidentified": {
+   "rows": 2,
+   "not_contains": {
+    "note": [
+     "John Smith",
+     "617-555-0123",
+     "Maria Garcia"
+    ]
+   },
+   "contains": {
+    "note": [
+     "chest pain",
+     "metformin"
+    ]
+   }
+  },
+  "phi": {
+   "min_rows": 4
+  }
+ },
+ "source": ""
+}

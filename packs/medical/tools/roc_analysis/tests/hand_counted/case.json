@@ -1,0 +1,25 @@
+{
+ "description": "AUC 27/30 = 0.9; best Youden J at threshold 0.4 (sensitivity 1, specificity 4/6)",
+ "inputs": {
+  "data": "data.csv"
+ },
+ "params": {
+  "score": "score",
+  "truth": "disease"
+ },
+ "expected": {
+  "summary": {
+   "file": "summary_expected.csv",
+   "columns": [
+    "auc",
+    "auc_se",
+    "youden_threshold",
+    "sensitivity_at_threshold",
+    "specificity_at_threshold",
+    "n_diseased",
+    "n_healthy"
+   ],
+   "rtol": 1e-05
+  }
+ }
+}

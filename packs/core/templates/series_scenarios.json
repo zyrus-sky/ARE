@@ -1,0 +1,193 @@
+{
+ "id": "core.series_scenarios",
+ "name": "Scenarios for a time series",
+ "description": "Fits the series, simulates hundreds of possible futures (optionally with a shock), and backtests the model on the most recent data.",
+ "category": "Simulation",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "time",
+   "label": "Date/time column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "sim",
+     "param": "time"
+    },
+    {
+     "node": "fan",
+     "param": "x"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "value",
+   "label": "Value column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "sim",
+     "param": "value"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "frequency",
+   "label": "Frequency",
+   "kind": "select",
+   "targets": [
+    {
+     "node": "sim",
+     "param": "frequency"
+    }
+   ],
+   "default": "D",
+   "choices": [
+    "h",
+    "D",
+    "W",
+    "MS",
+    "QS",
+    "YS"
+   ]
+  },
+  {
+   "key": "horizon",
+   "label": "Periods ahead",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "sim",
+     "param": "horizon"
+    }
+   ],
+   "default": 30
+  },
+  {
+   "key": "shock_percent",
+   "label": "Shock to the level (%)",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "sim",
+     "param": "shock_percent"
+    }
+   ],
+   "default": 0,
+   "required": false
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "History",
+     "params": {}
+    }
+   },
+   {
+    "id": "sim",
+    "type": "simulate_series",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Simulate",
+     "params": {}
+    }
+   },
+   {
+    "id": "fan",
+    "type": "chart",
+    "position": {
+     "x": 660,
+     "y": -60
+    },
+    "data": {
+     "label": "Fan chart",
+     "params": {
+      "mark": "line",
+      "y": [
+       "actual",
+       "median",
+       "p5",
+       "p95"
+      ],
+      "agg": "none",
+      "title": "History and simulated futures"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Scenarios",
+      "headings": "Simulated futures\nBacktest"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_sim_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "sim",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_sim_fan_fan_in",
+    "source": "sim",
+    "sourceHandle": "fan",
+    "target": "fan",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_fan_chart_report_a",
+    "source": "fan",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_sim_backtest_report_b",
+    "source": "sim",
+    "sourceHandle": "backtest",
+    "target": "report",
+    "targetHandle": "b"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "fan",
+  "sim"
+ ],
+ "references": []
+}

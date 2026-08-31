@@ -1,0 +1,196 @@
+{
+ "id": "medical.diagnostic_accuracy_study",
+ "name": "Diagnostic accuracy study (STARD)",
+ "description": "ROC curve and AUC with its DeLong interval for a test score, then sensitivity, specificity, predictive values and likelihood ratios at a chosen cut-off.",
+ "category": "Diagnostic accuracy",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "score",
+   "label": "Test score column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "roc",
+     "param": "score"
+    },
+    {
+     "node": "acc",
+     "param": "test"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "truth",
+   "label": "Reference-standard column (1 = diseased)",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "roc",
+     "param": "truth"
+    },
+    {
+     "node": "acc",
+     "param": "truth"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "threshold",
+   "label": "Cut-off for a positive test",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "acc",
+     "param": "threshold"
+    }
+   ],
+   "default": 0.5,
+   "help": "Use the Youden threshold reported by the ROC node, or a clinically chosen cut-off"
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 80
+    },
+    "data": {
+     "label": "Study data",
+     "params": {}
+    }
+   },
+   {
+    "id": "roc",
+    "type": "tool:medical.roc_analysis",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "ROC analysis",
+     "params": {}
+    }
+   },
+   {
+    "id": "acc",
+    "type": "tool:medical.diagnostic_accuracy",
+    "position": {
+     "x": 330,
+     "y": 220
+    },
+    "data": {
+     "label": "Accuracy at cut-off",
+     "params": {}
+    }
+   },
+   {
+    "id": "curve",
+    "type": "chart",
+    "position": {
+     "x": 660,
+     "y": -60
+    },
+    "data": {
+     "label": "ROC curve",
+     "params": {
+      "mark": "line",
+      "x": "fpr",
+      "y": [
+       "sensitivity"
+      ],
+      "agg": "none",
+      "title": "ROC curve"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 80
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Diagnostic accuracy",
+      "headings": "ROC curve\nAUC and Youden threshold\nAccuracy at the cut-off\n2x2 table"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_roc_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "roc",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_data_out_acc_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "acc",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_roc_curve_curve_in",
+    "source": "roc",
+    "sourceHandle": "curve",
+    "target": "curve",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_curve_chart_report_a",
+    "source": "curve",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_roc_summary_report_b",
+    "source": "roc",
+    "sourceHandle": "summary",
+    "target": "report",
+    "targetHandle": "b"
+   },
+   {
+    "id": "e_acc_metrics_report_c",
+    "source": "acc",
+    "sourceHandle": "metrics",
+    "target": "report",
+    "targetHandle": "c"
+   },
+   {
+    "id": "e_acc_confusion_report_d",
+    "source": "acc",
+    "sourceHandle": "confusion",
+    "target": "report",
+    "targetHandle": "d"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "roc",
+  "acc"
+ ],
+ "references": []
+}

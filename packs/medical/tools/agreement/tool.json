@@ -1,0 +1,20 @@
+{
+  "id": "agreement",
+  "name": "Agreement and reliability",
+  "description": "How well raters or methods agree: Cohen's kappa (unweighted, linear or quadratic weights) for two raters, Fleiss' kappa for more, intraclass correlation (all six Shrout-Fleiss forms with confidence intervals) for measurements, and Bland-Altman limits of agreement for two methods.",
+  "runtime": "medical-core",
+  "inputs": [{"name": "data", "type": "Table", "doc": "One row per subject, one column per rater or method"}],
+  "outputs": [{"name": "results", "type": "Table", "doc": "measure, value, ci_lower, ci_upper, detail"}],
+  "params": [
+    {"name": "raters", "type": "columns", "label": "Rater / method columns", "port": "data", "required": true},
+    {"name": "method", "type": "enum", "label": "Measure", "default": "auto", "choices": ["auto", "kappa", "weighted_kappa_linear", "weighted_kappa_quadratic", "fleiss_kappa", "icc", "bland_altman"],
+     "doc": "auto: kappa for categories (Fleiss with 3+ raters), ICC for numbers (plus Bland-Altman for 2 methods)"}
+  ],
+  "references": [
+    {"text": "Cohen J. A coefficient of agreement for nominal scales. Educ Psychol Meas. 1960;20:37-46.", "url": "https://doi.org/10.1177/001316446002000104"},
+    {"text": "Shrout PE, Fleiss JL. Intraclass correlations: uses in assessing rater reliability. Psychol Bull. 1979;86:420-428.", "url": "https://doi.org/10.1037/0033-2909.86.2.420"},
+    {"text": "Bland JM, Altman DG. Statistical methods for assessing agreement between two methods of clinical measurement. Lancet. 1986;1:307-310.", "url": "https://doi.org/10.1016/S0140-6736(86)90837-8"},
+    {"text": "Koo TK, Li MY. A guideline of selecting and reporting intraclass correlation coefficients for reliability research. J Chiropr Med. 2016;15:155-163.", "url": "https://doi.org/10.1016/j.jcm.2016.02.012"}
+  ],
+  "tags": ["reliability", "kappa", "icc", "bland-altman", "inter-rater"]
+}

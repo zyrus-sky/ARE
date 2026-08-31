@@ -1,0 +1,3 @@
+label,name,voxels,volume_ml,mean_intensity,sd_intensity
+1,liver,125,1.0,100.0,0.0
+2,spleen,1000,8.0,50.0,0.0

@@ -1,0 +1,83 @@
+{
+ "id": "medical.scan_previews",
+ "name": "Scan previews (quality check)",
+ "description": "Middle axial, coronal and sagittal slices of every scan in a folder, windowed for CT, with masks overlaid when given.",
+ "category": "Imaging",
+ "inputs": [
+  {
+   "key": "folder",
+   "label": "Folder of NIfTI scans",
+   "kind": "folder",
+   "targets": [
+    {
+     "node": "scans",
+     "param": "folder"
+    }
+   ],
+   "data_type": "Volume"
+  },
+  {
+   "key": "window",
+   "label": "Window",
+   "kind": "select",
+   "targets": [
+    {
+     "node": "prev",
+     "param": "window"
+    }
+   ],
+   "default": "auto",
+   "choices": [
+    "auto",
+    "soft_tissue",
+    "lung",
+    "bone",
+    "brain"
+   ]
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "scans",
+    "type": "file_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Scans",
+     "params": {
+      "pattern": "*.nii,*.nii.gz",
+      "data_type": "Volume"
+     }
+    }
+   },
+   {
+    "id": "prev",
+    "type": "tool:medical.slice_preview",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Previews",
+     "params": {}
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_scans_out_prev_volumes",
+    "source": "scans",
+    "sourceHandle": "out",
+    "target": "prev",
+    "targetHandle": "volumes"
+   }
+  ]
+ },
+ "answer": [
+  "prev"
+ ],
+ "references": []
+}

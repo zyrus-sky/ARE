@@ -1,0 +1,13 @@
+{
+  "id": "totalseg",
+  "description": "TotalSegmentator 2: 117 anatomical structures in CT (fast 3 mm model, practical on CPU).",
+  "requirements": ["TotalSegmentator", "pandas", "pyarrow"],
+  "imports": ["totalsegmentator", "nnunetv2", "torch", "nibabel", "pandas", "pyarrow"],
+  "assets": [
+    {"url": "https://github.com/wasserth/TotalSegmentator/releases/download/v2.0.0-weights/Dataset297_TotalSegmentator_total_3mm_1559subj.zip", "unzip": true, "to": "models/totalseg"}
+  ],
+  "models": [
+    {"name": "TotalSegmentator total (fast, 3 mm)", "source": "github.com/wasserth/TotalSegmentator (Wasserthal et al., Radiology: AI 2023)", "license": "Apache-2.0 (code); weights CC BY 4.0",
+     "notes": "Task 297. The full-resolution v3 models (2026) are more accurate but need a GPU or a long CPU run."}
+  ]
+}

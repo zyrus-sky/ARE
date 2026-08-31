@@ -1,0 +1,25 @@
+{
+  "id": "cox_regression",
+  "name": "Cox proportional hazards",
+  "description": "Hazard ratios with confidence intervals for one or more covariates (categorical covariates are compared with their first level), model fit and concordance, and the Schoenfeld-residual test of the proportional-hazards assumption.",
+  "runtime": "medical-core",
+  "inputs": [{"name": "data", "type": "Table", "doc": "One row per subject"}],
+  "outputs": [
+    {"name": "hazard_ratios", "type": "Table", "doc": "term, coef, hazard_ratio, hr_ci_lower, hr_ci_upper, se, z, p"},
+    {"name": "fit", "type": "Table", "doc": "n, events, concordance, partial log-likelihood, likelihood-ratio test"},
+    {"name": "ph_test", "type": "Table", "doc": "Proportional-hazards test per term (a small p suggests the hazard ratio changes over time)"}
+  ],
+  "params": [
+    {"name": "time", "type": "column", "label": "Follow-up time", "port": "data", "required": true},
+    {"name": "event", "type": "column", "label": "Event happened", "port": "data", "required": true},
+    {"name": "event_value", "type": "string", "label": "Value meaning 'event'", "default": ""},
+    {"name": "covariates", "type": "columns", "label": "Covariates", "port": "data", "required": true},
+    {"name": "strata", "type": "column", "label": "Stratify by", "port": "data", "doc": "Optional: separate baseline hazards per stratum"},
+    {"name": "penalizer", "type": "float", "label": "Ridge penalty", "default": 0.0, "min": 0, "max": 10, "doc": "Use a small value (0.01-0.1) with many covariates or separation"}
+  ],
+  "references": [
+    {"text": "Cox DR. Regression models and life-tables. J R Stat Soc B. 1972;34:187-220.", "url": "https://doi.org/10.1111/j.2517-6161.1972.tb00899.x"},
+    {"text": "Grambsch PM, Therneau TM. Proportional hazards tests and diagnostics based on weighted residuals. Biometrika. 1994;81:515-526.", "url": "https://doi.org/10.1093/biomet/81.3.515"}
+  ],
+  "tags": ["survival", "cox", "hazard ratio", "regression"]
+}

@@ -1,0 +1,15 @@
+{
+ "description": "One scan with a mask: axial, coronal and sagittal previews",
+ "inputs": {
+  "volumes": "volumes",
+  "masks": "masks"
+ },
+ "params": {
+  "window": "soft_tissue"
+ },
+ "expected": {
+  "previews": {
+   "count": 3
+  }
+ }
+}

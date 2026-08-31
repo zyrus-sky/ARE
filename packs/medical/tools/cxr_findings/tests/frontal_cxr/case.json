@@ -1,0 +1,28 @@
+{
+ "description": "A published frontal chest X-ray: 18 findings scored in [0, 1]",
+ "inputs": {
+  "images": "images"
+ },
+ "params": {},
+ "expected": {
+  "findings": {
+   "rows": 18,
+   "range": {
+    "score": [
+     0,
+     1
+    ]
+   },
+   "contains": {
+    "finding": [
+     "Cardiomegaly",
+     "Effusion"
+    ]
+   }
+  },
+  "per_image": {
+   "rows": 1
+  }
+ },
+ "source": "https://huggingface.co/microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224/resolve/main/example_data/biomed_image_classification_example_data"
+}

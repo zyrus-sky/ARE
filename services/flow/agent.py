@@ -52,7 +52,7 @@ def _options(p) -> list[str]:
 def catalog_text() -> str:
     lines = []
     for spec in sorted(REGISTRY.values(), key=lambda s: (s.category, s.id)):
-        if spec.id in HIDDEN:
+        if spec.id in HIDDEN or spec.version.endswith("|unbuilt"):   # pack tools whose runtime is not built yet
             continue
         ins = ", ".join(f"{p.id}:{p.type}{'?' if p.optional else ''}" for p in spec.inputs) or "none"
         outs = ", ".join(f"{p.id}:{p.type}" for p in spec.outputs) or "none"
@@ -69,6 +69,30 @@ def catalog_text() -> str:
                 bits.append(f"columns of input '{p.port}'")
             lines.append(f"    {p.key}: {'; '.join(bits)}{' — ' + p.help if p.help else ''}")
     return "\n".join(lines)
+
+
+_WORD = re.compile(r"[a-z][a-z0-9-]{2,}")
+MAX_PLAYBOOK_CHARS = 6000
+_STOP = {"and", "the", "for", "with", "data", "from", "table", "model", "analysis", "test", "tests"}
+
+
+def playbooks_for(question: str) -> list[tuple[str, str]]:
+    """(pack name, playbook) of the packs a question is about: keyword overlap with the pack's tools and domain."""
+    try:
+        from services.packs.registry import get_registry
+    except ImportError:
+        return []
+    words = set(_WORD.findall(question.lower()))
+    out = []
+    for pack in get_registry().packs().values():
+        text = pack.playbook()
+        if not text:
+            continue
+        vocab = set(_WORD.findall(" ".join([pack.spec.domain, pack.spec.name,
+                                            *(" ".join([t.spec.name, *t.spec.tags]) for t in pack.tools.values())]).lower())) - _STOP
+        if words & vocab:
+            out.append((pack.spec.name, text[:MAX_PLAYBOOK_CHARS]))
+    return out
 
 
 def _is_time(t: str) -> bool:
@@ -736,8 +760,12 @@ class AskStore:
                 self._cancel.pop(s.id, None)
 
     def _plan(self, s: Session, scope: list[DatasetInfo]) -> dict:
+        guides = playbooks_for(s.question)
         user = (f"Question: {s.question}\n\nDatasets:\n" + "\n".join(dataset_text(d) for d in scope)
-                + f"\n\nNode catalog:\n{catalog_text()}")
+                + f"\n\nNode catalog:\n{catalog_text()}"
+                + "".join(f"\n\nPlaybook of the {name} pack (follow it where it applies):\n{text}" for name, text in guides))
+        if guides:
+            self._note(s, "Following the playbook of: " + ", ".join(name for name, _ in guides))
         out, backend = self.complete(SYSTEM, user, PLAN_SCHEMA)
         s.backend = backend
         self._note(s, f"Plan proposed by {backend}: {len(out.get('nodes') or [])} nodes")

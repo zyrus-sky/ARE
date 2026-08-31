@@ -1,0 +1,21 @@
+{
+  "id": "table_one",
+  "name": "Table 1 (baseline characteristics)",
+  "description": "The baseline-characteristics table of a clinical paper: n, mean (SD) or median [Q1,Q3] for continuous variables, n (%) for categorical ones, missing counts, per group with p-values and standardised mean differences.",
+  "runtime": "medical-core",
+  "inputs": [{"name": "data", "type": "Table", "doc": "One row per subject"}],
+  "outputs": [{"name": "table", "type": "Table", "doc": "variable, level, Overall, one column per group, p-value, test, SMD"}],
+  "params": [
+    {"name": "columns", "type": "columns", "label": "Variables", "port": "data", "required": true},
+    {"name": "group", "type": "column", "label": "Group by (e.g. trial arm)", "port": "data"},
+    {"name": "categorical", "type": "columns", "label": "Treat as categorical", "port": "data", "doc": "Text columns are categorical automatically"},
+    {"name": "nonnormal", "type": "columns", "label": "Summarise as median [IQR]", "port": "data"},
+    {"name": "pvalues", "type": "bool", "label": "p-values", "default": true},
+    {"name": "smd", "type": "bool", "label": "Standardised mean differences", "default": true},
+    {"name": "decimals", "type": "int", "label": "Decimals", "default": 1, "min": 0, "max": 4}
+  ],
+  "references": [
+    {"text": "Pollard TJ, Johnson AEW, Raffa JD, Mark RG. tableone: an open source Python package for producing summary statistics for research papers. JAMIA Open. 2018;1:26-31.", "url": "https://doi.org/10.1093/jamiaopen/ooy012"}
+  ],
+  "tags": ["descriptive", "baseline", "table 1", "consort"]
+}

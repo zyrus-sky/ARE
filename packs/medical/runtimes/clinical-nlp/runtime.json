@@ -1,0 +1,16 @@
+{
+  "id": "clinical-nlp",
+  "description": "Clinical text models: biomedical named-entity recognition (107 entity types) and PHI de-identification of clinical notes (i2b2 2014).",
+  "requirements": ["torch", "transformers", "pandas", "pyarrow"],
+  "imports": ["torch", "transformers", "pandas", "pyarrow"],
+  "assets": [
+    {"hf": "d4data/biomedical-ner-all", "to": "models/ner",
+     "files": ["config.json", "model.safetensors", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "vocab.txt"]},
+    {"hf": "obi/deid_roberta_i2b2", "to": "models/deid",
+     "files": ["config.json", "model.safetensors", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "vocab.json", "merges.txt"]}
+  ],
+  "models": [
+    {"name": "d4data/biomedical-ner-all", "source": "huggingface.co/d4data/biomedical-ner-all (DistilBERT fine-tuned on MACCROBAT)", "license": "Apache-2.0", "notes": "Entities such as medication, dosage, sign/symptom, disease, diagnostic procedure, lab value."},
+    {"name": "obi/deid_roberta_i2b2", "source": "huggingface.co/obi/deid_roberta_i2b2 (RoBERTa-large fine-tuned on i2b2 2014)", "license": "MIT", "notes": "Tags names, locations, dates, ages, IDs, contacts, professions; review the output before sharing data: no de-identifier is perfect."}
+  ]
+}

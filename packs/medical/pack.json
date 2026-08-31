@@ -1,0 +1,15 @@
+{
+  "id": "medical",
+  "name": "Medical",
+  "version": "1.0.0",
+  "domain": "Clinical research, medical imaging and health data",
+  "description": "Survival, diagnostic-accuracy, agreement and trial statistics; DICOM/NIfTI imaging utilities; and specialised pretrained models (TotalSegmentator CT organs, TorchXRayVision chest X-ray findings, BiomedCLIP zero-shot labelling, clinical entity extraction and de-identification). Every tool runs in the sandbox and is checked against golden tests with independently known answers.",
+  "icon": "🩺",
+  "color": "#f87171",
+  "license": "Apache-2.0 (pack code); each model keeps its own licence",
+  "playbook": "playbook.md",
+  "gated_models": [
+    {"name": "MedGemma 4B / 27B (Google)", "source": "huggingface.co/google/medgemma-4b-it", "license": "Health AI Developer Foundations terms", "notes": "Gated: accept the terms on Hugging Face. ARE never passes tokens into a sandbox, so it is not installed automatically."},
+    {"name": "BiomedParse (Microsoft)", "source": "huggingface.co/microsoft/BiomedParse", "license": "CC BY-NC-SA 4.0", "notes": "Gated and non-commercial."}
+  ]
+}

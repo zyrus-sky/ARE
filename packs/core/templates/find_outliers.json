@@ -1,0 +1,126 @@
+{
+ "id": "core.find_outliers",
+ "name": "Find unusual records",
+ "description": "Isolation forest over the numeric columns you choose; lists the most unusual records first.",
+ "category": "Quality",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "columns",
+   "label": "Numeric columns",
+   "kind": "columns",
+   "targets": [
+    {
+     "node": "detect",
+     "param": "columns"
+    }
+   ],
+   "from_input": "dataset"
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Data",
+     "params": {}
+    }
+   },
+   {
+    "id": "detect",
+    "type": "anomaly_detection",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Detect",
+     "params": {
+      "method": "isolation_forest",
+      "threshold": 0.05
+     }
+    }
+   },
+   {
+    "id": "keep",
+    "type": "filter_rows",
+    "position": {
+     "x": 660,
+     "y": 0
+    },
+    "data": {
+     "label": "Unusual only",
+     "params": {
+      "conditions": [
+       {
+        "field": "anomaly",
+        "op": "eq",
+        "value": true
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "rank",
+    "type": "sort_rows",
+    "position": {
+     "x": 990,
+     "y": 0
+    },
+    "data": {
+     "label": "Most unusual first",
+     "params": {
+      "columns": [
+       "anomaly_score"
+      ],
+      "descending": true
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_detect_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "detect",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_detect_out_keep_in",
+    "source": "detect",
+    "sourceHandle": "out",
+    "target": "keep",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_keep_out_rank_in",
+    "source": "keep",
+    "sourceHandle": "out",
+    "target": "rank",
+    "targetHandle": "in"
+   }
+  ]
+ },
+ "answer": [
+  "rank"
+ ],
+ "references": []
+}

@@ -1,0 +1,23 @@
+{
+ "description": "Observed agreement 0.7, chance 0.5: kappa 0.4",
+ "inputs": {
+  "data": "data.csv"
+ },
+ "params": {
+  "raters": [
+   "a",
+   "b"
+  ],
+  "method": "kappa"
+ },
+ "expected": {
+  "results": {
+   "file": "expected.csv",
+   "key": "measure",
+   "columns": [
+    "value"
+   ],
+   "rtol": 1e-06
+  }
+ }
+}

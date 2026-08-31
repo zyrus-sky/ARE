@@ -1,0 +1,25 @@
+{
+ "description": "BiomedCLIP's published example images: the best label must be the true modality",
+ "inputs": {
+  "images": "images"
+ },
+ "params": {},
+ "expected": {
+  "best": {
+   "file": "expected.csv",
+   "key": "image",
+   "columns": [
+    "label"
+   ]
+  },
+  "labels": {
+   "range": {
+    "probability": [
+     0,
+     1
+    ]
+   }
+  }
+ },
+ "source": "https://huggingface.co/microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224/resolve/main/example_data/biomed_image_classification_example_data"
+}

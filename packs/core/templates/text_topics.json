@@ -1,0 +1,159 @@
+{
+ "id": "core.text_topics",
+ "name": "Topics in text",
+ "description": "Cleans a text column and finds its main topics (NMF) with their top words, plus the most distinctive keywords.",
+ "category": "Text",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "column",
+   "label": "Text column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "clean",
+     "param": "column"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "n_topics",
+   "label": "Number of topics",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "topics",
+     "param": "n_topics"
+    }
+   ],
+   "default": 5
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Texts",
+     "params": {}
+    }
+   },
+   {
+    "id": "clean",
+    "type": "text_clean",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Clean",
+     "params": {
+      "output": "clean_text",
+      "stopwords": true
+     }
+    }
+   },
+   {
+    "id": "topics",
+    "type": "topics",
+    "position": {
+     "x": 660,
+     "y": -60
+    },
+    "data": {
+     "label": "Topics",
+     "params": {
+      "column": "clean_text"
+     }
+    }
+   },
+   {
+    "id": "kw",
+    "type": "keywords",
+    "position": {
+     "x": 660,
+     "y": 160
+    },
+    "data": {
+     "label": "Keywords",
+     "params": {
+      "column": "clean_text"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Topics",
+      "headings": "Topics\nKeywords"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_clean_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "clean",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_clean_out_topics_in",
+    "source": "clean",
+    "sourceHandle": "out",
+    "target": "topics",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_clean_out_kw_in",
+    "source": "clean",
+    "sourceHandle": "out",
+    "target": "kw",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_topics_topics_report_a",
+    "source": "topics",
+    "sourceHandle": "topics",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_kw_terms_report_b",
+    "source": "kw",
+    "sourceHandle": "terms",
+    "target": "report",
+    "targetHandle": "b"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "topics"
+ ],
+ "references": []
+}

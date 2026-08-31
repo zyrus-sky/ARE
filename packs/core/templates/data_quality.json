@@ -1,0 +1,95 @@
+{
+ "id": "core.data_quality",
+ "name": "Data quality overview",
+ "description": "Summary statistics, missing values and value distributions for every column you choose.",
+ "category": "Quality",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "columns",
+   "label": "Columns",
+   "kind": "columns",
+   "targets": [
+    {
+     "node": "desc",
+     "param": "columns"
+    }
+   ],
+   "from_input": "dataset"
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Data",
+     "params": {}
+    }
+   },
+   {
+    "id": "desc",
+    "type": "describe",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Describe",
+     "params": {}
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 660,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Data quality",
+      "headings": "Column summary"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_desc_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "desc",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_desc_out_report_a",
+    "source": "desc",
+    "sourceHandle": "out",
+    "target": "report",
+    "targetHandle": "a"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "desc"
+ ],
+ "references": []
+}

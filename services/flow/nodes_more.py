@@ -161,6 +161,10 @@ def _sample(rng: np.random.Generator, dist: str, a: float, b: float, c: float, n
         return rng.exponential(a, n)
     if dist == "constant":
         return np.full(n, a)
+    if dist == "gamma":
+        return rng.gamma(a, b, n)          # a = shape, b = scale
+    if dist == "weibull":
+        return b * rng.weibull(a, n)       # a = shape, b = scale
     raise NodeError(f"unknown distribution '{dist}'")
 
 
@@ -177,12 +181,15 @@ def _eval_formula(ctx: Ctx, df: pd.DataFrame, expr: str, name: str) -> pd.DataFr
         con.close()
 
 
-@node("monte_carlo", "Monte Carlo", "Simulation", "Sample uncertain inputs, compute an outcome formula, summarise its distribution.", icon="🎲",
-      inputs=[], outputs=[Port("trials", "Trials"), Port("summary", "Summary")],
+@node("monte_carlo", "Monte Carlo", "Simulation",
+      "Sample uncertain inputs, compute an outcome formula, summarise its distribution. Connect 'Fit distributions' to use "
+      "distributions fitted to real data.", icon="🎲",
+      inputs=[Port("fitted", "Fitted distributions", "table", optional=True)], outputs=[Port("trials", "Trials"), Port("summary", "Summary")],
       params=[Param("variables", "Variables", "json", [{"name": "price", "dist": "normal", "a": 10, "b": 2},
                                                        {"name": "volume", "dist": "uniform", "a": 800, "b": 1200}],
-                    help="list of {name, dist: normal|uniform|lognormal|triangular|poisson|exponential|constant, a, b, c}; "
-                         "normal: a=mean b=sd; uniform: a=min b=max; triangular: a=min b=max c=mode"),
+                    help="list of {name, dist: normal|uniform|lognormal|triangular|poisson|exponential|gamma|weibull|constant, a, b, c}; "
+                         "normal: a=mean b=sd; uniform: a=min b=max; triangular: a=min b=max c=mode; gamma/weibull: a=shape b=scale. "
+                         "Rows of a connected 'Fitted distributions' table replace variables of the same name."),
               Param("formula", "Outcome formula", "expression", "price * volume", required=True),
               Param("trials", "Trials", "integer", 10000), Param("seed", "Random seed", "integer", 42)])
 def monte_carlo(ctx: Ctx, i, p):
@@ -190,7 +197,14 @@ def monte_carlo(ctx: Ctx, i, p):
     if not 1 <= n <= 5_000_000:
         raise NodeError("trials must be between 1 and 5,000,000")
     rng = np.random.default_rng(int(p.get("seed") or 42))
-    variables = p.get("variables") or []
+    variables = list(p.get("variables") or [])
+    if "fitted" in i:
+        fitted = ctx.df(i["fitted"])
+        if not {"name", "dist", "a", "b"} <= set(fitted.columns):
+            raise NodeError("the fitted-distributions table needs columns name, dist, a, b (use the 'Fit distributions' node)")
+        rows = {str(r["name"]): {"name": str(r["name"]), "dist": str(r["dist"]), "a": r["a"], "b": r["b"], **({"c": r["c"]} if pd.notna(r.get("c")) else {})}
+                for r in fitted.to_dict("records")}
+        variables = [rows.pop(v["name"], v) for v in variables] + list(rows.values())
     if not variables:
         raise NodeError("add at least one variable")
     df = pd.DataFrame({v["name"]: _sample(rng, v.get("dist", "normal"), float(v.get("a", 0)), float(v.get("b", 1)),

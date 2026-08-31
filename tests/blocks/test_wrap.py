@@ -273,3 +273,27 @@ def test_file_preview_endpoint(sandbox, registry, flow_root):
     res = c.get(f"/api/flow/outputs/{r.states['src'].key}/file", params={"name": "labels.png", "preview": True})
     rgb = np.asarray(Image.open(BytesIO(res.content)))
     assert rgb.shape == (8, 8, 3) and (rgb[0, 0] == 0).all() and len({tuple(p) for p in rgb.reshape(-1, 3)}) == 3
+
+
+def test_files_from_table_and_converter_listing(sandbox, registry, flow_root, monkeypatch):
+    photos = flow_root / "photos"
+    photos.mkdir()
+    for name in ("a.png", "b.png"):
+        Image.new("RGB", (4, 4)).save(photos / name)
+    (flow_root / "list.csv").write_text("path\na.png\nb.png\nmissing.png\n", encoding="utf-8")
+    from services.data import api as data_api, ingest
+    from services.data.catalog import Catalog
+    cat = Catalog(flow_root / "datasets")
+    monkeypatch.setattr(data_api, "_catalog", cat)
+    ds = ingest.import_file(cat, flow_root / "list.csv")[0].id
+    r = run_graph({"nodes": [{"id": "d", "type": "dataset_source", "data": {"params": {"dataset": ds}}},
+                             {"id": "f", "type": "files_from_table", "data": {"params": {"path": "path", "base_folder": str(photos)}}},
+                             {"id": "s", "type": "files_table", "data": {"params": {}}}],
+                   "edges": [{"source": "d", "sourceHandle": "out", "target": "f", "targetHandle": "in"},
+                             {"source": "f", "sourceHandle": "out", "target": "s", "targetHandle": "in"}]})
+    assert r.status == "done", {k: v.error for k, v in r.states.items()}
+    assert r.states["f"].outputs["out"]["value"]["count"] == 2
+    assert any("not found" in line for line in r.states["f"].logs)
+    from services.flow.api import converters
+    pairs = {(c["node"], c["from"]["type"], c["to"]["type"]) for c in converters()}
+    assert ("files_from_table", "table", "files") in pairs and ("files_table", "files", "table") in pairs

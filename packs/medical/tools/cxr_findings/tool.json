@@ -1,0 +1,18 @@
+{
+  "id": "cxr_findings",
+  "name": "Chest X-ray findings (TorchXRayVision)",
+  "description": "Scores 18 radiological findings (atelectasis, cardiomegaly, consolidation, edema, effusion, pneumonia, pneumothorax, nodule, mass, fracture, …) on frontal chest X-rays with TorchXRayVision's DenseNet-121 trained on eight public datasets. Scores rank images by likelihood; they are not calibrated probabilities and not diagnoses.",
+  "runtime": "cxr",
+  "inputs": [{"name": "images", "type": "Image2D", "doc": "Frontal chest X-rays (PNG, JPEG)"}],
+  "outputs": [
+    {"name": "findings", "type": "Table", "doc": "image, finding, score, flagged (score >= threshold), one row per image and finding"},
+    {"name": "per_image", "type": "Table", "doc": "image, top finding, its score, number of flagged findings"}
+  ],
+  "params": [
+    {"name": "threshold", "type": "float", "label": "Flag findings scoring at least", "default": 0.6, "min": 0, "max": 1}
+  ],
+  "references": [
+    {"text": "Cohen JP, Viviano JD, Bertin P, et al. TorchXRayVision: a library of chest X-ray datasets and models. MIDL 2022.", "url": "https://proceedings.mlr.press/v172/cohen22a.html"}
+  ],
+  "tags": ["imaging", "chest x-ray", "radiology", "pretrained model"]
+}

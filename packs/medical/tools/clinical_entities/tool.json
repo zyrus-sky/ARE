@@ -1,0 +1,22 @@
+{
+  "id": "clinical_entities",
+  "name": "Clinical entities from text",
+  "description": "Finds medications, dosages, signs and symptoms, diseases, procedures, lab values, body parts and 100 other biomedical entity types in free text (case reports, notes, abstracts) with a DistilBERT model fine-tuned on MACCROBAT.",
+  "runtime": "clinical-nlp",
+  "inputs": [{"name": "notes", "type": "Table", "doc": "One row per document"}],
+  "outputs": [
+    {"name": "entities", "type": "Table", "doc": "row, id, entity, text, score, start, end"},
+    {"name": "counts", "type": "Table", "doc": "entity, text, mentions, documents"}
+  ],
+  "params": [
+    {"name": "text", "type": "column", "label": "Text column", "port": "notes", "required": true},
+    {"name": "id", "type": "column", "label": "Document id column", "port": "notes"},
+    {"name": "min_score", "type": "float", "label": "Minimum confidence", "default": 0.5, "min": 0, "max": 1},
+    {"name": "max_documents", "type": "int", "label": "At most N documents (0: all)", "default": 0, "min": 0}
+  ],
+  "references": [
+    {"text": "Caufield JH, Zhou Y, Bai Y, et al. A comprehensive typing system for information extraction from clinical narratives (MACCROBAT). medRxiv 2019.", "url": "https://doi.org/10.1101/19009118"},
+    {"text": "Model: d4data/biomedical-ner-all (Apache-2.0).", "url": "https://huggingface.co/d4data/biomedical-ner-all"}
+  ],
+  "tags": ["text", "nlp", "named entities", "pretrained model"]
+}

@@ -1,0 +1,162 @@
+{
+ "id": "core.posts_spread",
+ "name": "Spread of posts and interventions",
+ "description": "Learns how posts trigger more posts from real timestamps (Hawkes process) and compares the spread with an intervention such as slower resharing.",
+ "category": "Simulation",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "time",
+   "label": "Post / reshare time column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "h",
+     "param": "time"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "unit",
+   "label": "Time unit",
+   "kind": "select",
+   "targets": [
+    {
+     "node": "h",
+     "param": "unit"
+    }
+   ],
+   "default": "hours",
+   "choices": [
+    "seconds",
+    "minutes",
+    "hours",
+    "days"
+   ]
+  },
+  {
+   "key": "intervention_percent",
+   "label": "Intervention: change follow-ups per post by %",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "h",
+     "param": "intervention_percent"
+    }
+   ],
+   "default": -20
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Posts",
+     "params": {}
+    }
+   },
+   {
+    "id": "h",
+    "type": "hawkes_spread",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Fit and simulate",
+     "params": {}
+    }
+   },
+   {
+    "id": "line",
+    "type": "chart",
+    "position": {
+     "x": 660,
+     "y": -60
+    },
+    "data": {
+     "label": "Timeline",
+     "params": {
+      "mark": "line",
+      "x": "time_start",
+      "y": [
+       "observed",
+       "baseline_median",
+       "intervention_median"
+      ],
+      "agg": "none",
+      "title": "Observed vs simulated"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Spread",
+      "headings": "Timeline\nFitted process"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_h_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "h",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_h_timeline_line_in",
+    "source": "h",
+    "sourceHandle": "timeline",
+    "target": "line",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_line_chart_report_a",
+    "source": "line",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_h_fit_report_b",
+    "source": "h",
+    "sourceHandle": "fit",
+    "target": "report",
+    "targetHandle": "b"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "line",
+  "h"
+ ],
+ "references": []
+}

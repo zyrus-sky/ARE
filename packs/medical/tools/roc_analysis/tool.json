@@ -1,0 +1,24 @@
+{
+  "id": "roc_analysis",
+  "name": "ROC curve and AUC",
+  "description": "ROC curve of a continuous test or model score against a reference standard, the AUC with its DeLong confidence interval, and the threshold that maximises Youden's J with its sensitivity and specificity.",
+  "runtime": "medical-core",
+  "inputs": [{"name": "data", "type": "Table", "doc": "One row per subject: score and true status"}],
+  "outputs": [
+    {"name": "curve", "type": "Table", "doc": "threshold, sensitivity (TPR), fpr, specificity"},
+    {"name": "summary", "type": "Table", "doc": "auc, DeLong CI, Youden threshold, sensitivity and specificity there, counts"}
+  ],
+  "params": [
+    {"name": "score", "type": "column", "label": "Score or test value", "port": "data", "required": true},
+    {"name": "truth", "type": "column", "label": "Reference standard (disease)", "port": "data", "required": true},
+    {"name": "positive", "type": "string", "label": "Value meaning 'diseased'", "default": ""},
+    {"name": "higher_is_positive", "type": "bool", "label": "Higher score means disease", "default": true},
+    {"name": "confidence", "type": "float", "label": "Confidence level", "default": 0.95, "min": 0.5, "max": 0.999}
+  ],
+  "references": [
+    {"text": "DeLong ER, DeLong DM, Clarke-Pearson DL. Comparing the areas under two or more correlated ROC curves: a nonparametric approach. Biometrics. 1988;44:837-845.", "url": "https://doi.org/10.2307/2531595"},
+    {"text": "Sun X, Xu W. Fast implementation of DeLong's algorithm for comparing the areas under correlated ROC curves. IEEE Signal Process Lett. 2014;21:1389-1393.", "url": "https://doi.org/10.1109/LSP.2014.2337313"},
+    {"text": "Youden WJ. Index for rating diagnostic tests. Cancer. 1950;3:32-35.", "url": "https://doi.org/10.1002/1097-0142(1950)3:1<32::AID-CNCR2820030106>3.0.CO;2-3"}
+  ],
+  "tags": ["diagnostic accuracy", "roc", "auc", "stard"]
+}

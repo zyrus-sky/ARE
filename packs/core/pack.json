@@ -1,0 +1,10 @@
+{
+  "id": "core",
+  "name": "Core analytics",
+  "version": "1.0.0",
+  "domain": "General data analysis",
+  "description": "Ready-made pipelines built from ARE's core canvas nodes: group comparisons, forecasting, outliers, segments, prediction, text topics and data quality. No extra runtime needed.",
+  "icon": "◆",
+  "color": "#38bdf8",
+  "license": "Apache-2.0"
+}

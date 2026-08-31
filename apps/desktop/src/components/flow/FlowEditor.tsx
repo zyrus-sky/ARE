@@ -15,7 +15,7 @@ import type { ColumnInfo } from '../../../../../packages/types/src/dataset';
 import { useDatasetStore } from '../../stores/DatasetStore';
 import { sheets as sheetsApi } from '../../lib/api';
 import { BORDER, MUTED, btn, errorBox, input } from '../data-sources/styles';
-import { CATEGORY_COLORS, compatible, flowApi, type EngineGraph, type NodeSpec, type RunState } from './flowApi';
+import { CATEGORY_COLORS, compatible, findConverter, flowApi, type Converter, type EngineGraph, type NodeSpec, type RunState } from './flowApi';
 import { FlowNode, type FlowNodeData } from './FlowNode';
 import { OutputView } from './OutputView';
 import { ParamField } from './ParamField';
@@ -35,6 +35,7 @@ export interface IncomingPipeline {
   graph?: { nodes: GraphNode[]; edges: GraphEdge[] };
   run?: RunState;
   pipelineId?: string;
+  autorun?: boolean;   // run the whole graph once it is on the canvas (templates)
 }
 
 function toEngine(nodes: FNode[], edges: Edge[]): EngineGraph {
@@ -54,7 +55,9 @@ function descendants(id: string, edges: Edge[]): Set<string> {
   return out;
 }
 
-function Editor({ incoming, onIncomingConsumed }: { incoming?: IncomingPipeline | null; onIncomingConsumed?: () => void }) {
+type EditorProps = { incoming?: IncomingPipeline | null; onIncomingConsumed?: () => void; onOpenTemplates?: () => void };
+
+function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) {
   const [catalog, setCatalog] = useState<NodeSpec[]>([]);
   const specs = useMemo(() => Object.fromEntries(catalog.map(s => [s.id, s])), [catalog]);
   const [nodes, setNodes, onNodesChange] = useNodesState<FNode>([]);
@@ -76,11 +79,14 @@ function Editor({ incoming, onIncomingConsumed }: { incoming?: IncomingPipeline 
   const idCounter = useRef(0);
 
   useEffect(() => { flowApi.catalog().then(setCatalog).catch(e => setError((e as Error).message)); }, []);
+  const [converters, setConverters] = useState<Converter[]>([]);
+  useEffect(() => { flowApi.converters().then(setConverters).catch(() => undefined); }, [catalog.length]);
   useEffect(() => { if (!loaded) refreshDatasets(); }, [loaded, refreshDatasets]);
   const loadList = useCallback(() => flowApi.pipelines().then(setSaved).catch(() => undefined), []);
   useEffect(() => { loadList(); }, [loadList]);
 
   const runTo = useRef<(id: string | null) => void>(() => undefined);
+  const pendingRun = useRef(false);
 
   const decorate = useCallback((n: FNode): FNode => ({ ...n, type: 'flow', data: { ...n.data, spec: specs[n.data.nodeType], onRunTo: (id: string) => runTo.current(id) } }), [specs]);
 
@@ -119,6 +125,7 @@ function Editor({ incoming, onIncomingConsumed }: { incoming?: IncomingPipeline 
     else if (incoming.graph) {
       showGraph(incoming.graph, incoming.run);
       setPipeline({ name: incoming.name }); setDirty(true);
+      pendingRun.current = !!incoming.autorun;
     }
     onIncomingConsumed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -167,20 +174,40 @@ function Editor({ incoming, onIncomingConsumed }: { incoming?: IncomingPipeline 
     setSelectedId(id); setTab('params'); setDirty(true);
   }, [decorate, rf, setNodes, specs]);
 
+  const portsOf = useCallback((c: Connection | Edge) => {
+    const s = nodes.find(n => n.id === c.source), t = nodes.find(n => n.id === c.target);
+    return { s, t, out: s && specs[s.data.nodeType]?.outputs.find(p => p.id === c.sourceHandle),
+             inp: t && specs[t.data.nodeType]?.inputs.find(p => p.id === c.targetHandle) };
+  }, [nodes, specs]);
+
   const onConnect = useCallback((c: Connection) => {
-    setEdges(es => addEdge({ ...c, animated: false, style: { strokeWidth: 1.8 } }, es.filter(e => !(e.target === c.target && e.targetHandle === c.targetHandle))));
+    const { s, t, out, inp } = portsOf(c);
+    const conv = out && inp ? findConverter(out, inp, converters) : undefined;
+    const keep = (es: Edge[]) => es.filter(e => !(e.target === c.target && e.targetHandle === c.targetHandle));
+    if (conv && s && t && specs[conv.node]) {
+      // Mismatched ports: put the converter in between, drawn as a small adapter chip
+      const spec = specs[conv.node];
+      const id = `${conv.node.replace(/[^a-z0-9]+/gi, '_')}_${Date.now().toString(36)}`;
+      const position = { x: (s.position.x + t.position.x) / 2, y: (s.position.y + t.position.y) / 2 + 90 };
+      setNodes(ns => [...ns, decorate({ id, type: 'flow', position,
+        data: { nodeType: conv.node, label: conv.label, params: Object.fromEntries(spec.params.map(p => [p.key, p.default])), adapter: true } })]);
+      setEdges(es => [...keep(es),
+        { id: `e_${c.source}_${id}`, source: c.source!, sourceHandle: c.sourceHandle ?? null, target: id, targetHandle: conv.in_port, style: { strokeWidth: 1.8, strokeDasharray: '4 3' } },
+        { id: `e_${id}_${c.target}`, source: id, sourceHandle: conv.out_port, target: c.target!, targetHandle: c.targetHandle ?? null, style: { strokeWidth: 1.8, strokeDasharray: '4 3' } }]);
+      setStatus(`Inserted the adapter “${conv.label}” (${out?.data_type ?? out?.type} → ${inp?.data_type ?? inp?.type})`);
+    } else {
+      setEdges(es => addEdge({ ...c, animated: false, style: { strokeWidth: 1.8 } }, keep(es)));
+    }
     markStale(descendants(c.target!, edges));
     setDirty(true);
-  }, [edges, markStale, setEdges]);
+  }, [converters, decorate, edges, markStale, portsOf, setEdges, setNodes, specs]);
 
   const isValidConnection = useCallback((c: Connection | Edge) => {
     if (c.source === c.target) return false;
-    const s = nodes.find(n => n.id === c.source), t = nodes.find(n => n.id === c.target);
-    const out = s && specs[s.data.nodeType]?.outputs.find(p => p.id === c.sourceHandle);
-    const inp = t && specs[t.data.nodeType]?.inputs.find(p => p.id === c.targetHandle);
-    if (!out || !inp || !compatible(out, inp)) return false;
+    const { out, inp } = portsOf(c);
+    if (!out || !inp || (!compatible(out, inp) && !findConverter(out, inp, converters))) return false;
     return !descendants(c.target, edges).has(c.source);   // no cycles
-  }, [edges, nodes, specs]);
+  }, [converters, edges, portsOf]);
 
   const updateNode = useCallback((id: string, patch: Partial<FlowNodeData>, staleDownstream = true) => {
     setNodes(ns => ns.map(n => (n.id === id ? { ...n, data: { ...n.data, ...patch } } : n)));
@@ -212,6 +239,10 @@ function Editor({ incoming, onIncomingConsumed }: { incoming?: IncomingPipeline 
     } catch (e) { setError((e as Error).message); }
   }, [applyRun, edges, nodes]);
   runTo.current = (id: string | null) => { start(id); };
+  // A template opened with "Open and run": start once its nodes are on the canvas
+  useEffect(() => {
+    if (pendingRun.current && nodes.length) { pendingRun.current = false; start(null); }
+  }, [nodes, start]);
 
   useEffect(() => {
     if (run && run.status !== 'running') {
@@ -332,6 +363,7 @@ function Editor({ incoming, onIncomingConsumed }: { incoming?: IncomingPipeline 
           )}
         </span>
         <button style={btn()} onClick={newPipeline} title="New pipeline"><FilePlus2 size={13} /></button>
+        {onOpenTemplates && <button style={btn()} onClick={onOpenTemplates} title="Start from a ready-made pipeline">Templates</button>}
         {pipeline.id && <button style={btn('danger')} onClick={removePipeline} title="Delete pipeline"><Trash2 size={13} /></button>}
         <span style={{ width: 1, height: 22, background: BORDER, margin: '0 4px' }} />
         {running ? (
@@ -459,6 +491,6 @@ function Editor({ incoming, onIncomingConsumed }: { incoming?: IncomingPipeline 
   );
 }
 
-export function FlowEditor(props: { incoming?: IncomingPipeline | null; onIncomingConsumed?: () => void }) {
+export function FlowEditor(props: EditorProps) {
   return <ReactFlowProvider><Editor {...props} /></ReactFlowProvider>;
 }

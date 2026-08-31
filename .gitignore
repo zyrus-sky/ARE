@@ -76,3 +76,6 @@ data/lancedb/
 
 # Third-party reference clones (their own git repositories)
 tools/react-bits/
+
+# Pack runtime state, downloaded model files and job records (local, machine-specific)
+data/packs/

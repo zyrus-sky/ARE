@@ -1,0 +1,31 @@
+{
+ "description": "Observed = predicted in every risk group: O/E 1, groups match exactly",
+ "inputs": {
+  "data": "data.csv"
+ },
+ "params": {
+  "probability": "risk",
+  "outcome": "event",
+  "groups": 10
+ },
+ "expected": {
+  "groups": {
+   "file": "groups_expected.csv",
+   "key": "group",
+   "columns": [
+    "n",
+    "mean_predicted",
+    "observed_rate"
+   ],
+   "rtol": 1e-06
+  },
+  "summary": {
+   "file": "summary_expected.csv",
+   "key": "measure",
+   "columns": [
+    "value"
+   ],
+   "rtol": 1e-06
+  }
+ }
+}

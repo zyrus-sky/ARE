@@ -11,6 +11,7 @@ export interface FlowNodeData extends Record<string, unknown> {
   state?: NodeState;
   stale?: boolean;
   onRunTo?: (id: string) => void;
+  adapter?: boolean;   // a converter inserted between mismatched ports
 }
 
 const PORT_COLORS: Record<PortType, string> = {
@@ -50,7 +51,7 @@ export const FlowNode = memo(function FlowNode({ id, data, selected }: NodeProps
   const err = d.state?.status === 'error';
   const rows = Math.max(spec?.inputs.length ?? 0, spec?.outputs.length ?? 0, 1);
   return (
-    <div style={{ minWidth: 190, maxWidth: 260, background: '#0d1220', color: '#fff', borderRadius: 10, fontSize: 12,
+    <div style={{ minWidth: d.adapter ? 150 : 190, maxWidth: 260, background: d.adapter ? '#111827' : '#0d1220', ...(d.adapter ? { borderStyle: 'dashed' } : {}), color: '#fff', borderRadius: 10, fontSize: 12,
       border: `1.5px solid ${selected ? color : err ? '#f8717180' : 'rgba(255,255,255,0.1)'}`, boxShadow: selected ? `0 0 0 3px ${color}33` : '0 4px 14px rgba(0,0,0,0.4)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 9px', borderBottom: '1px solid rgba(255,255,255,0.06)', background: `${color}14`, borderRadius: '9px 9px 0 0' }}>
         <span style={{ fontSize: 13 }}>{spec?.icon ?? '◆'}</span>

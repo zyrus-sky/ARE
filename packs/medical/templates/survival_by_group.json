@@ -1,0 +1,201 @@
+{
+ "id": "medical.survival_by_group",
+ "name": "Survival by group",
+ "description": "Kaplan-Meier curves per group with the log-rank test, plus a Cox model giving the hazard ratio between groups, in one report.",
+ "category": "Survival",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "time",
+   "label": "Follow-up time column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "km",
+     "param": "time"
+    },
+    {
+     "node": "cox",
+     "param": "time"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "event",
+   "label": "Event column (1 = event)",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "km",
+     "param": "event"
+    },
+    {
+     "node": "cox",
+     "param": "event"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "group",
+   "label": "Group column (e.g. treatment arm)",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "km",
+     "param": "group"
+    },
+    {
+     "node": "cox",
+     "param": "covariates",
+     "as_list": true
+    }
+   ],
+   "from_input": "dataset"
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 80
+    },
+    "data": {
+     "label": "Patients",
+     "params": {}
+    }
+   },
+   {
+    "id": "km",
+    "type": "tool:medical.km_survival",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Kaplan-Meier",
+     "params": {}
+    }
+   },
+   {
+    "id": "cox",
+    "type": "tool:medical.cox_regression",
+    "position": {
+     "x": 330,
+     "y": 220
+    },
+    "data": {
+     "label": "Cox model",
+     "params": {}
+    }
+   },
+   {
+    "id": "curve",
+    "type": "chart",
+    "position": {
+     "x": 660,
+     "y": -60
+    },
+    "data": {
+     "label": "Survival curves",
+     "params": {
+      "mark": "line",
+      "x": "time",
+      "y": [
+       "survival"
+      ],
+      "agg": "none",
+      "color": "group",
+      "title": "Kaplan-Meier survival"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 80
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Survival by group",
+      "headings": "Survival curves\nMedian survival and log-rank test\nHazard ratios\nProportional-hazards check"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_km_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "km",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_data_out_cox_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "cox",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_km_curves_curve_in",
+    "source": "km",
+    "sourceHandle": "curves",
+    "target": "curve",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_curve_chart_report_a",
+    "source": "curve",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_km_summary_report_b",
+    "source": "km",
+    "sourceHandle": "summary",
+    "target": "report",
+    "targetHandle": "b"
+   },
+   {
+    "id": "e_cox_hazard_ratios_report_c",
+    "source": "cox",
+    "sourceHandle": "hazard_ratios",
+    "target": "report",
+    "targetHandle": "c"
+   },
+   {
+    "id": "e_cox_ph_test_report_d",
+    "source": "cox",
+    "sourceHandle": "ph_test",
+    "target": "report",
+    "targetHandle": "d"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "curve",
+  "km"
+ ],
+ "references": []
+}

@@ -1,0 +1,29 @@
+{
+ "description": "BCG vaccine trials, log risk ratio, random effects (DL); values as reported by metafor",
+ "inputs": {
+  "studies": "studies.csv"
+ },
+ "params": {
+  "study": "trial",
+  "input": "counts",
+  "events_treatment": "tpos",
+  "n_treatment": "n_t",
+  "events_control": "cpos",
+  "n_control": "n_c",
+  "measure": "RR",
+  "tau_method": "DL"
+ },
+ "expected": {
+  "pooled": {
+   "file": "expected.csv",
+   "key": "model",
+   "columns": [
+    "estimate",
+    "tau2",
+    "I2_percent",
+    "Q"
+   ],
+   "rtol": 0.001
+  }
+ }
+}

@@ -1,0 +1,220 @@
+"""Loading domain packs from disk, and the state ARE keeps about them (built runtimes, tool test results).
+
+First-party packs ship in the repository under ``packs/``. A pack folder holds ``pack.json``, ``runtimes/<id>/
+runtime.json``, ``tools/<id>/tool.json`` (+ code + ``tests/``), ``templates/*.json``, an optional playbook and
+knowledge files. State lives in ``data/packs/state.json``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import threading
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
+
+from services.packs.model import PackSpec, RuntimeSpec, TemplateSpec, ToolSpec
+
+log = logging.getLogger(__name__)
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PACKS_DIR = _PROJECT_ROOT / "packs"
+DATA_DIR = _PROJECT_ROOT / "data" / "packs"
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def dir_hash(folder: Path, skip: tuple[str, ...] = ("tests",)) -> str:
+    """Content hash of a tool or runtime folder (names and bytes), for cache keys and versions."""
+    h = hashlib.sha256()
+    for p in sorted(folder.rglob("*")):
+        rel = p.relative_to(folder)
+        if p.is_file() and not (rel.parts and rel.parts[0] in skip) and "__pycache__" not in rel.parts:
+            h.update(str(rel).replace("\\", "/").encode())
+            h.update(p.read_bytes())
+    return h.hexdigest()
+
+
+@dataclass
+class Tool:
+    pack: str
+    spec: ToolSpec
+    folder: Path
+    hash: str
+
+    @property
+    def key(self) -> str:
+        return f"{self.pack}.{self.spec.id}"
+
+
+@dataclass
+class Runtime:
+    pack: str
+    spec: RuntimeSpec
+    folder: Path
+    hash: str
+
+    @property
+    def key(self) -> str:
+        return f"{self.pack}-{self.spec.id}"
+
+
+@dataclass
+class Pack:
+    spec: PackSpec
+    folder: Path
+    runtimes: dict[str, Runtime] = field(default_factory=dict)
+    tools: dict[str, Tool] = field(default_factory=dict)
+    templates: dict[str, TemplateSpec] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
+
+    def playbook(self) -> str:
+        if self.spec.playbook and (self.folder / self.spec.playbook).is_file():
+            return (self.folder / self.spec.playbook).read_text(encoding="utf-8")
+        return ""
+
+
+def _load(folder: Path) -> Pack | None:
+    try:
+        spec = PackSpec.model_validate_json((folder / "pack.json").read_text(encoding="utf-8"))
+    except (OSError, ValidationError, ValueError) as e:
+        log.warning("pack %s: invalid pack.json: %s", folder.name, e)
+        return None
+    pack = Pack(spec, folder)
+    for kind, pattern, model in (("runtime", "runtimes/*/runtime.json", RuntimeSpec), ("tool", "tools/*/tool.json", ToolSpec)):
+        for f in sorted(folder.glob(pattern)):
+            try:
+                item = model.model_validate_json(f.read_text(encoding="utf-8"))
+            except (ValidationError, ValueError) as e:
+                pack.errors.append(f"{kind} {f.parent.name}: {str(e)[:300]}")
+                continue
+            if kind == "runtime":
+                pack.runtimes[item.id] = Runtime(spec.id, item, f.parent, hashlib.sha256(f.read_bytes()).hexdigest())
+            else:
+                lib = folder / "lib"
+                h = dir_hash(f.parent) + (dir_hash(lib) if lib.is_dir() else "")
+                pack.tools[item.id] = Tool(spec.id, item, f.parent, hashlib.sha256(h.encode()).hexdigest())
+    for t in pack.tools.values():
+        if t.spec.runtime not in pack.runtimes and t.spec.runtime != "core":
+            pack.errors.append(f"tool {t.spec.id}: unknown runtime {t.spec.runtime}")
+    for f in sorted(folder.glob("templates/*.json")):
+        try:
+            tpl = TemplateSpec.model_validate_json(f.read_text(encoding="utf-8"))
+            pack.templates[tpl.id] = tpl
+        except (ValidationError, ValueError) as e:
+            pack.errors.append(f"template {f.stem}: {str(e)[:300]}")
+    for e in pack.errors:
+        log.warning("pack %s: %s", spec.id, e)
+    return pack
+
+
+class PackRegistry:
+    def __init__(self, packs_dir: Path = PACKS_DIR, data_dir: Path = DATA_DIR):
+        self.packs_dir = packs_dir
+        self.data_dir = data_dir
+        self._lock = threading.Lock()
+        self._packs: dict[str, Pack] | None = None
+        self._listeners: list = []
+
+    # ─── packs ───
+    def packs(self) -> dict[str, Pack]:
+        if self._packs is None:
+            self.reload()
+        return self._packs or {}
+
+    def reload(self) -> None:
+        packs: dict[str, Pack] = {}
+        if self.packs_dir.is_dir():
+            for d in sorted(self.packs_dir.iterdir()):
+                if (d / "pack.json").is_file() and (p := _load(d)):
+                    packs[p.spec.id] = p
+        self._packs = packs
+        self.changed()
+
+    def on_change(self, fn) -> None:
+        self._listeners.append(fn)
+
+    def changed(self) -> None:
+        for fn in self._listeners:
+            try:
+                fn()
+            except Exception:   # a listener must not break loading
+                log.exception("pack change listener failed")
+
+    def tool(self, key: str) -> Tool | None:
+        pack, _, tid = key.partition(".")
+        p = self.packs().get(pack)
+        return p.tools.get(tid) if p else None
+
+    def runtime(self, pack: str, rid: str) -> Runtime | None:
+        p = self.packs().get(pack)
+        return p.runtimes.get(rid) if p else None
+
+    def templates(self) -> list[tuple[Pack, TemplateSpec]]:
+        return [(p, t) for p in self.packs().values() for t in p.templates.values()]
+
+    # ─── state ───
+    def _state_path(self) -> Path:
+        return self.data_dir / "state.json"
+
+    def state(self) -> dict[str, Any]:
+        try:
+            return json.loads(self._state_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {"runtimes": {}, "tools": {}}
+
+    def _write_state(self, st: dict) -> None:
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        tmp = self._state_path().with_suffix(".tmp")
+        tmp.write_text(json.dumps(st, indent=1, default=str), encoding="utf-8")
+        tmp.replace(self._state_path())
+
+    def set_runtime_state(self, rt: Runtime, **fields) -> None:
+        with self._lock:
+            st = self.state()
+            st.setdefault("runtimes", {})[rt.key] = {**st.get("runtimes", {}).get(rt.key, {}), **fields, "updated_at": now()}
+            self._write_state(st)
+        self.changed()
+
+    def runtime_state(self, rt: Runtime) -> dict:
+        return self.state().get("runtimes", {}).get(rt.key, {})
+
+    def runtime_image(self, pack: str, rid: str) -> str | None:
+        """The built image for this runtime, if it was built from the current runtime.json."""
+        rt = self.runtime(pack, rid)
+        if not rt:
+            return None
+        s = self.runtime_state(rt)
+        return s.get("image") if s.get("status") == "built" and s.get("hash") == rt.hash else None
+
+    def set_tool_state(self, tool: Tool, **fields) -> None:
+        with self._lock:
+            st = self.state()
+            st.setdefault("tools", {})[tool.key] = {**fields, "updated_at": now()}
+            self._write_state(st)
+        self.changed()
+
+    def tool_state(self, tool: Tool) -> dict:
+        s = self.state().get("tools", {}).get(tool.key, {})
+        return s if s.get("hash") == tool.hash else {}   # results for an older version of the tool do not count
+
+    def tool_trust(self, tool: Tool) -> str:
+        s = self.tool_state(tool)
+        return "tested" if s.get("status") == "pass" else "failed" if s.get("status") == "fail" else "untested"
+
+
+_registry: PackRegistry | None = None
+
+
+def get_registry() -> PackRegistry:
+    global _registry
+    if _registry is None:
+        _registry = PackRegistry()
+    return _registry

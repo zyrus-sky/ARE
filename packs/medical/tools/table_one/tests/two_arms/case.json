@@ -1,0 +1,31 @@
+{
+ "description": "Structure of Table 1 by arm: the variables, Overall and both arms, with p-values",
+ "inputs": {
+  "data": "data.csv"
+ },
+ "params": {
+  "columns": [
+   "age",
+   "sex"
+  ],
+  "group": "arm"
+ },
+ "expected": {
+  "table": {
+   "has_columns": [
+    "variable",
+    "level",
+    "Overall",
+    "A",
+    "B"
+   ],
+   "min_rows": 4,
+   "contains": {
+    "variable": [
+     "age",
+     "sex"
+    ]
+   }
+  }
+ }
+}

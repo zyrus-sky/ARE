@@ -1,0 +1,30 @@
+{
+  "id": "sample_size",
+  "name": "Sample size and power",
+  "description": "Participants needed (per group and in total, inflated for dropout) to detect a difference between two proportions, two means, a paired mean difference, or a hazard ratio (log-rank, Schoenfeld), with a power curve.",
+  "runtime": "medical-core",
+  "inputs": [],
+  "outputs": [
+    {"name": "result", "type": "Table", "doc": "quantity, value"},
+    {"name": "power_curve", "type": "Table", "doc": "n_per_group (or events), power"}
+  ],
+  "params": [
+    {"name": "design", "type": "enum", "label": "Comparison", "default": "two_proportions", "choices": ["two_proportions", "two_means", "paired_means", "survival_logrank"]},
+    {"name": "p1", "type": "float", "label": "Proportion in group 1", "default": 0.6, "min": 0, "max": 1},
+    {"name": "p2", "type": "float", "label": "Proportion in group 2", "default": 0.4, "min": 0, "max": 1},
+    {"name": "difference", "type": "float", "label": "Mean difference to detect", "default": 5.0},
+    {"name": "sd", "type": "float", "label": "Standard deviation (of differences, if paired)", "default": 10.0},
+    {"name": "hazard_ratio", "type": "float", "label": "Hazard ratio to detect", "default": 0.7, "min": 0.01, "max": 100},
+    {"name": "event_probability", "type": "float", "label": "Probability of an event during the study", "default": 0.5, "min": 0.01, "max": 1},
+    {"name": "alpha", "type": "float", "label": "Significance level", "default": 0.05, "min": 0.0001, "max": 0.5},
+    {"name": "power", "type": "float", "label": "Power", "default": 0.8, "min": 0.5, "max": 0.999},
+    {"name": "ratio", "type": "float", "label": "Allocation ratio (group 2 / group 1)", "default": 1.0, "min": 0.1, "max": 10},
+    {"name": "two_sided", "type": "bool", "label": "Two-sided test", "default": true},
+    {"name": "dropout", "type": "float", "label": "Expected dropout", "default": 0.0, "min": 0, "max": 0.9}
+  ],
+  "references": [
+    {"text": "Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. 1988.", "url": "https://doi.org/10.4324/9780203771587"},
+    {"text": "Schoenfeld DA. Sample-size formula for the proportional-hazards regression model. Biometrics. 1983;39:499-503.", "url": "https://doi.org/10.2307/2531021"}
+  ],
+  "tags": ["trial design", "sample size", "power"]
+}

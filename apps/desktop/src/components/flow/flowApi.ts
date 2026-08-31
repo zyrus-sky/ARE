@@ -15,7 +15,7 @@ export interface ParamSpec {
 export interface NodeSpec {
   id: string; label: string; category: string; description: string; icon: string;
   inputs: PortSpec[]; outputs: PortSpec[]; params: ParamSpec[];
-  version?: string; badge?: { trust: string; block_id: string } | null;
+  version?: string; badge?: { trust: string; block_id?: string; tool?: string } | null;
 }
 
 export type NodeStatus = 'pending' | 'running' | 'done' | 'cached' | 'error' | 'skipped' | 'cancelled';
@@ -55,9 +55,24 @@ export const flowApi = {
   pipeline: (id: string) => api<SavedPipeline>(`/api/flow/pipelines/${id}`),
   savePipeline: (p: SavedPipeline) => api<SavedPipeline>('/api/flow/pipelines', { method: 'POST', body: JSON.stringify(p) }),
   deletePipeline: (id: string) => api<{ deleted: string }>(`/api/flow/pipelines/${id}`, { method: 'DELETE' }),
+  converters: () => api<Converter[]>('/api/flow/converters'),
   exportScript: (graph: EngineGraph, name: string, runId?: string | null) =>
     api<string>('/api/flow/export', { method: 'POST', body: JSON.stringify({ graph, name, run_id: runId ?? null }) }),
 };
+
+/** A node that turns one kind of port into another (inserted between mismatched ports). */
+export interface Converter {
+  node: string; label: string; in_port: string; out_port: string;
+  from: { type: PortType; data_type: string | null }; to: { type: PortType; data_type: string | null };
+}
+
+const asPort = (p: { type: PortType; data_type: string | null }): PortSpec => ({ id: '', label: '', optional: false, ...p });
+
+/** The converter to put between an output and an input that cannot be connected directly, if any. */
+export function findConverter(out: PortSpec, inp: PortSpec, converters: Converter[]): Converter | undefined {
+  if (compatible(out, inp)) return undefined;
+  return converters.find(c => compatible(out, asPort(c.from)) && compatible(asPort(c.to), inp));
+}
 
 /** Whether an output port can feed an input port (files must also hold the same kind of data, when both say). */
 export function compatible(out: PortSpec, inp: PortSpec): boolean {
@@ -69,7 +84,10 @@ export function compatible(out: PortSpec, inp: PortSpec): boolean {
 export const TRUST_STYLE: Record<string, { label: string; color: string; hint: string }> = {
   reproduced: { label: 'Reproduced', color: '#34d399', hint: "matched the paper's reported metric" },
   example: { label: 'Example', color: '#22d3ee', hint: "matched the repository's own example output" },
+  tested: { label: 'Tested', color: '#34d399', hint: 'passes golden tests with independently known answers' },
   smoke: { label: 'Smoke', color: '#a3e635', hint: 'ran on a synthetic input and produced valid output' },
+  failed: { label: 'Tests failing', color: '#f87171', hint: 'its golden tests fail: check the Packs page before relying on it' },
+  untested: { label: 'Untested', color: '#94a3b8', hint: 'golden tests have not run for this version (build its runtime on the Packs page)' },
   modified: { label: 'Modified', color: '#fbbf24', hint: 'adapter edited since it was last verified' },
   unverified: { label: 'Unverified', color: '#94a3b8', hint: 'not verified yet' },
 };

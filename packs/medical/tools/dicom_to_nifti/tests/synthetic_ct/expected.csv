@@ -1,0 +1,2 @@
+series_number,modality,slices,rows,columns,spacing_mm
+2,CT,6,16,16,0.8x0.8x2.5

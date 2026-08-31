@@ -547,7 +547,11 @@ class Resolver:
             gated = bool(info.get("gated"))
             lic = (info.get("cardData") or {}).get("license") or next(
                 (t.split(":", 1)[1] for t in info.get("tags", []) if t.startswith("license:")), None)
-            if via != "query" and info["id"].split("/")[0].lower() != repo_owner:
+            readme = (bundle.scan.readme_text or "").lower() if bundle.scan else ""
+            if via != "query" and info["id"].split("/")[0].lower() != repo_owner and info["id"].lower() in readme:
+                # a different org name (e.g. lab "wanglab" vs GitHub "bowang-lab"), but the official README links it
+                via = "Hugging Face model linked from the official README"
+            elif via != "query" and info["id"].split("/")[0].lower() != repo_owner:
                 via = ("third-party Hugging Face model citing the paper" if repo_owner
                        else "third-party? Hugging Face model citing the paper (no official code to compare publishers)")
             items.setdefault(info["id"], WeightRef(uri=f"hf://{info['id']}", host="huggingface", license=lic, gated=gated, found_via=via))

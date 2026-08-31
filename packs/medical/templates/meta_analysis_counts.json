@@ -1,0 +1,204 @@
+{
+ "id": "medical.meta_analysis_counts",
+ "name": "Meta-analysis of trials (event counts)",
+ "description": "Pools 2x2 trial results as risk ratios, odds ratios or risk differences: fixed and random effects, heterogeneity, prediction interval, study weights.",
+ "category": "Evidence synthesis",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "label": "Study name column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "meta",
+     "param": "study"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "events_treatment",
+   "label": "Events, treatment",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "meta",
+     "param": "events_treatment"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "n_treatment",
+   "label": "Total, treatment",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "meta",
+     "param": "n_treatment"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "events_control",
+   "label": "Events, control",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "meta",
+     "param": "events_control"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "n_control",
+   "label": "Total, control",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "meta",
+     "param": "n_control"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "measure",
+   "label": "Measure",
+   "kind": "select",
+   "targets": [
+    {
+     "node": "meta",
+     "param": "measure"
+    }
+   ],
+   "default": "RR",
+   "choices": [
+    "RR",
+    "OR",
+    "RD"
+   ]
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Trials",
+     "params": {}
+    }
+   },
+   {
+    "id": "meta",
+    "type": "tool:medical.meta_analysis",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Meta-analysis",
+     "params": {
+      "input": "counts",
+      "tau_method": "REML"
+     }
+    }
+   },
+   {
+    "id": "weights",
+    "type": "chart",
+    "position": {
+     "x": 660,
+     "y": -60
+    },
+    "data": {
+     "label": "Study weights",
+     "params": {
+      "mark": "bar",
+      "x": "study",
+      "y": [
+       "weight_random"
+      ],
+      "agg": "sum",
+      "title": "Random-effects weights"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Meta-analysis",
+      "headings": "Study weights\nPooled estimates and heterogeneity\nStudies"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_meta_studies",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "meta",
+    "targetHandle": "studies"
+   },
+   {
+    "id": "e_meta_forest_weights_in",
+    "source": "meta",
+    "sourceHandle": "forest",
+    "target": "weights",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_weights_chart_report_a",
+    "source": "weights",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_meta_pooled_report_b",
+    "source": "meta",
+    "sourceHandle": "pooled",
+    "target": "report",
+    "targetHandle": "b"
+   },
+   {
+    "id": "e_meta_forest_report_c",
+    "source": "meta",
+    "sourceHandle": "forest",
+    "target": "report",
+    "targetHandle": "c"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "meta"
+ ],
+ "references": []
+}

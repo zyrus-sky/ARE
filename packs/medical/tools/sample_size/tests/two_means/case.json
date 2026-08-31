@@ -1,0 +1,19 @@
+{
+ "description": "Cohen's d 0.5, alpha 0.05, power 0.8: 64 per group (Cohen 1988)",
+ "inputs": {},
+ "params": {
+  "design": "two_means",
+  "difference": 5,
+  "sd": 10
+ },
+ "expected": {
+  "result": {
+   "file": "expected.csv",
+   "key": "quantity",
+   "columns": [
+    "value"
+   ],
+   "rtol": 0
+  }
+ }
+}

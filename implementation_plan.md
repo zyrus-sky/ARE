@@ -1,6 +1,6 @@
 # Implementation Plan: ARE v3, Paper-to-Block Engine + Research Objects
 
-**Status (2026-10-01):** Approved. **P0 done** (installer hardening, shared types, spec/ADR updates). **P1 done except its acceptance target:** the pilot matched 16/20 with no false "ready" against a ≥18/20 target (`docs/intake_pilot_results.md`). The Method Card's LLM half now runs live through agy (MedSAM: 19/19 quotes verified), and S1b web research fills report gaps (DECISION-011). **P2 done:** all security tests pass on Podman, and 8/10 pilot repos build without human help, against a ≥7/10 target (`docs/build_pilot_results.md`). Builds now infer undeclared dependencies and must pass a smoke import in the run sandbox; the two failures need an approved patch (SatMAE) or an allowlist addition (hls-foundation-os). **F1–F4 done** (§12, DECISION-013/014): datasets, Authoring, Dashboards, Globe and the Canvas run on one DuckDB engine with no demo data; Home's Ask plans, runs, repairs and answers through canvas graphs. **P3/P4 first slice done** (DECISION-015): wrap → L0/L1 verify → register → Canvas node, proven on Segment Anything; converters, L2, the domain-shift check and the spot-check are next. **Proposed, not started:** the tool library and domain packs (§13) and simulation fitted to real data (§14); P5+ and F6.
+**Status (2026-10-01):** Approved. **P0 done** (installer hardening, shared types, spec/ADR updates). **P1 done except its acceptance target:** the pilot matched 16/20 with no false "ready" against a ≥18/20 target (`docs/intake_pilot_results.md`). The Method Card's LLM half now runs live through agy (MedSAM: 19/19 quotes verified), and S1b web research fills report gaps (DECISION-011). **P2 done:** all security tests pass on Podman, and 8/10 pilot repos build without human help, against a ≥7/10 target (`docs/build_pilot_results.md`). Builds now infer undeclared dependencies and must pass a smoke import in the run sandbox; the two failures need an approved patch (SatMAE) or an allowlist addition (hls-foundation-os). **F1–F4 done** (§12, DECISION-013/014): datasets, Authoring, Dashboards, Globe and the Canvas run on one DuckDB engine with no demo data; Home's Ask plans, runs, repairs and answers through canvas graphs. **P3/P4 first slice done** (DECISION-015): wrap → L0/L1 verify → register → Canvas node, proven on Segment Anything; converters, L2, the domain-shift check and the spot-check are next. **Domain packs (§13, DECISION-016):** framework, Packs page and Templates gallery done. The medical pack has 17 tools, 15 of them passing golden tests (TotalSegmentator waits for the `/dev/shm` approval, BiomedCLIP for a runtime rebuild), plus 9 medical and 12 core templates. **Fitted simulation (§14, DECISION-017) done.** **P4 converters** (adapter chips) done. P5+ and F6 not started.
 **Date:** 2026-09-30
 **Touches:** orchestrator, sandbox (**approval required**), plugin-sdk (**approval required**), types, desktop UI, reports, embeddings, docs.
 
@@ -391,7 +391,61 @@ on the F3 engine:
 Removed outright: the social media panel's invented posts, "recent reports", preset dashboards, the fake data
 sources and the scripted simulation flow. The Superset panel is shown only when `SUPERSET_URL` is set.
 
-## 13. Tool library and domain packs (proposed 2026-10-01, not started)
+## 13. Tool library and domain packs (approved 2026-10-01; medical pack first)
+
+**Build plan (2026-10-01).**
+- **Packs** live in `packs/<id>/` (first-party, in the repo) with `pack.json`, `tools/`, `runtimes/`, `templates/`,
+  `playbook.md` and `knowledge/`. `services/packs/` loads and validates them. Installing third-party packs from a zip or
+  GitHub needs `packages/plugin-sdk/validator.py` to accept `kind: "pack"`: that is a diff for approval (AGENTS.md §2),
+  not applied.
+- **Runtimes** are ARE-owned images, one per family of tools. Each is built from a local source folder holding a
+  requirements list, the model files and a `main.py` that imports what the smoke test must import. The build goes
+  through the existing hardened builder: a subclass overrides only `fetch_source`, so builds still use the
+  allowlisting proxy, CPU torch pinning, the pickle scan and the smoke import, and nothing under `services/sandbox/`
+  changes. Model files (weights, tokenizers, configs) are downloaded on the host from their official source, with
+  sha256 recorded; they are never executed on the host. **R tools need an R runtime**, which this builder cannot make
+  (it installs pip packages only); an R base image is a sandbox change and goes to approval separately.
+- **Tools** are scripts with `tool.json` (typed ports and parameters, as for paper blocks), run with the paper-block
+  adapter contract in the run sandbox (no network) on their runtime image. **Golden tests** (`tests/<case>/` with
+  inputs, parameters and expected outputs whose values are independently known, e.g. textbook datasets and
+  hand-computed 2×2 tables) give the trust level "tested". Every tool is a Canvas node (category = the pack), so Ask
+  can plan with it too.
+- **Templates** are ready-made graphs (tools, paper blocks and core nodes already connected) that declare which
+  inputs the user must supply (a folder, a dataset, a column). "Use template" asks for those inputs, opens the graph
+  on the Canvas and can run it. Core templates cover general analyses; each pack adds its own.
+
+**Medical pack, contents.**
+- Statistics and reporting tools (runtime `medical-core`: lifelines, statsmodels, scikit-learn, tableone, pingouin,
+  SciPy):
+  - Kaplan-Meier with the log-rank test; Cox regression with a proportional-hazards check;
+  - ROC with a confidence interval and Youden threshold; diagnostic accuracy with Wilson intervals; calibration;
+  - Table 1; agreement (Cohen's κ, ICC, Bland-Altman); sample size and power; random-effects meta-analysis.
+- Imaging utilities (same runtime: nibabel, SimpleITK, pydicom, dicom2nifti): DICOM series → NIfTI; volumes per label
+  in mL; slice previews with mask overlay.
+- Pretrained and fine-tuned models, each a runtime plus a tool:
+  - **TotalSegmentator 2.18** (CT organs; fast 3 mm model on CPU);
+  - **TorchXRayVision 1.5** (chest X-ray: 18 findings, DenseNet trained on 8 datasets);
+  - **BiomedCLIP** (Microsoft, zero-shot labels for medical images);
+  - clinical entity extraction (`d4data/biomedical-ner-all`);
+  - de-identification (`obi/deid_roberta_i2b2`);
+  - **MedSAM2** (2025) through the paper-block pipeline: the CT-lesion, MRI liver-lesion and heart-ultrasound
+    fine-tunes plus the latest general model, segmenting from box prompts.
+  - Gated models (MedGemma, BiomedParse) need the user's licence acceptance and token, which ARE never passes into a
+    sandbox; they are listed and skipped.
+- Templates:
+  - CT organ volumes (NIfTI or DICOM);
+  - chest X-ray screening;
+  - zero-shot image labelling;
+  - survival by group;
+  - diagnostic accuracy study (STARD);
+  - Table 1;
+  - inter-rater agreement;
+  - meta-analysis;
+  - clinical notes: de-identify, then extract entities;
+  - trial sample size;
+  - lesion measurements with MedSAM2.
+
+**Previous proposal text, kept for reference:**
 
 **Today.** Plugins install from a zip, a GitHub repo or a folder, with a hardened, validated installer. A manifest can declare agent tools, a knowledge bank, a model and report templates. `script_library/` holds 6 small scripts with manifests, and `services/embeddings/script_indexer.py` can embed them into LanceDB for search. None of this reaches the Canvas or Ask yet, the scripts have no tests, and the plugin tool tiers (`wasm`, `e2b`) are not wired to the container sandbox.
 

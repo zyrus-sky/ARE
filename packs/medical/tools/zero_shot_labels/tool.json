@@ -1,0 +1,21 @@
+{
+  "id": "zero_shot_labels",
+  "name": "Zero-shot image labels (BiomedCLIP)",
+  "description": "Labels medical images with categories you name in plain words (modality, organ, stain, finding…) using BiomedCLIP, a vision-language model pretrained on 15 million PubMed Central figures. No training data needed; check a sample of results before relying on them.",
+  "runtime": "biomedclip",
+  "inputs": [{"name": "images", "type": "Image2D", "doc": "Medical images (PNG, JPEG)"}],
+  "outputs": [
+    {"name": "labels", "type": "Table", "doc": "image, label, probability for every candidate label"},
+    {"name": "best", "type": "Table", "doc": "image, best label, its probability, runner-up"}
+  ],
+  "params": [
+    {"name": "labels", "type": "text", "label": "Candidate labels (one per line)", "required": true,
+     "default": "chest X-ray\nbrain MRI\nbone X-ray\nH&E histopathology\nimmunohistochemistry histopathology\nCT scan\nultrasound",
+     "doc": "Plain phrases; 'this is a photo of' is added in front of each"},
+    {"name": "template", "type": "string", "label": "Prompt template", "default": "this is a photo of {}"}
+  ],
+  "references": [
+    {"text": "Zhang S, Xu Y, Usuyama N, et al. A multimodal biomedical foundation model trained from fifteen million image-text pairs. NEJM AI. 2025;2(1).", "url": "https://doi.org/10.1056/AIoa2400640"}
+  ],
+  "tags": ["imaging", "zero-shot", "vision-language", "pretrained model"]
+}

@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from services.flow import nodes_analysis, nodes_blocks, nodes_more, nodes_table  # noqa: F401 — register nodes
+from services.flow import nodes_analysis, nodes_blocks, nodes_more, nodes_sim, nodes_table, nodes_tools  # noqa: F401 — register nodes
 from services.flow.core import REGISTRY, Artifact, Cancelled, Ctx, NodeError
 
 ENGINE_VERSION = "1"

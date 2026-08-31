@@ -1,0 +1,23 @@
+{
+ "description": "Bias 0.6; limits of agreement 0.6 \u00b1 1.96 SD of differences",
+ "inputs": {
+  "data": "data.csv"
+ },
+ "params": {
+  "raters": [
+   "method_a",
+   "method_b"
+  ],
+  "method": "bland_altman"
+ },
+ "expected": {
+  "results": {
+   "file": "expected.csv",
+   "key": "measure",
+   "columns": [
+    "value"
+   ],
+   "rtol": 1e-06
+  }
+ }
+}

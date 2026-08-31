@@ -1,0 +1,36 @@
+{
+ "description": "Freireich 6-MP vs placebo: medians 23 and 8 weeks, log-rank chi-square 16.79",
+ "inputs": {
+  "data": "data.csv"
+ },
+ "params": {
+  "time": "weeks",
+  "event": "relapse",
+  "group": "arm"
+ },
+ "expected": {
+  "curves": {
+   "file": "curves_expected.csv",
+   "key": [
+    "group",
+    "time"
+   ],
+   "columns": [
+    "survival"
+   ],
+   "rtol": 1e-05,
+   "atol": 1e-06
+  },
+  "summary": {
+   "file": "summary_expected.csv",
+   "key": "group",
+   "columns": [
+    "n",
+    "events",
+    "median",
+    "logrank_chi2"
+   ],
+   "rtol": 0.0001
+  }
+ }
+}

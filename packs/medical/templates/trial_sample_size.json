@@ -1,0 +1,194 @@
+{
+ "id": "medical.trial_sample_size",
+ "name": "Sample size for a trial",
+ "description": "Participants (or events) needed to detect the difference you expect, with a power curve. No data needed.",
+ "category": "Trial design",
+ "inputs": [
+  {
+   "key": "design",
+   "label": "Comparison",
+   "kind": "select",
+   "targets": [
+    {
+     "node": "ss",
+     "param": "design"
+    }
+   ],
+   "default": "two_proportions",
+   "choices": [
+    "two_proportions",
+    "two_means",
+    "paired_means",
+    "survival_logrank"
+   ]
+  },
+  {
+   "key": "p1",
+   "label": "Proportion in group 1 (proportions)",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "ss",
+     "param": "p1"
+    }
+   ],
+   "default": 0.6,
+   "required": false
+  },
+  {
+   "key": "p2",
+   "label": "Proportion in group 2 (proportions)",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "ss",
+     "param": "p2"
+    }
+   ],
+   "default": 0.4,
+   "required": false
+  },
+  {
+   "key": "difference",
+   "label": "Mean difference (means)",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "ss",
+     "param": "difference"
+    }
+   ],
+   "default": 5,
+   "required": false
+  },
+  {
+   "key": "sd",
+   "label": "Standard deviation (means)",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "ss",
+     "param": "sd"
+    }
+   ],
+   "default": 10,
+   "required": false
+  },
+  {
+   "key": "hazard_ratio",
+   "label": "Hazard ratio (survival)",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "ss",
+     "param": "hazard_ratio"
+    }
+   ],
+   "default": 0.7,
+   "required": false
+  },
+  {
+   "key": "power",
+   "label": "Power",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "ss",
+     "param": "power"
+    }
+   ],
+   "default": 0.8
+  },
+  {
+   "key": "dropout",
+   "label": "Expected dropout",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "ss",
+     "param": "dropout"
+    }
+   ],
+   "default": 0.1
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "ss",
+    "type": "tool:medical.sample_size",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "data": {
+     "label": "Sample size",
+     "params": {}
+    }
+   },
+   {
+    "id": "curve",
+    "type": "chart",
+    "position": {
+     "x": 330,
+     "y": -60
+    },
+    "data": {
+     "label": "Power curve",
+     "params": {
+      "mark": "line",
+      "x": "n_per_group",
+      "y": [
+       "power"
+      ],
+      "agg": "none",
+      "title": "Power"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 660,
+     "y": 0
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Sample size",
+      "headings": "Power curve\nResult"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_ss_power_curve_curve_in",
+    "source": "ss",
+    "sourceHandle": "power_curve",
+    "target": "curve",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_curve_chart_report_a",
+    "source": "curve",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_ss_result_report_b",
+    "source": "ss",
+    "sourceHandle": "result",
+    "target": "report",
+    "targetHandle": "b"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "ss"
+ ],
+ "references": []
+}
