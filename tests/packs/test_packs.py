@@ -255,3 +255,62 @@ def test_every_shipped_tool_has_golden_tests_and_references():
             assert list((tool.folder / "tests").glob("*/case.json")), f"{tool.key} has no golden test"
             if pack.spec.id == "medical":
                 assert tool.spec.references, f"{tool.key} cites no method"
+
+
+# ─── R runtimes and tools ──────────────────────────────────────────────────────
+
+def _add_r(pack_dir):
+    root = pack_dir / "packs" / "demo"
+    (root / "runtimes" / "rstats").mkdir(parents=True)
+    (root / "runtimes" / "rstats" / "runtime.json").write_text(json.dumps({
+        "id": "rstats", "language": "r", "description": "R", "r_packages": ["jsonlite", "metafor (>= 4.6)"], "cran_snapshot": "2026-10-01"}))
+    tool = root / "tools" / "double_r"
+    tool.mkdir(parents=True)
+    (tool / "main.R").write_text('source("are_io.R")\nrun(function() write_table("result", table_in("data")))\n')
+    (tool / "tool.json").write_text(json.dumps({"id": "double_r", "name": "Double (R)", "description": "d", "runtime": "rstats",
+                                                "language": "r", "entry": "main.R", "inputs": [{"name": "data", "type": "Table"}],
+                                                "outputs": [{"name": "result", "type": "Table"}]}))
+    (root / "lib" / "are_io.R").write_text("# R helpers\n")
+
+
+def test_an_r_runtime_is_prepared_and_built_as_r(registry, pack_dir, monkeypatch):
+    import dataclasses
+    from services.sandbox.container.builder import BuildRequest
+    py_hash = registry.tool("demo.double").hash
+    _add_r(pack_dir)
+    registry.reload()
+    assert registry.tool("demo.double").hash == py_hash               # an R helper in lib/ does not touch Python tools
+    rt = registry.runtime("demo", "rstats")
+    assert rt.spec.language == "r" and rt.spec.requirements == []
+    src, _ = runtimes.prepare_source(rt, fetch=fake_fetch)
+    assert (src / "r-packages.txt").read_text().split() == ["jsonlite", "metafor", "(>=", "4.6)"]
+    assert not (src / "requirements.txt").exists() and not (src / "main.py").exists()
+    seen = []
+
+    class Builder:
+        def build(self, req):
+            seen.append(req)
+            return BuildResult(status="built", image="are-block/demo-rstats:x")
+    if {"language", "r_packages", "r_snapshot"} <= {f.name for f in dataclasses.fields(BuildRequest)}:
+        runtimes.build(rt, fetch=fake_fetch, builder_factory=lambda s: Builder())
+        assert (seen[0].language, seen[0].r_packages, seen[0].r_snapshot) == ("r", ["jsonlite", "metafor (>= 4.6)"], "2026-10-01")
+    else:                                    # the builder change is still a proposal: never build R as Python
+        with pytest.raises(ValueError, match="2026-10-04-builder-r-runtimes.diff"):
+            runtimes.build(rt, fetch=fake_fetch, builder_factory=lambda s: Builder())
+        assert seen == []
+
+
+def test_tools_get_only_the_helpers_in_their_language(registry, pack_dir, tmp_path):
+    _add_r(pack_dir)
+    registry.reload()
+    r_tool, py_tool = registry.tool("demo.double_r"), registry.tool("demo.double")
+    assert tools.command(r_tool) == ["Rscript", "/in/.are/tool/main.R"]
+    staged = {}
+
+    def runner(image, command, inputs_dir, outputs_dir, **kw):
+        staged[command[0]] = sorted(p.name for p in (Path(inputs_dir) / ".are" / "tool").iterdir())
+        return RunResult("ok", 0, "", "", 0.1)
+    for tool in (r_tool, py_tool):
+        tools.execute(tool, "img", {}, lambda d: None, tmp_path / tool.spec.id, runner=runner)
+    assert "are_io.R" in staged["Rscript"] and "are_io.py" not in staged["Rscript"]
+    assert "are_io.py" in staged["python"] and "are_io.R" not in staged["python"]

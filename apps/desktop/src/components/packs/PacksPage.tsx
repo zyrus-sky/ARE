@@ -176,6 +176,8 @@ export function PacksPage({ onUseTemplate }: Props) {
                       <div key={rt.id} style={box}>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                           <code style={{ fontWeight: 700 }}>{rt.id}</code>
+                          {rt.language === 'r' && <span title={`CRAN packages (Posit Package Manager snapshot ${rt.cran_snapshot}): ${rt.r_packages.join(', ')}`}
+                            style={{ fontSize: 10, fontWeight: 700, color: '#93c5fd', border: '1px solid #93c5fd55', borderRadius: 4, padding: '0 5px' }}>R</span>}
                           <span style={{ fontSize: 11, color: built ? '#34d399' : rt.status === 'failed' ? '#f87171' : '#fbbf24' }}>
                             {job ? 'building…' : built ? `built${rt.duration_s ? ` in ${Math.round(rt.duration_s / 60)} min` : ''}` : rt.status ?? 'not built'}
                           </span>

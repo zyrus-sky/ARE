@@ -1,0 +1,8 @@
+{
+  "id": "r-stats",
+  "language": "r",
+  "description": "R 4.6 with the reference implementations of clinical statistics: metafor (meta-analysis) and survival (time-to-event). CRAN binaries from Posit Package Manager at a fixed snapshot date.",
+  "r_packages": ["jsonlite", "metafor (>= 4.6)", "survival"],
+  "cran_snapshot": "2026-10-01",
+  "models": []
+}

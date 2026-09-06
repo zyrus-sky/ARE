@@ -22,7 +22,7 @@ import pandas as pd
 
 from services.blocks import adapter
 from services.blocks.verify import BLOCK_LIMITS, run_log
-from services.packs.registry import PackRegistry, Tool
+from services.packs.registry import LIB_SUFFIXES, PackRegistry, Tool
 from services.sandbox.container.runner import RunResult, run_in_block
 from services.sandbox.container.runtime import DockerCLI
 
@@ -45,8 +45,11 @@ def execute(tool: Tool, image: str, params: dict[str, Any], stage_inputs: Callab
         shutil.rmtree(d, ignore_errors=True)
     stage.mkdir(parents=True)
     shutil.copytree(tool.folder, stage / ".are" / "tool", ignore=shutil.ignore_patterns("tests", "__pycache__"))
-    if tool.lib:                                     # the pack's shared helpers (e.g. are_io.py)
-        shutil.copytree(tool.lib, stage / ".are" / "tool", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    if tool.lib:                                     # the pack's shared helpers in the tool's language (are_io.py / are_io.R)
+        keep = LIB_SUFFIXES[tool.spec.language]
+        shutil.copytree(tool.lib, stage / ".are" / "tool", dirs_exist_ok=True,
+                        ignore=lambda d, names: [n for n in names if n == "__pycache__" or
+                                                 (Path(d, n).is_file() and Path(n).suffix.lower() not in keep)])
     (stage / ".are" / "params.json").write_text(json.dumps(params, default=str), encoding="utf-8")
     stage_inputs(stage)
     if runner is run_in_block:

@@ -36,12 +36,18 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def dir_hash(folder: Path, skip: tuple[str, ...] = ("tests",)) -> str:
-    """Content hash of a tool or runtime folder (names and bytes), for cache keys and versions."""
+# The pack's shared helpers a tool gets, by the tool's language (are_io.py for Python tools, are_io.R for R tools)
+LIB_SUFFIXES = {"python": (".py",), "r": (".r",)}
+
+
+def dir_hash(folder: Path, skip: tuple[str, ...] = ("tests",), suffixes: tuple[str, ...] | None = None) -> str:
+    """Content hash of a tool or runtime folder (names and bytes), for cache keys and versions; ``suffixes`` limits it
+    to files with those (lower-case) extensions."""
     h = hashlib.sha256()
     for p in sorted(folder.rglob("*")):
         rel = p.relative_to(folder)
-        if p.is_file() and not (rel.parts and rel.parts[0] in skip) and "__pycache__" not in rel.parts:
+        if p.is_file() and not (rel.parts and rel.parts[0] in skip) and "__pycache__" not in rel.parts \
+                and (suffixes is None or p.suffix.lower() in suffixes):
             h.update(str(rel).replace("\\", "/").encode())
             h.update(p.read_bytes())
     return h.hexdigest()
@@ -92,7 +98,7 @@ class Pack:
 
 def make_tool(pack: str, spec: ToolSpec, folder: Path, lib: Path, origin: dict | None = None) -> Tool:
     lib_ = lib if lib.is_dir() else None
-    h = dir_hash(folder) + (dir_hash(lib_) if lib_ else "")
+    h = dir_hash(folder) + (dir_hash(lib_, suffixes=LIB_SUFFIXES[spec.language]) if lib_ else "")
     return Tool(pack, spec, folder, hashlib.sha256(h.encode()).hexdigest(), lib_, origin)
 
 

@@ -27,6 +27,7 @@ export interface TailorJob {
 }
 export interface PackRuntime {
   id: string; description: string; models: ModelInfo[]; requirements: string[];
+  language: 'python' | 'r'; r_packages: string[]; cran_snapshot: string | null;
   status: string | null; image: string | null; built_at: string | null; error: string | null; duration_s: number | null; assets: number;
 }
 export interface Pack {

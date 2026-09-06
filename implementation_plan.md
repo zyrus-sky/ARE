@@ -445,6 +445,24 @@ sources and the scripted simulation flow. The Superset panel is shown only when 
   - trial sample size;
   - lesion measurements with MedSAM2.
 
+**13.4 R runtimes and tools (planned 2026-10-04; the builder change waits for approval).**
+- **Builder** (`services/sandbox/container/`, proposal `docs/proposals/2026-10-04-builder-r-runtimes.diff`):
+  - a separate R build path; the Python path is unchanged;
+  - base image `rocker/r-ver:4.6.1` (Ubuntu noble), with CRAN binaries from Posit Package Manager at a pinned snapshot date;
+  - the same hardened build container and allowlisting proxy, plus R-only hosts;
+  - every package is loaded once with the network detached;
+  - the pickle scan runs on a networkless Python image, and the smoke test runs `Rscript` in the run sandbox.
+  - Tests: `tests/sandbox-security/test_r_runtime.py`, run against the proposal until it is applied.
+- **Packs** (done, inert until the builder change lands):
+  - `RuntimeSpec.language = "r"` with `r_packages` and `cran_snapshot`;
+  - `runtimes.py` refuses to build an R runtime on the Python path;
+  - the shared helpers a tool gets, and its hash, are filtered by language (`are_io.py` or `are_io.R`), so adding R helpers did not invalidate any Python tool's tests.
+- **Medical pack:**
+  - runtime `r-stats` (jsonlite, metafor, survival; snapshot 2026-10-01);
+  - tool `meta_analysis_metafor`, the R reference implementation, checked by the same metafor-published BCG cases as the Python tool.
+- **After approval:** build `r-stats`, run the R golden tests, add `survival`-based Kaplan-Meier and Cox tools checked against the same Freireich cases, then R runtimes for the psychology pack (psych, lavaan, lme4).
+- **Later, also a trust-boundary change:** third-party packs with R tools need the plugin SDK validator to accept `language: "r"`.
+
 **Previous proposal text, kept for reference:**
 
 **Today.** Plugins install from a zip, a GitHub repo or a folder, with a hardened, validated installer. A manifest can declare agent tools, a knowledge bank, a model and report templates. `script_library/` holds 6 small scripts with manifests, and `services/embeddings/script_indexer.py` can embed them into LanceDB for search. None of this reaches the Canvas or Ask yet, the scripts have no tests, and the plugin tool tiers (`wasm`, `e2b`) are not wired to the container sandbox.

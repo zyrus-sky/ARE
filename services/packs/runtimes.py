@@ -8,6 +8,7 @@ allowlisting proxy, CPU torch pinning, the pickle scan and the smoke import all 
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import logging
@@ -76,11 +77,14 @@ def prepare_source(rt: Runtime, fetch: Fetch = _download, log_fn: Callable[[str]
     src = SOURCES / rt.key / "src"
     shutil.rmtree(src, ignore_errors=True)
     src.mkdir(parents=True)
-    (src / "requirements.txt").write_text("\n".join(rt.spec.requirements) + "\n", encoding="utf-8")
-    (src / "main.py").write_text(
-        f'"""Runtime {rt.key}: imports checked by the build\'s smoke test."""\n'
-        + "".join(f"import {m}  # noqa: F401\n" for m in rt.spec.imports)
-        + "\n\ndef main() -> None:\n    pass\n", encoding="utf-8")
+    if rt.spec.language == "r":
+        (src / "r-packages.txt").write_text("\n".join(rt.spec.r_packages) + "\n", encoding="utf-8")
+    else:
+        (src / "requirements.txt").write_text("\n".join(rt.spec.requirements) + "\n", encoding="utf-8")
+        (src / "main.py").write_text(
+            f'"""Runtime {rt.key}: imports checked by the build\'s smoke test."""\n'
+            + "".join(f"import {m}  # noqa: F401\n" for m in rt.spec.imports)
+            + "\n\ndef main() -> None:\n    pass\n", encoding="utf-8")
     record: dict[str, dict] = {}
     for asset in rt.spec.assets:
         target = src / _safe_rel(asset.to)
@@ -127,9 +131,14 @@ class LocalSourceBuilder(ContainerBuilder):
 def build(rt: Runtime, fetch: Fetch = _download, log_fn: Callable[[str], None] = lambda m: None,
           builder_factory: Callable[[Path], ContainerBuilder] | None = None) -> tuple[BuildResult, dict, str]:
     """Prepare and build. Returns (build result, asset record, content hash used as the image tag)."""
+    r_fields = {"language", "r_packages", "r_snapshot"}
+    if rt.spec.language == "r" and not r_fields <= {f.name for f in dataclasses.fields(BuildRequest)}:
+        raise ValueError("R runtimes need the R build path in the container builder "
+                         "(docs/proposals/2026-10-04-builder-r-runtimes.diff, waiting for approval)")
     src, record = prepare_source(rt, fetch, log_fn)
     content = hashlib.sha1((rt.hash + json.dumps(record, sort_keys=True)).encode()).hexdigest()
     log_fn("building the image in the sandbox builder (allowlisting proxy, CPU torch, pickle scan, smoke import)")
     builder = (builder_factory or (lambda s: LocalSourceBuilder(s)))(src)
-    req = BuildRequest(block_id=rt.key, repo_url=f"https://github.com/are-packs/{rt.key}", commit=content)
+    extra = {"language": "r", "r_packages": rt.spec.r_packages, "r_snapshot": rt.spec.cran_snapshot} if rt.spec.language == "r" else {}
+    req = BuildRequest(block_id=rt.key, repo_url=f"https://github.com/are-packs/{rt.key}", commit=content, **extra)
     return builder.build(req), record, content

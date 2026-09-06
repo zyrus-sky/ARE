@@ -30,7 +30,8 @@ def _summary(p: Pack) -> dict:
     for rt in p.runtimes.values():
         st = reg.runtime_state(rt)
         runtimes.append({"id": rt.spec.id, "description": rt.spec.description, "models": [m.model_dump() for m in rt.spec.models],
-                         "requirements": rt.spec.requirements,
+                         "requirements": rt.spec.requirements, "language": rt.spec.language, "r_packages": rt.spec.r_packages,
+                         "cran_snapshot": rt.spec.cran_snapshot if rt.spec.language == "r" else None,
                          "status": st.get("status") if st.get("hash") == rt.hash else ("outdated" if st else "not built"),
                          "image": reg.runtime_image(p.spec.id, rt.spec.id), "built_at": st.get("built_at"),
                          "error": st.get("error"), "duration_s": st.get("duration_s"),

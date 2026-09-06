@@ -39,8 +39,11 @@ class ModelInfo(BaseModel):
 class RuntimeSpec(BaseModel):
     id: str = Field(pattern=r"^[a-z][a-z0-9-]{0,40}$")
     description: str
-    requirements: list[str]
-    imports: list[str]                        # what the build's smoke test must import
+    language: Literal["python", "r"] = "python"
+    requirements: list[str] = Field(default_factory=list)   # pip requirements (Python runtimes)
+    imports: list[str] = Field(default_factory=list)        # what the build's smoke test must import (Python runtimes)
+    r_packages: list[str] = Field(default_factory=list)     # CRAN packages, "name" or "name (>= version)" (R runtimes)
+    cran_snapshot: str = Field(default="latest", pattern=r"^(latest|\d{4}-\d{2}-\d{2})$")   # Posit Package Manager date
     assets: list[Asset] = Field(default_factory=list)
     models: list[ModelInfo] = Field(default_factory=list)
 
