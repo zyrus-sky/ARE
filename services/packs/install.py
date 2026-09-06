@@ -37,9 +37,9 @@ def find_pack_json(root: Path) -> Path:
 def validate(root: Path) -> dict[str, Any]:
     """pack.json of a valid pack, or PluginInstallError with every problem found."""
     check = getattr(_validator(), "validate_pack_folder", None)
-    if check is None:
-        raise PluginInstallError("Installing third-party packs needs the pack check in packages/plugin-sdk/validator.py, "
-                                 f"which is waiting for approval ({PROPOSAL}).", status_code=501)
+    if check is None:                                   # an older plugin SDK without the pack check
+        raise PluginInstallError("Installing third-party packs needs validate_pack_folder in packages/plugin-sdk/validator.py "
+                                 f"({PROPOSAL}).", status_code=501)
     ok, errors = check(root)
     if not ok:
         raise PluginInstallError("The pack is not valid:\n- " + "\n- ".join(errors[:25]))

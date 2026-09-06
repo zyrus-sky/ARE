@@ -1,4 +1,5 @@
-# Proposal (needs approval, AGENTS.md §2): validate third-party domain packs before they are installed
+# Applied 2026-10-04 with the user's approval (AGENTS.md §2).
+# Proposal: validate third-party domain packs before they are installed
 #
 # What: packages/plugin-sdk/validator.py gains validate_pack_folder(root) -> (ok, errors). The pack installer
 # (services/packs/install.py, already written) calls it before anything is copied, and refuses every install while

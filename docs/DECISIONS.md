@@ -183,7 +183,7 @@ should include the date, context, decision, and rationale.
 - Gated models (MedGemma, BiomedParse) are listed but never fetched, because ARE never passes tokens into a sandbox.
 
 Three things are not done here; each is a change at a trust boundary and goes to approval:
-- installing third-party packs from a zip or GitHub (needs `packages/plugin-sdk/validator.py` to accept `kind: "pack"`); see DECISION-018, the installer is built and the validator is proposed;
+- installing third-party packs from a zip or GitHub: done in DECISION-018 (validator approved and applied 2026-10-04);
 - an R runtime (the builder installs pip packages only);
 - a writable `/dev/shm` in the run sandbox on Podman (Python multiprocessing, which nnU-Net/TotalSegmentator needs). Approved and applied 2026-10-02 as a bounded `noexec` tmpfs; TotalSegmentator now passes its reference-Dice test.
 
@@ -219,7 +219,7 @@ Three things are not done here; each is a change at a trust boundary and goes to
   - The pack is checked by `validate_pack_folder` in `packages/plugin-sdk/validator.py`, and then by ARE's own manifest models, before anything is copied. The check requires: requirements that are package names only; model files only from huggingface.co (pinned revision), github.com or zenodo.org (pinned sha256); Python tools; no binaries or symlinks.
   - Third-party packs are installed under `data/packs/installed/`, cannot take a shipped pack's id, and their tools start untested.
   - Their playbook reaches Ask only after the user turns it on.
-  - The validator function is a proposal (`docs/proposals/2026-10-02-plugin-sdk-pack-validator.diff`); until it is approved, every install is refused with a pointer to it.
+  - The validator function was proposed as `docs/proposals/2026-10-02-plugin-sdk-pack-validator.diff` and applied on 2026-10-04 with the user's approval.
 
 **Rationale:** Both paths put code the user did not write into ARE. Running it only in the run sandbox bounds the harm; the tests and the user's review of the diff bound the errors. The first live tailoring (Kaplan-Meier plus restricted mean survival time) passed the Freireich golden test on its first attempt. Its RMST matched lifelines' independent implementation exactly (17.909 and 8.667 weeks at τ = 23).
 **Ref:** `services/packs/{tailor,install}.py`, `apps/desktop/src/components/packs/{TailorDialog,AddPackPanel}.tsx`, `tests/packs/test_{tailor,install}.py`
