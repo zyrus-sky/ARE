@@ -1,0 +1,126 @@
+{
+ "id": "psychology.cfa_model",
+ "name": "Confirmatory factor analysis",
+ "description": "Fits a measurement model written in lavaan syntax and reports its fit (chi-square, CFI, TLI, RMSEA, SRMR) and every loading with its standardised value.",
+ "category": "Psychometrics",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "model",
+   "label": "Model (lavaan syntax: factor =~ item1 + item2 + item3)",
+   "kind": "text",
+   "targets": [
+    {
+     "node": "cfa",
+     "param": "model"
+    }
+   ],
+   "default": "visual =~ x1 + x2 + x3\ntextual =~ x4 + x5 + x6\nspeed =~ x7 + x8 + x9",
+   "help": "One line per factor. The default is the classic Holzinger-Swineford model; replace it with yours."
+  },
+  {
+   "key": "estimator",
+   "label": "Estimator",
+   "kind": "select",
+   "targets": [
+    {
+     "node": "cfa",
+     "param": "estimator"
+    }
+   ],
+   "choices": [
+    "ML",
+    "MLR",
+    "WLSMV"
+   ],
+   "default": "ML",
+   "help": "MLR for non-normal items, WLSMV for ordinal items"
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 80
+    },
+    "data": {
+     "label": "Responses",
+     "params": {}
+    }
+   },
+   {
+    "id": "cfa",
+    "type": "tool:psychology.cfa",
+    "position": {
+     "x": 330,
+     "y": 80
+    },
+    "data": {
+     "label": "CFA",
+     "params": {}
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 660,
+     "y": 80
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Measurement model",
+      "headings": "Model fit\nParameter estimates"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_cfa_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "cfa",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_cfa_fit_report_a",
+    "source": "cfa",
+    "sourceHandle": "fit",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_cfa_estimates_report_b",
+    "source": "cfa",
+    "sourceHandle": "estimates",
+    "target": "report",
+    "targetHandle": "b"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "cfa"
+ ],
+ "references": [
+  {
+   "text": "Hu L, Bentler PM. Cutoff criteria for fit indexes in covariance structure analysis. Struct Equ Modeling. 1999;6:1-55.",
+   "url": "https://doi.org/10.1080/10705519909540118"
+  }
+ ]
+}

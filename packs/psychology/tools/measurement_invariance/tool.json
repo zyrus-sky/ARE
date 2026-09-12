@@ -1,0 +1,83 @@
+{
+ "id": "measurement_invariance",
+ "name": "Measurement invariance",
+ "description": "Tests whether a measurement model means the same in every group: configural, metric (equal loadings), scalar (equal intercepts) and optionally strict (equal residuals) models, each with its fit, and the chi-square difference test, ΔCFI and ΔRMSEA between consecutive levels.",
+ "runtime": "psych-r",
+ "language": "r",
+ "entry": "main.R",
+ "inputs": [
+  {
+   "name": "data",
+   "type": "Table",
+   "doc": "One row per participant (or per observation for mixed models)"
+  }
+ ],
+ "outputs": [
+  {
+   "name": "models",
+   "type": "Table",
+   "doc": "model, chisq, df, pvalue, cfi, tli, rmsea, srmr, aic, bic"
+  },
+  {
+   "name": "comparisons",
+   "type": "Table",
+   "doc": "comparison, chisq_diff, df_diff, p, delta_cfi, delta_rmsea"
+  }
+ ],
+ "params": [
+  {
+   "name": "model",
+   "type": "text",
+   "label": "Model (lavaan syntax)",
+   "required": true
+  },
+  {
+   "name": "group",
+   "type": "column",
+   "label": "Group column",
+   "port": "data",
+   "required": true
+  },
+  {
+   "name": "up_to",
+   "type": "enum",
+   "label": "Highest level",
+   "choices": [
+    "scalar",
+    "strict"
+   ],
+   "default": "scalar"
+  },
+  {
+   "name": "estimator",
+   "type": "enum",
+   "label": "Estimator",
+   "choices": [
+    "ML",
+    "MLR"
+   ],
+   "default": "ML"
+  }
+ ],
+ "references": [
+  {
+   "text": "Rosseel Y. lavaan: An R package for structural equation modeling. J Stat Softw. 2012;48(2):1-36.",
+   "url": "https://doi.org/10.18637/jss.v048.i02"
+  },
+  {
+   "text": "Putnick DL, Bornstein MH. Measurement invariance conventions and reporting. Dev Rev. 2016;41:71-90.",
+   "url": "https://doi.org/10.1016/j.dr.2016.06.004"
+  },
+  {
+   "text": "Chen FF. Sensitivity of goodness of fit indexes to lack of measurement invariance. Struct Equ Modeling. 2007;14:464-504.",
+   "url": "https://doi.org/10.1080/10705510701301834"
+  }
+ ],
+ "tags": [
+  "measurement invariance",
+  "multi-group CFA",
+  "lavaan",
+  "psychometrics",
+  "cross-cultural"
+ ]
+}

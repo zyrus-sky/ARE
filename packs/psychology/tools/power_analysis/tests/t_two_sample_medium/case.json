@@ -1,0 +1,20 @@
+{
+ "description": "Cohen (1988): t_two_sample with effect 0.5 at power 0.80 needs 63.77 per group (computed independently with statsmodels / the test's formula)",
+ "inputs": {},
+ "params": {
+  "test": "t_two_sample",
+  "effect": 0.5,
+  "power": 0.8,
+  "alpha": 0.05
+ },
+ "expected": {
+  "result": {
+   "file": "result_expected.csv",
+   "columns": [
+    "n_per_group",
+    "n_per_group_rounded_up"
+   ],
+   "rtol": 0.0001
+  }
+ }
+}

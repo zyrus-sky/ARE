@@ -1,6 +1,6 @@
 # Implementation Plan: ARE v3, Paper-to-Block Engine + Research Objects
 
-**Status (2026-10-01):** Approved. **P0 done** (installer hardening, shared types, spec/ADR updates). **P1 done except its acceptance target:** the pilot matched 16/20 with no false "ready" against a ≥18/20 target (`docs/intake_pilot_results.md`). The Method Card's LLM half now runs live through agy (MedSAM: 19/19 quotes verified), and S1b web research fills report gaps (DECISION-011). **P2 done:** all security tests pass on Podman, and 8/10 pilot repos build without human help, against a ≥7/10 target (`docs/build_pilot_results.md`). Builds now infer undeclared dependencies and must pass a smoke import in the run sandbox; the two failures need an approved patch (SatMAE) or an allowlist addition (hls-foundation-os). **F1–F4 done** (§12, DECISION-013/014): datasets, Authoring, Dashboards, Globe and the Canvas run on one DuckDB engine with no demo data; Home's Ask plans, runs, repairs and answers through canvas graphs. **P3/P4 first slice done** (DECISION-015/019): wrap → L0/L1 verify → register → Canvas node, proven on Segment Anything, MedSAM2 (Dice 0.919 against the authors' ground truth) and DeepForest (precision 0.80, recall 0.72 against the authors' boxes); L1 now checks agreement with the authors' ground truth, and adapters may not invent prompts. L2, the domain-shift check and the spot-check are next. **Domain packs (§13, DECISION-016):** framework, Packs page and Templates gallery done. The medical pack has 17 tools, all passing their golden tests (TotalSegmentator against the authors' reference segmentation, BiomedCLIP on the authors' example images), plus 9 medical and 12 core templates. **Tailoring** (DECISION-018) done: the agent writes a changed copy of a tool, tested in the sandbox and installed after the user approves the diff. **Third-party pack install** (ZIP/GitHub) done: checked by `validate_pack_folder` in the plugin SDK (approved 2026-10-04). **Fitted simulation (§14, DECISION-017) done.** **P4 converters** (adapter chips) done. P5+ and F6 not started.
+**Status (2026-10-01):** Approved. **P0 done** (installer hardening, shared types, spec/ADR updates). **P1 done except its acceptance target:** the pilot matched 16/20 with no false "ready" against a ≥18/20 target (`docs/intake_pilot_results.md`). The Method Card's LLM half now runs live through agy (MedSAM: 19/19 quotes verified), and S1b web research fills report gaps (DECISION-011). **P2 done:** all security tests pass on Podman, and 8/10 pilot repos build without human help, against a ≥7/10 target (`docs/build_pilot_results.md`). Builds now infer undeclared dependencies and must pass a smoke import in the run sandbox; the two failures need an approved patch (SatMAE) or an allowlist addition (hls-foundation-os). **F1–F4 done** (§12, DECISION-013/014): datasets, Authoring, Dashboards, Globe and the Canvas run on one DuckDB engine with no demo data; Home's Ask plans, runs, repairs and answers through canvas graphs. **P3/P4 first slice done** (DECISION-015/019): wrap → L0/L1 verify → register → Canvas node, proven on Segment Anything, MedSAM2 (Dice 0.919 against the authors' ground truth) and DeepForest (precision 0.80, recall 0.72 against the authors' boxes); L1 now checks agreement with the authors' ground truth, and adapters may not invent prompts. L2, the domain-shift check and the spot-check are next. **Domain packs (§13, DECISION-016):** framework, Packs page and Templates gallery done. The medical pack has 20 tools (17 Python, 3 R), all passing their golden tests (TotalSegmentator against the authors' reference segmentation, BiomedCLIP on the authors' example images, metafor and survival in R), plus 9 medical and 12 core templates. **R runtimes** (§13.4, DECISION-020) done. **Psychology pack** (§13.5) done: 8 R tools (scale scores, reliability, EFA, CFA, measurement invariance, mediation, mixed models, power), all passing golden tests against published results or simulated known values, 6 templates and a playbook. **Tailoring** (DECISION-018) done: the agent writes a changed copy of a tool, tested in the sandbox and installed after the user approves the diff. **Third-party pack install** (ZIP/GitHub) done: checked by `validate_pack_folder` in the plugin SDK (approved 2026-10-04). **Fitted simulation (§14, DECISION-017) done.** **P4 converters** (adapter chips) done. P5+ and F6 not started.
 **Date:** 2026-09-30
 **Touches:** orchestrator, sandbox (**approval required**), plugin-sdk (**approval required**), types, desktop UI, reports, embeddings, docs.
 
@@ -466,6 +466,26 @@ sources and the scripted simulation flow. The Superset panel is shown only when 
   - All three R tools passed their golden tests: `meta_analysis_metafor` (BCG, DL and REML), and `km_survival_r` and `cox_regression_r` (Freireich).
 - **Next:** R runtimes for the psychology pack (psych, lavaan, lme4).
 - **Later, also a trust-boundary change:** third-party packs with R tools need the plugin SDK validator to accept `language: "r"`.
+
+**13.5 Psychology pack (done 2026-10-04).**
+- **Runtime** `psych-r` (R, snapshot 2026-10-01): jsonlite, psych, GPArotation, lavaan, lme4, lmerTest, pwr.
+- **Tools**, each checked by golden tests with independently known answers:
+  - scale scoring (reverse keys, mean or sum, a minimum share of answered items): hand-computed scores;
+  - reliability (Cronbach's α, standardised α, McDonald's ω, item-total correlations, α if an item is dropped): α and item statistics against their closed-form formulas; ω against data simulated from a one-factor model with known ω;
+  - exploratory factor analysis (KMO, Bartlett, parallel analysis, minres/ML with oblimin/varimax/promax): recovers the loadings and number of factors of a simulated structure;
+  - confirmatory factor analysis (lavaan syntax): the Holzinger-Swineford three-factor model against the published lavaan tutorial;
+  - measurement invariance (configural, metric, scalar by group): Holzinger-Swineford by school against the tutorial;
+  - mediation (indirect effect with a bootstrap CI): recovers a known indirect effect in simulated data;
+  - linear mixed models (lme4 with Satterthwaite tests): sleepstudy against the lme4 paper (Bates et al. 2015);
+  - power analysis (pwr: t-tests, correlation, one-way ANOVA): Cohen's tables, cross-checked with statsmodels.
+- **Templates:**
+  - questionnaire check (scores, reliability, EFA);
+  - CFA measurement model;
+  - measurement invariance across groups;
+  - mediation;
+  - repeated measures with a mixed model;
+  - sample size.
+- **Playbook:** APA 7/JARS reporting; reliability and fit-index caveats; Barr et al. on random effects.
 
 **Previous proposal text, kept for reference:**
 

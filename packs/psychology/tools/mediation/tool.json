@@ -1,0 +1,92 @@
+{
+ "id": "mediation",
+ "name": "Mediation analysis",
+ "description": "Simple mediation X → M → Y with optional covariates, fitted as a path model: the a and b paths, the direct effect, the indirect effect a·b and the total effect, with percentile bootstrap confidence intervals (or delta-method intervals when bootstrapping is off).",
+ "runtime": "psych-r",
+ "language": "r",
+ "entry": "main.R",
+ "inputs": [
+  {
+   "name": "data",
+   "type": "Table",
+   "doc": "One row per participant (or per observation for mixed models)"
+  }
+ ],
+ "outputs": [
+  {
+   "name": "effects",
+   "type": "Table",
+   "doc": "effect (a, b, direct, indirect, total), path, estimate, se, z, p, ci_lower, ci_upper"
+  }
+ ],
+ "params": [
+  {
+   "name": "x",
+   "type": "column",
+   "label": "Predictor (X)",
+   "port": "data",
+   "required": true
+  },
+  {
+   "name": "m",
+   "type": "column",
+   "label": "Mediator (M)",
+   "port": "data",
+   "required": true
+  },
+  {
+   "name": "y",
+   "type": "column",
+   "label": "Outcome (Y)",
+   "port": "data",
+   "required": true
+  },
+  {
+   "name": "covariates",
+   "type": "columns",
+   "label": "Covariates",
+   "port": "data",
+   "required": false
+  },
+  {
+   "name": "bootstrap",
+   "type": "int",
+   "label": "Bootstrap samples",
+   "default": 1000,
+   "min": 0,
+   "max": 20000,
+   "doc": "0: delta-method standard errors"
+  },
+  {
+   "name": "seed",
+   "type": "int",
+   "label": "Random seed",
+   "default": 1
+  },
+  {
+   "name": "ci_level",
+   "type": "float",
+   "label": "Confidence level",
+   "default": 0.95,
+   "min": 0.5,
+   "max": 0.999
+  }
+ ],
+ "references": [
+  {
+   "text": "Preacher KJ, Hayes AF. Asymptotic and resampling strategies for assessing and comparing indirect effects. Behav Res Methods. 2008;40:879-891.",
+   "url": "https://doi.org/10.3758/BRM.40.3.879"
+  },
+  {
+   "text": "Rosseel Y. lavaan: An R package for structural equation modeling. J Stat Softw. 2012;48(2):1-36.",
+   "url": "https://doi.org/10.18637/jss.v048.i02"
+  }
+ ],
+ "tags": [
+  "mediation",
+  "indirect effect",
+  "bootstrap",
+  "path model",
+  "lavaan"
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "description": "Hand-computed: two reverse-keyed items, one missing answer (scored), two missing (not scored)",
+ "inputs": {
+  "data": "data.csv"
+ },
+ "params": {
+  "items": [
+   "q1",
+   "q2",
+   "q3",
+   "q4"
+  ],
+  "reverse": [
+   "q2",
+   "q4"
+  ],
+  "scale_min": 1,
+  "scale_max": 5,
+  "method": "mean",
+  "min_answered": 0.75,
+  "score_name": "anxiety"
+ },
+ "expected": {
+  "scores": {
+   "file": "scores_expected.csv",
+   "key": "id",
+   "columns": [
+    "anxiety"
+   ],
+   "rtol": 1e-05
+  },
+  "summary": {
+   "rows": 1,
+   "contains": {
+    "n_scored": [
+     "4"
+    ]
+   }
+  }
+ }
+}

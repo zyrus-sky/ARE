@@ -1,0 +1,36 @@
+{
+ "description": "Holzinger & Swineford (1939) by school: configural, metric and scalar chi-squares and the difference tests published in the lavaan tutorial",
+ "inputs": {
+  "data": "hs1939.csv"
+ },
+ "params": {
+  "model": "visual =~ x1 + x2 + x3\ntextual =~ x4 + x5 + x6\nspeed =~ x7 + x8 + x9",
+  "group": "school",
+  "up_to": "scalar"
+ },
+ "expected": {
+  "models": {
+   "file": "models_expected.csv",
+   "key": "model",
+   "columns": [
+    "chisq",
+    "df",
+    "aic",
+    "bic"
+   ],
+   "rtol": 0,
+   "atol": 0.051
+  },
+  "comparisons": {
+   "file": "comparisons_expected.csv",
+   "key": "comparison",
+   "columns": [
+    "chisq_diff",
+    "df_diff",
+    "p"
+   ],
+   "rtol": 0.0005,
+   "atol": 1e-09
+  }
+ }
+}

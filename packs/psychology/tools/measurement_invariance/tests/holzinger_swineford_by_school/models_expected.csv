@@ -1,0 +1,4 @@
+model,chisq,df,aic,bic
+configural,115.85,48,7484.4,7706.8
+metric,124.04,54,7480.6,7680.8
+scalar,164.10,60,7508.6,7686.6

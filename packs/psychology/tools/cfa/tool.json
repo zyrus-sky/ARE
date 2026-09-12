@@ -1,0 +1,83 @@
+{
+ "id": "cfa",
+ "name": "Confirmatory factor analysis",
+ "description": "Fits a measurement model written in lavaan syntax (e.g. 'anxiety =~ q1 + q2 + q3'): chi-square test, CFI, TLI, RMSEA with its 90% interval, SRMR, AIC/BIC, and every parameter with its standard error, test and standardised value. ML, robust MLR or WLSMV for ordinal items; FIML for missing data.",
+ "runtime": "psych-r",
+ "language": "r",
+ "entry": "main.R",
+ "inputs": [
+  {
+   "name": "data",
+   "type": "Table",
+   "doc": "One row per participant (or per observation for mixed models)"
+  }
+ ],
+ "outputs": [
+  {
+   "name": "fit",
+   "type": "Table",
+   "doc": "n, estimator, chisq, df, pvalue, cfi, tli, rmsea (+90% CI), srmr, aic, bic"
+  },
+  {
+   "name": "estimates",
+   "type": "Table",
+   "doc": "lhs, op, rhs, est, se, z, pvalue, ci_lower, ci_upper, std_all"
+  }
+ ],
+ "params": [
+  {
+   "name": "model",
+   "type": "text",
+   "label": "Model (lavaan syntax)",
+   "required": true,
+   "doc": "One line per factor: factor =~ item1 + item2 + item3"
+  },
+  {
+   "name": "estimator",
+   "type": "enum",
+   "label": "Estimator",
+   "choices": [
+    "ML",
+    "MLR",
+    "WLSMV"
+   ],
+   "default": "ML",
+   "doc": "WLSMV treats every item as ordinal"
+  },
+  {
+   "name": "missing",
+   "type": "enum",
+   "label": "Missing data",
+   "choices": [
+    "listwise",
+    "fiml"
+   ],
+   "default": "listwise"
+  },
+  {
+   "name": "std_lv",
+   "type": "bool",
+   "label": "Fix factor variances to 1",
+   "default": false,
+   "doc": "Otherwise the first loading of each factor is fixed to 1"
+  }
+ ],
+ "references": [
+  {
+   "text": "Rosseel Y. lavaan: An R package for structural equation modeling. J Stat Softw. 2012;48(2):1-36.",
+   "url": "https://doi.org/10.18637/jss.v048.i02"
+  },
+  {
+   "text": "Hu L, Bentler PM. Cutoff criteria for fit indexes in covariance structure analysis. Struct Equ Modeling. 1999;6:1-55.",
+   "url": "https://doi.org/10.1080/10705519909540118"
+  }
+ ],
+ "tags": [
+  "CFA",
+  "SEM",
+  "lavaan",
+  "measurement model",
+  "fit indices",
+  "psychometrics"
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "description": "Hand-computed prorated sums: the mean of the answered items times the number of items",
+ "inputs": {
+  "data": "data.csv"
+ },
+ "params": {
+  "items": [
+   "q1",
+   "q2",
+   "q3",
+   "q4"
+  ],
+  "reverse": [
+   "q2",
+   "q4"
+  ],
+  "scale_min": 1,
+  "scale_max": 5,
+  "method": "sum",
+  "min_answered": 0.75,
+  "score_name": "total"
+ },
+ "expected": {
+  "scores": {
+   "file": "scores_expected.csv",
+   "key": "id",
+   "columns": [
+    "total"
+   ],
+   "rtol": 1e-05
+  }
+ }
+}

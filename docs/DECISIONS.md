@@ -242,3 +242,29 @@ Three things are not done here; each is a change at a trust boundary and goes to
 
 **Rationale:** "It ran" is not evidence that a method works; the authors' own data with its ground truth is the cheapest strong evidence available. A block that silently substitutes a made-up prompt looks verified and gives wrong answers, which is worse than a block that refuses to run.
 **Ref:** `services/blocks/{adapter,verify,wrap}.py`, `tests/blocks/test_wrap.py`
+
+## DECISION-020: R tools run on R runtimes built through the same sandbox, and are checked like Python tools
+
+**Date:** 2026-10-04
+**Context:** The user asked for verified R files as well as Python ones. Fields like psychology work mainly in R (psych, lavaan, lme4), and the reference implementations of several medical methods are R packages (metafor, survival).
+**Decision:**
+- **Builder** (approved proposals `2026-10-04-builder-r-runtimes.diff` and `-r-cdn-and-scan.diff`): R runtimes take a separate build path.
+  - Base image `rocker/r-ver:4.6.1`, with CRAN binaries from Posit Package Manager at a pinned snapshot date.
+  - The same build container and allowlisting proxy, with R-only hosts (Package Manager and its download CDN, CRAN).
+  - An offline load check, the pickle scan on a networkless Python image, and an `Rscript` smoke test.
+- **Packs:**
+  - a runtime declares `language: r`, its packages and the snapshot date;
+  - an R tool runs `Rscript main.R` under the same adapter contract, with an `are_io.R` helper and the same `ERROR:` convention;
+  - shared helpers and tool hashes are filtered by language, so adding R helpers left the Python tools' tests valid.
+- **Model text** (lme4 formulas, lavaan syntax) is checked before R parses it: only names, operators and a short list of functions; a call such as `system()` is refused.
+- **Golden tests** use published results or independent computations:
+  - metafor's BCG values;
+  - the Freireich trial;
+  - the lavaan tutorial (Holzinger-Swineford CFA and invariance);
+  - Bates et al. 2015 (sleepstudy);
+  - Cohen's power tables, recomputed with statsmodels;
+  - closed-form α;
+  - data simulated from known parameters for ω, EFA and mediation.
+
+**Rationale:** The reference implementation is the strongest check of a method. Running R through the same hardened path keeps one trust boundary for every runtime. The first live build found two problems the scripted tests could not: a CDN redirect and a scan that never ran. Both were fixed and are now covered by tests.
+**Ref:** `services/sandbox/container/builder.py` (`_build_r_once`), `services/packs/{model,runtimes,registry,tools}.py`, `packs/medical/runtimes/r-stats/`, `packs/psychology/`

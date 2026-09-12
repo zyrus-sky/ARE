@@ -1,0 +1,261 @@
+{
+ "id": "psychology.questionnaire_check",
+ "name": "Questionnaire scale check",
+ "description": "Scores a questionnaire scale for every participant, then checks it: reliability (Cronbach's alpha, McDonald's omega, item-total correlations) and an exploratory factor analysis with parallel analysis for its dimensionality.",
+ "category": "Psychometrics",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "items",
+   "label": "Items of the scale",
+   "kind": "columns",
+   "targets": [
+    {
+     "node": "score",
+     "param": "items"
+    },
+    {
+     "node": "rel",
+     "param": "items"
+    },
+    {
+     "node": "efa",
+     "param": "items"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "reverse",
+   "label": "Reverse-keyed items",
+   "kind": "columns",
+   "targets": [
+    {
+     "node": "score",
+     "param": "reverse"
+    },
+    {
+     "node": "rel",
+     "param": "reverse"
+    }
+   ],
+   "from_input": "dataset",
+   "required": false
+  },
+  {
+   "key": "scale_min",
+   "label": "Lowest answer option",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "score",
+     "param": "scale_min"
+    },
+    {
+     "node": "rel",
+     "param": "scale_min"
+    }
+   ],
+   "default": 1
+  },
+  {
+   "key": "scale_max",
+   "label": "Highest answer option",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "score",
+     "param": "scale_max"
+    },
+    {
+     "node": "rel",
+     "param": "scale_max"
+    }
+   ],
+   "default": 5
+  },
+  {
+   "key": "score_name",
+   "label": "Name of the score",
+   "kind": "text",
+   "targets": [
+    {
+     "node": "score",
+     "param": "score_name"
+    }
+   ],
+   "default": "score",
+   "required": false
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 120
+    },
+    "data": {
+     "label": "Responses",
+     "params": {}
+    }
+   },
+   {
+    "id": "score",
+    "type": "tool:psychology.scale_scores",
+    "position": {
+     "x": 330,
+     "y": 0
+    },
+    "data": {
+     "label": "Scale scores",
+     "params": {
+      "method": "mean",
+      "min_answered": 0.8
+     }
+    }
+   },
+   {
+    "id": "rel",
+    "type": "tool:psychology.reliability",
+    "position": {
+     "x": 330,
+     "y": 160
+    },
+    "data": {
+     "label": "Reliability",
+     "params": {}
+    }
+   },
+   {
+    "id": "efa",
+    "type": "tool:psychology.efa",
+    "position": {
+     "x": 330,
+     "y": 320
+    },
+    "data": {
+     "label": "Factor analysis",
+     "params": {
+      "nfactors": 0,
+      "fm": "minres",
+      "rotate": "oblimin"
+     }
+    }
+   },
+   {
+    "id": "scree",
+    "type": "chart",
+    "position": {
+     "x": 660,
+     "y": 320
+    },
+    "data": {
+     "label": "Parallel analysis",
+     "params": {
+      "mark": "line",
+      "x": "factor",
+      "y": [
+       "eigen_observed",
+       "eigen_simulated"
+      ],
+      "agg": "none",
+      "title": "Observed vs simulated eigenvalues"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 120
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Scale check",
+      "headings": "Reliability\nItem statistics\nNumber of factors\nFactor loadings"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_score_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "score",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_data_out_rel_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "rel",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_data_out_efa_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "efa",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_efa_eigen_scree_in",
+    "source": "efa",
+    "sourceHandle": "eigen",
+    "target": "scree",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_rel_summary_report_a",
+    "source": "rel",
+    "sourceHandle": "summary",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_rel_items_report_b",
+    "source": "rel",
+    "sourceHandle": "items",
+    "target": "report",
+    "targetHandle": "b"
+   },
+   {
+    "id": "e_scree_chart_report_c",
+    "source": "scree",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "c"
+   },
+   {
+    "id": "e_efa_loadings_report_d",
+    "source": "efa",
+    "sourceHandle": "loadings",
+    "target": "report",
+    "targetHandle": "d"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "rel",
+  "efa",
+  "score"
+ ],
+ "references": []
+}

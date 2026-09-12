@@ -1,0 +1,155 @@
+{
+ "id": "psychology.measurement_invariance",
+ "name": "Measurement invariance across groups",
+ "description": "Tests whether a questionnaire measures the same thing in every group (e.g. countries, genders): configural, metric and scalar models with chi-square difference tests and changes in CFI and RMSEA.",
+ "category": "Psychometrics",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "model",
+   "label": "Model (lavaan syntax)",
+   "kind": "text",
+   "targets": [
+    {
+     "node": "inv",
+     "param": "model"
+    }
+   ],
+   "default": "visual =~ x1 + x2 + x3\ntextual =~ x4 + x5 + x6\nspeed =~ x7 + x8 + x9"
+  },
+  {
+   "key": "group",
+   "label": "Group column",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "inv",
+     "param": "group"
+    }
+   ],
+   "from_input": "dataset"
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 80
+    },
+    "data": {
+     "label": "Responses",
+     "params": {}
+    }
+   },
+   {
+    "id": "inv",
+    "type": "tool:psychology.measurement_invariance",
+    "position": {
+     "x": 330,
+     "y": 80
+    },
+    "data": {
+     "label": "Invariance",
+     "params": {
+      "up_to": "scalar"
+     }
+    }
+   },
+   {
+    "id": "cfi",
+    "type": "chart",
+    "position": {
+     "x": 660,
+     "y": 0
+    },
+    "data": {
+     "label": "CFI by level",
+     "params": {
+      "mark": "bar",
+      "x": "model",
+      "y": [
+       "cfi"
+      ],
+      "agg": "none",
+      "title": "CFI by invariance level"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 80
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Measurement invariance",
+      "headings": "Fit by level\nCFI by level\nComparisons"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_inv_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "inv",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_inv_models_cfi_in",
+    "source": "inv",
+    "sourceHandle": "models",
+    "target": "cfi",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_inv_models_report_a",
+    "source": "inv",
+    "sourceHandle": "models",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_cfi_chart_report_b",
+    "source": "cfi",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "b"
+   },
+   {
+    "id": "e_inv_comparisons_report_c",
+    "source": "inv",
+    "sourceHandle": "comparisons",
+    "target": "report",
+    "targetHandle": "c"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "inv"
+ ],
+ "references": [
+  {
+   "text": "Putnick DL, Bornstein MH. Measurement invariance conventions and reporting. Dev Rev. 2016;41:71-90.",
+   "url": "https://doi.org/10.1016/j.dr.2016.06.004"
+  }
+ ]
+}

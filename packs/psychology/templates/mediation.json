@@ -1,0 +1,180 @@
+{
+ "id": "psychology.mediation",
+ "name": "Mediation analysis",
+ "description": "Does X affect Y through M? Estimates the a and b paths, the direct, indirect and total effects with percentile bootstrap confidence intervals.",
+ "category": "Path models",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "x",
+   "label": "Predictor (X)",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "med",
+     "param": "x"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "m",
+   "label": "Mediator (M)",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "med",
+     "param": "m"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "y",
+   "label": "Outcome (Y)",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "med",
+     "param": "y"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "covariates",
+   "label": "Covariates",
+   "kind": "columns",
+   "targets": [
+    {
+     "node": "med",
+     "param": "covariates"
+    }
+   ],
+   "from_input": "dataset",
+   "required": false
+  },
+  {
+   "key": "bootstrap",
+   "label": "Bootstrap samples",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "med",
+     "param": "bootstrap"
+    }
+   ],
+   "default": 1000
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 80
+    },
+    "data": {
+     "label": "Data",
+     "params": {}
+    }
+   },
+   {
+    "id": "med",
+    "type": "tool:psychology.mediation",
+    "position": {
+     "x": 330,
+     "y": 80
+    },
+    "data": {
+     "label": "Mediation",
+     "params": {
+      "seed": 1
+     }
+    }
+   },
+   {
+    "id": "bars",
+    "type": "chart",
+    "position": {
+     "x": 660,
+     "y": 0
+    },
+    "data": {
+     "label": "Effects",
+     "params": {
+      "mark": "bar",
+      "x": "effect",
+      "y": [
+       "estimate"
+      ],
+      "agg": "none",
+      "title": "Path estimates"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 990,
+     "y": 80
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Mediation",
+      "headings": "Effects\nEstimates with bootstrap intervals"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_med_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "med",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_med_effects_bars_in",
+    "source": "med",
+    "sourceHandle": "effects",
+    "target": "bars",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_bars_chart_report_a",
+    "source": "bars",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_med_effects_report_b",
+    "source": "med",
+    "sourceHandle": "effects",
+    "target": "report",
+    "targetHandle": "b"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "med"
+ ],
+ "references": []
+}

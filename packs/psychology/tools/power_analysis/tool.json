@@ -1,0 +1,97 @@
+{
+ "id": "power_analysis",
+ "name": "Power analysis",
+ "description": "Sample size for a target power, or power for a given sample size, for the common designs: two-sample, paired and one-sample t-tests (Cohen's d), a correlation (r) and a one-way ANOVA (Cohen's f).",
+ "runtime": "psych-r",
+ "language": "r",
+ "entry": "main.R",
+ "inputs": [],
+ "outputs": [
+  {
+   "name": "result",
+   "type": "Table",
+   "doc": "test, effect, alpha, power, n_per_group (exact and rounded up), n_total"
+  }
+ ],
+ "params": [
+  {
+   "name": "test",
+   "type": "enum",
+   "label": "Design",
+   "choices": [
+    "t_two_sample",
+    "t_paired",
+    "t_one_sample",
+    "correlation",
+    "anova_oneway"
+   ],
+   "default": "t_two_sample"
+  },
+  {
+   "name": "effect",
+   "type": "float",
+   "label": "Effect size (d, r or f)",
+   "default": 0.5,
+   "doc": "Cohen's d for t-tests, r for a correlation, f for ANOVA (0.10 / 0.25 / 0.40 = small / medium / large)"
+  },
+  {
+   "name": "alpha",
+   "type": "float",
+   "label": "Significance level",
+   "default": 0.05,
+   "min": 0.0001,
+   "max": 0.5
+  },
+  {
+   "name": "power",
+   "type": "float",
+   "label": "Target power (empty: compute it from n)",
+   "default": 0.8,
+   "min": 0,
+   "max": 0.9999
+  },
+  {
+   "name": "n",
+   "type": "int",
+   "label": "Sample size per group (to compute power)",
+   "min": 2,
+   "max": 1000000
+  },
+  {
+   "name": "groups",
+   "type": "int",
+   "label": "Groups (ANOVA)",
+   "default": 3,
+   "min": 2,
+   "max": 50
+  },
+  {
+   "name": "alternative",
+   "type": "enum",
+   "label": "Alternative",
+   "choices": [
+    "two.sided",
+    "greater",
+    "less"
+   ],
+   "default": "two.sided"
+  }
+ ],
+ "references": [
+  {
+   "text": "Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Erlbaum; 1988.",
+   "url": "https://doi.org/10.4324/9780203771587"
+  },
+  {
+   "text": "Champely S. pwr: Basic Functions for Power Analysis. R package.",
+   "url": "https://CRAN.R-project.org/package=pwr"
+  }
+ ],
+ "tags": [
+  "power analysis",
+  "sample size",
+  "study planning",
+  "preregistration",
+  "effect size"
+ ]
+}

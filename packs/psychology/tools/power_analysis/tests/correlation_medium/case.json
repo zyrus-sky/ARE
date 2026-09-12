@@ -1,0 +1,20 @@
+{
+ "description": "Cohen (1988): correlation with effect 0.3 at power 0.80 needs 84.07 per group (computed independently with statsmodels / the test's formula)",
+ "inputs": {},
+ "params": {
+  "test": "correlation",
+  "effect": 0.3,
+  "power": 0.8,
+  "alpha": 0.05
+ },
+ "expected": {
+  "result": {
+   "file": "result_expected.csv",
+   "columns": [
+    "n_per_group",
+    "n_per_group_rounded_up"
+   ],
+   "rtol": 0.0001
+  }
+ }
+}

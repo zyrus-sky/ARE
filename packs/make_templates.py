@@ -309,4 +309,116 @@ write("core", "core.fitted_monte_carlo", "Monte Carlo from fitted distributions"
       [edge("data", "fit"), edge("fit", "mc", "out", "fitted"), edge("fit", "report", "out", "a"), edge("mc", "report", "summary", "b")],
       ["report", "mc"])
 
+# ─── psychology ──────────────────────────────────────────────────────────────────────────────────────────
+P = "tool:psychology."
+HS = "visual =~ x1 + x2 + x3\ntextual =~ x4 + x5 + x6\nspeed =~ x7 + x8 + x9"
+ITEMS = lambda targets: inp("items", "Items of the scale", "columns", targets, from_input="dataset")  # noqa: E731
+REVERSE = lambda targets: inp("reverse", "Reverse-keyed items", "columns", targets, from_input="dataset", required=False)  # noqa: E731
+
+write("psychology", "psychology.questionnaire_check", "Questionnaire scale check",
+      "Scores a questionnaire scale for every participant, then checks it: reliability (Cronbach's alpha, McDonald's omega, "
+      "item-total correlations) and an exploratory factor analysis with parallel analysis for its dimensionality.",
+      "Psychometrics",
+      [DATASET(), ITEMS([("score", "items"), ("rel", "items"), ("efa", "items")]),
+       REVERSE([("score", "reverse"), ("rel", "reverse")]),
+       inp("scale_min", "Lowest answer option", "number", [("score", "scale_min"), ("rel", "scale_min")], default=1),
+       inp("scale_max", "Highest answer option", "number", [("score", "scale_max"), ("rel", "scale_max")], default=5),
+       inp("score_name", "Name of the score", "text", [("score", "score_name")], default="score", required=False)],
+      [node("data", "dataset_source", 0, 120, "Responses"),
+       node("score", P + "scale_scores", 330, 0, "Scale scores", method="mean", min_answered=0.8),
+       node("rel", P + "reliability", 330, 160, "Reliability"),
+       node("efa", P + "efa", 330, 320, "Factor analysis", nfactors=0, fm="minres", rotate="oblimin"),
+       node("scree", "chart", 660, 320, "Parallel analysis", mark="line", x="factor", y=["eigen_observed", "eigen_simulated"],
+            agg="none", title="Observed vs simulated eigenvalues"),
+       node("report", "report", 990, 120, "Report", title="Scale check",
+            headings="Reliability\nItem statistics\nNumber of factors\nFactor loadings")],
+      [edge("data", "score", "out", "data"), edge("data", "rel", "out", "data"), edge("data", "efa", "out", "data"),
+       edge("efa", "scree", "eigen", "in"), edge("rel", "report", "summary", "a"), edge("rel", "report", "items", "b"),
+       edge("scree", "report", "chart", "c"), edge("efa", "report", "loadings", "d")],
+      ["report", "rel", "efa", "score"])
+
+write("psychology", "psychology.cfa_model", "Confirmatory factor analysis",
+      "Fits a measurement model written in lavaan syntax and reports its fit (chi-square, CFI, TLI, RMSEA, SRMR) and every "
+      "loading with its standardised value.",
+      "Psychometrics",
+      [DATASET(), inp("model", "Model (lavaan syntax: factor =~ item1 + item2 + item3)", "text", [("cfa", "model")], default=HS,
+                      help="One line per factor. The default is the classic Holzinger-Swineford model; replace it with yours."),
+       inp("estimator", "Estimator", "select", [("cfa", "estimator")], choices=["ML", "MLR", "WLSMV"], default="ML",
+           help="MLR for non-normal items, WLSMV for ordinal items")],
+      [node("data", "dataset_source", 0, 80, "Responses"),
+       node("cfa", P + "cfa", 330, 80, "CFA"),
+       node("report", "report", 660, 80, "Report", title="Measurement model", headings="Model fit\nParameter estimates")],
+      [edge("data", "cfa", "out", "data"), edge("cfa", "report", "fit", "a"), edge("cfa", "report", "estimates", "b")],
+      ["report", "cfa"],
+      [{"text": "Hu L, Bentler PM. Cutoff criteria for fit indexes in covariance structure analysis. Struct Equ Modeling. 1999;6:1-55.",
+        "url": "https://doi.org/10.1080/10705519909540118"}])
+
+write("psychology", "psychology.measurement_invariance", "Measurement invariance across groups",
+      "Tests whether a questionnaire measures the same thing in every group (e.g. countries, genders): configural, metric "
+      "and scalar models with chi-square difference tests and changes in CFI and RMSEA.",
+      "Psychometrics",
+      [DATASET(), inp("model", "Model (lavaan syntax)", "text", [("inv", "model")], default=HS),
+       inp("group", "Group column", "column", [("inv", "group")], from_input="dataset")],
+      [node("data", "dataset_source", 0, 80, "Responses"),
+       node("inv", P + "measurement_invariance", 330, 80, "Invariance", up_to="scalar"),
+       node("cfi", "chart", 660, 0, "CFI by level", mark="bar", x="model", y=["cfi"], agg="none", title="CFI by invariance level"),
+       node("report", "report", 990, 80, "Report", title="Measurement invariance", headings="Fit by level\nCFI by level\nComparisons")],
+      [edge("data", "inv", "out", "data"), edge("inv", "cfi", "models", "in"), edge("inv", "report", "models", "a"),
+       edge("cfi", "report", "chart", "b"), edge("inv", "report", "comparisons", "c")],
+      ["report", "inv"],
+      [{"text": "Putnick DL, Bornstein MH. Measurement invariance conventions and reporting. Dev Rev. 2016;41:71-90.",
+        "url": "https://doi.org/10.1016/j.dr.2016.06.004"}])
+
+write("psychology", "psychology.mediation", "Mediation analysis",
+      "Does X affect Y through M? Estimates the a and b paths, the direct, indirect and total effects with percentile "
+      "bootstrap confidence intervals.",
+      "Path models",
+      [DATASET(), inp("x", "Predictor (X)", "column", [("med", "x")], from_input="dataset"),
+       inp("m", "Mediator (M)", "column", [("med", "m")], from_input="dataset"),
+       inp("y", "Outcome (Y)", "column", [("med", "y")], from_input="dataset"),
+       inp("covariates", "Covariates", "columns", [("med", "covariates")], from_input="dataset", required=False),
+       inp("bootstrap", "Bootstrap samples", "number", [("med", "bootstrap")], default=1000)],
+      [node("data", "dataset_source", 0, 80, "Data"),
+       node("med", P + "mediation", 330, 80, "Mediation", seed=1),
+       node("bars", "chart", 660, 0, "Effects", mark="bar", x="effect", y=["estimate"], agg="none", title="Path estimates"),
+       node("report", "report", 990, 80, "Report", title="Mediation", headings="Effects\nEstimates with bootstrap intervals")],
+      [edge("data", "med", "out", "data"), edge("med", "bars", "effects", "in"), edge("bars", "report", "chart", "a"),
+       edge("med", "report", "effects", "b")],
+      ["report", "med"])
+
+write("psychology", "psychology.repeated_measures", "Repeated measures with a mixed model",
+      "Analyses repeated measurements (sessions, trials, days) with a linear mixed model: fixed effects with Satterthwaite "
+      "tests, random-effect variances, and the outcome's course over time.",
+      "Mixed models",
+      [DATASET(), inp("formula", "Model formula (lme4)", "text", [("lmm", "formula")],
+                      default="outcome ~ time + (time | participant)",
+                      help="Rename outcome, time and participant to your columns; keep the random effects in brackets"),
+       inp("time", "Time or condition column (for the chart)", "column", [("trend", "x")], from_input="dataset"),
+       inp("outcome", "Outcome column (for the chart)", "column", [("trend", "y", True)], from_input="dataset")],
+      [node("data", "dataset_source", 0, 80, "Observations"),
+       node("lmm", P + "mixed_model", 330, 160, "Mixed model", estimation="REML"),
+       node("trend", "chart", 330, -40, "Mean over time", mark="line", agg="avg", title="Mean outcome over time"),
+       node("report", "report", 660, 80, "Report", title="Repeated measures",
+            headings="Course over time\nFixed effects\nRandom effects\nModel fit")],
+      [edge("data", "lmm", "out", "data"), edge("data", "trend", "out", "in"), edge("trend", "report", "chart", "a"),
+       edge("lmm", "report", "fixed", "b"), edge("lmm", "report", "random", "c"), edge("lmm", "report", "fit", "d")],
+      ["report", "lmm"],
+      [{"text": "Barr DJ, et al. Random effects structure for confirmatory hypothesis testing: keep it maximal. J Mem Lang. 2013;68:255-278.",
+        "url": "https://doi.org/10.1016/j.jml.2012.11.001"}])
+
+write("psychology", "psychology.sample_size", "Sample size for a study",
+      "How many participants a study needs for the chosen power, for t-tests, a correlation or a one-way ANOVA (Cohen's effect sizes).",
+      "Study planning",
+      [inp("test", "Design", "select", [("pw", "test")], choices=["t_two_sample", "t_paired", "t_one_sample", "correlation", "anova_oneway"],
+           default="t_two_sample"),
+       inp("effect", "Expected effect size (d, r or f)", "number", [("pw", "effect")], default=0.5,
+           help="Base it on prior studies or the smallest effect that matters, not on a single pilot"),
+       inp("power", "Power", "number", [("pw", "power")], default=0.9),
+       inp("groups", "Groups (ANOVA)", "number", [("pw", "groups")], default=3, required=False)],
+      [node("pw", P + "power_analysis", 0, 80, "Power analysis", alpha=0.05),
+       node("report", "report", 330, 80, "Report", title="Sample size", headings="Required sample size")],
+      [edge("pw", "report", "result", "a")],
+      ["report", "pw"],
+      [{"text": "Lakens D. Sample size justification. Collabra Psychol. 2022;8(1):33267.", "url": "https://doi.org/10.1525/collabra.33267"}])
+
 print("templates written")

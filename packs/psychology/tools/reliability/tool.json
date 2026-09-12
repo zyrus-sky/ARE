@@ -1,0 +1,78 @@
+{
+ "id": "reliability",
+ "name": "Scale reliability (α, ω)",
+ "description": "Internal consistency of a scale: Cronbach's α with its Feldt confidence interval, standardised α, McDonald's ω (total) from a one-factor model, the average inter-item correlation, and per item the corrected item-total correlation, α if the item is dropped and its loading.",
+ "runtime": "psych-r",
+ "language": "r",
+ "entry": "main.R",
+ "inputs": [
+  {
+   "name": "data",
+   "type": "Table",
+   "doc": "One row per participant (or per observation for mixed models)"
+  }
+ ],
+ "outputs": [
+  {
+   "name": "summary",
+   "type": "Table",
+   "doc": "n, items, alpha, alpha CI, std_alpha, omega_total, average_r, mean, sd"
+  },
+  {
+   "name": "items",
+   "type": "Table",
+   "doc": "item, mean, sd, r_drop (corrected item-total), alpha_if_dropped, loading"
+  }
+ ],
+ "params": [
+  {
+   "name": "items",
+   "type": "columns",
+   "label": "Items of the scale",
+   "port": "data",
+   "required": true
+  },
+  {
+   "name": "reverse",
+   "type": "columns",
+   "label": "Reverse-keyed items",
+   "port": "data",
+   "required": false
+  },
+  {
+   "name": "scale_min",
+   "type": "float",
+   "label": "Lowest answer option",
+   "default": 1,
+   "doc": "Used to reverse-key items: reversed = min + max - answer"
+  },
+  {
+   "name": "scale_max",
+   "type": "float",
+   "label": "Highest answer option",
+   "default": 5
+  }
+ ],
+ "references": [
+  {
+   "text": "Cronbach LJ. Coefficient alpha and the internal structure of tests. Psychometrika. 1951;16:297-334.",
+   "url": "https://doi.org/10.1007/BF02310555"
+  },
+  {
+   "text": "McNeish D. Thanks coefficient alpha, we'll take it from here. Psychol Methods. 2018;23:412-433.",
+   "url": "https://doi.org/10.1037/met0000144"
+  },
+  {
+   "text": "Revelle W. psych: Procedures for Psychological, Psychometric, and Personality Research. R package.",
+   "url": "https://CRAN.R-project.org/package=psych"
+  }
+ ],
+ "tags": [
+  "reliability",
+  "cronbach alpha",
+  "omega",
+  "internal consistency",
+  "psychometrics",
+  "questionnaire"
+ ]
+}

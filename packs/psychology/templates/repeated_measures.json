@@ -1,0 +1,172 @@
+{
+ "id": "psychology.repeated_measures",
+ "name": "Repeated measures with a mixed model",
+ "description": "Analyses repeated measurements (sessions, trials, days) with a linear mixed model: fixed effects with Satterthwaite tests, random-effect variances, and the outcome's course over time.",
+ "category": "Mixed models",
+ "inputs": [
+  {
+   "key": "dataset",
+   "label": "Dataset",
+   "kind": "dataset",
+   "targets": [
+    {
+     "node": "data",
+     "param": "dataset"
+    }
+   ]
+  },
+  {
+   "key": "formula",
+   "label": "Model formula (lme4)",
+   "kind": "text",
+   "targets": [
+    {
+     "node": "lmm",
+     "param": "formula"
+    }
+   ],
+   "default": "outcome ~ time + (time | participant)",
+   "help": "Rename outcome, time and participant to your columns; keep the random effects in brackets"
+  },
+  {
+   "key": "time",
+   "label": "Time or condition column (for the chart)",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "trend",
+     "param": "x"
+    }
+   ],
+   "from_input": "dataset"
+  },
+  {
+   "key": "outcome",
+   "label": "Outcome column (for the chart)",
+   "kind": "column",
+   "targets": [
+    {
+     "node": "trend",
+     "param": "y",
+     "as_list": true
+    }
+   ],
+   "from_input": "dataset"
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "data",
+    "type": "dataset_source",
+    "position": {
+     "x": 0,
+     "y": 80
+    },
+    "data": {
+     "label": "Observations",
+     "params": {}
+    }
+   },
+   {
+    "id": "lmm",
+    "type": "tool:psychology.mixed_model",
+    "position": {
+     "x": 330,
+     "y": 160
+    },
+    "data": {
+     "label": "Mixed model",
+     "params": {
+      "estimation": "REML"
+     }
+    }
+   },
+   {
+    "id": "trend",
+    "type": "chart",
+    "position": {
+     "x": 330,
+     "y": -40
+    },
+    "data": {
+     "label": "Mean over time",
+     "params": {
+      "mark": "line",
+      "agg": "avg",
+      "title": "Mean outcome over time"
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 660,
+     "y": 80
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Repeated measures",
+      "headings": "Course over time\nFixed effects\nRandom effects\nModel fit"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_data_out_lmm_data",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "lmm",
+    "targetHandle": "data"
+   },
+   {
+    "id": "e_data_out_trend_in",
+    "source": "data",
+    "sourceHandle": "out",
+    "target": "trend",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e_trend_chart_report_a",
+    "source": "trend",
+    "sourceHandle": "chart",
+    "target": "report",
+    "targetHandle": "a"
+   },
+   {
+    "id": "e_lmm_fixed_report_b",
+    "source": "lmm",
+    "sourceHandle": "fixed",
+    "target": "report",
+    "targetHandle": "b"
+   },
+   {
+    "id": "e_lmm_random_report_c",
+    "source": "lmm",
+    "sourceHandle": "random",
+    "target": "report",
+    "targetHandle": "c"
+   },
+   {
+    "id": "e_lmm_fit_report_d",
+    "source": "lmm",
+    "sourceHandle": "fit",
+    "target": "report",
+    "targetHandle": "d"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "lmm"
+ ],
+ "references": [
+  {
+   "text": "Barr DJ, et al. Random effects structure for confirmatory hypothesis testing: keep it maximal. J Mem Lang. 2013;68:255-278.",
+   "url": "https://doi.org/10.1016/j.jml.2012.11.001"
+  }
+ ]
+}

@@ -1,0 +1,74 @@
+{
+ "id": "mixed_model",
+ "name": "Linear mixed model",
+ "description": "Fits a linear mixed model written as an lme4 formula (e.g. 'rt ~ condition * session + (1 + condition | participant) + (1 | item)'): fixed effects with Satterthwaite degrees of freedom, t tests and confidence intervals; random-effect variances, SDs and correlations; AIC/BIC, the ICC for random-intercept models, and a singular-fit flag.",
+ "runtime": "psych-r",
+ "language": "r",
+ "entry": "main.R",
+ "inputs": [
+  {
+   "name": "data",
+   "type": "Table",
+   "doc": "One row per participant (or per observation for mixed models)"
+  }
+ ],
+ "outputs": [
+  {
+   "name": "fixed",
+   "type": "Table",
+   "doc": "term, estimate, se, df, t, p, ci_lower, ci_upper"
+  },
+  {
+   "name": "random",
+   "type": "Table",
+   "doc": "group, term, variance, sd, correlation (between the group's terms)"
+  },
+  {
+   "name": "fit",
+   "type": "Table",
+   "doc": "n_obs, groups, estimation, reml_criterion, loglik, aic, bic, icc, singular"
+  }
+ ],
+ "params": [
+  {
+   "name": "formula",
+   "type": "text",
+   "label": "Model formula (lme4)",
+   "required": true,
+   "doc": "outcome ~ fixed effects + (random effects | grouping factor)"
+  },
+  {
+   "name": "estimation",
+   "type": "enum",
+   "label": "Estimation",
+   "choices": [
+    "REML",
+    "ML"
+   ],
+   "default": "REML",
+   "doc": "ML to compare models that differ in fixed effects"
+  }
+ ],
+ "references": [
+  {
+   "text": "Bates D, Mächler M, Bolker B, Walker S. Fitting linear mixed-effects models using lme4. J Stat Softw. 2015;67(1):1-48.",
+   "url": "https://doi.org/10.18637/jss.v067.i01"
+  },
+  {
+   "text": "Kuznetsova A, Brockhoff PB, Christensen RHB. lmerTest package: tests in linear mixed effects models. J Stat Softw. 2017;82(13).",
+   "url": "https://doi.org/10.18637/jss.v082.i13"
+  },
+  {
+   "text": "Barr DJ, et al. Random effects structure for confirmatory hypothesis testing: keep it maximal. J Mem Lang. 2013;68:255-278.",
+   "url": "https://doi.org/10.1016/j.jml.2012.11.001"
+  }
+ ],
+ "tags": [
+  "mixed model",
+  "multilevel",
+  "repeated measures",
+  "lme4",
+  "random effects",
+  "longitudinal"
+ ]
+}

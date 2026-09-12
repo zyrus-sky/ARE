@@ -1,0 +1,21 @@
+{
+ "description": "Cohen (1988): anova_oneway with effect 0.25 at power 0.80 needs 52.40 per group (computed independently with statsmodels / the test's formula)",
+ "inputs": {},
+ "params": {
+  "test": "anova_oneway",
+  "effect": 0.25,
+  "power": 0.8,
+  "groups": 3,
+  "alpha": 0.05
+ },
+ "expected": {
+  "result": {
+   "file": "result_expected.csv",
+   "columns": [
+    "n_per_group",
+    "n_per_group_rounded_up"
+   ],
+   "rtol": 0.0001
+  }
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "description": "Six items drawn from a one-factor model (n = 3000); alpha, standardised alpha, corrected item-total correlations and alpha-if-dropped from their closed-form formulas; omega within 0.02 of the population value 0.8169",
+ "inputs": {
+  "data": "data.csv"
+ },
+ "params": {
+  "items": [
+   "i1",
+   "i2",
+   "i3",
+   "i4",
+   "i5",
+   "i6"
+  ]
+ },
+ "expected": {
+  "summary": {
+   "file": "summary_expected.csv",
+   "columns": [
+    "alpha",
+    "std_alpha",
+    "average_r"
+   ],
+   "rtol": 1e-05,
+   "range": {
+    "omega_total": [
+     0.7969,
+     0.8369
+    ]
+   }
+  },
+  "items": {
+   "file": "items_expected.csv",
+   "key": "item",
+   "columns": [
+    "r_drop",
+    "alpha_if_dropped"
+   ],
+   "rtol": 1e-05
+  }
+ }
+}

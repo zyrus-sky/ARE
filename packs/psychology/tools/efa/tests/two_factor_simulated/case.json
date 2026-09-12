@@ -1,0 +1,60 @@
+{
+ "description": "Eight items drawn from two correlated factors (r = 0.3, n = 1500): parallel analysis must find 2 factors and the oblimin pattern must recover every loading within 0.08 and the factor correlation within 0.06",
+ "inputs": {
+  "data": "data.csv"
+ },
+ "params": {
+  "items": [
+   "v1",
+   "v2",
+   "v3",
+   "v4",
+   "v5",
+   "v6",
+   "v7",
+   "v8"
+  ],
+  "nfactors": 0,
+  "fm": "minres",
+  "rotate": "oblimin",
+  "seed": 7
+ },
+ "expected": {
+  "loadings": {
+   "file": "loadings_expected.csv",
+   "key": "item",
+   "columns": [
+    "F1",
+    "F2"
+   ],
+   "rtol": 0,
+   "atol": 0.08
+  },
+  "factor_correlations": {
+   "file": "phi_expected.csv",
+   "key": "factor",
+   "columns": [
+    "F1",
+    "F2"
+   ],
+   "rtol": 0,
+   "atol": 0.06
+  },
+  "fit": {
+   "range": {
+    "parallel_factors": [
+     2,
+     2
+    ],
+    "n_factors": [
+     2,
+     2
+    ],
+    "kmo": [
+     0.6,
+     1.0
+    ]
+   }
+  }
+ }
+}

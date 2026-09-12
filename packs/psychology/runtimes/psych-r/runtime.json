@@ -1,0 +1,8 @@
+{
+  "id": "psych-r",
+  "language": "r",
+  "description": "R 4.6 with the standard psychometrics and modelling packages: psych and GPArotation (scales, reliability, exploratory factor analysis), lavaan (confirmatory factor analysis, SEM, invariance, mediation), lme4 and lmerTest (mixed models), pwr (power). CRAN binaries from Posit Package Manager at a fixed snapshot date.",
+  "r_packages": ["jsonlite", "psych", "GPArotation", "lavaan", "lme4", "lmerTest", "pwr"],
+  "cran_snapshot": "2026-10-01",
+  "models": []
+}

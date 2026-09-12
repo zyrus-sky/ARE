@@ -1,0 +1,11 @@
+{
+  "id": "psychology",
+  "name": "Psychology",
+  "version": "1.0.0",
+  "domain": "Psychological research: questionnaires, psychometrics, latent-variable models, repeated measures and study planning",
+  "description": "Scale scoring and reliability, exploratory and confirmatory factor analysis, measurement invariance, mediation, linear mixed models and power analysis, built on the R packages the field uses (psych, lavaan, lme4, lmerTest, pwr). Every tool runs in the sandbox and is checked against published results or data simulated from known parameters.",
+  "icon": "🧠",
+  "color": "#a78bfa",
+  "license": "Apache-2.0 (pack code); R packages keep their own licences (GPL)",
+  "playbook": "playbook.md"
+}

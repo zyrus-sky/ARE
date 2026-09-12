@@ -1,0 +1,116 @@
+{
+ "id": "efa",
+ "name": "Exploratory factor analysis",
+ "description": "Exploratory factor analysis with the checks that come with it: KMO and Bartlett's test, parallel analysis for the number of factors (used when the number is 0), minres/ML/principal-axis extraction with an oblique or orthogonal rotation, loadings, communalities, factor correlations and fit (RMSEA, TLI, BIC). Factors are ordered by variance explained and signed so their loadings are mostly positive.",
+ "runtime": "psych-r",
+ "language": "r",
+ "entry": "main.R",
+ "inputs": [
+  {
+   "name": "data",
+   "type": "Table",
+   "doc": "One row per participant (or per observation for mixed models)"
+  }
+ ],
+ "outputs": [
+  {
+   "name": "loadings",
+   "type": "Table",
+   "doc": "item, F1..Fk (pattern loadings), communality, uniqueness"
+  },
+  {
+   "name": "factor_correlations",
+   "type": "Table",
+   "doc": "factor, F1..Fk"
+  },
+  {
+   "name": "fit",
+   "type": "Table",
+   "doc": "n, items, n_factors, parallel_factors, kmo, Bartlett chi2/df/p, rmsea, tli, bic, variance explained"
+  },
+  {
+   "name": "eigen",
+   "type": "Table",
+   "doc": "factor, eigen_observed, eigen_simulated (parallel analysis)"
+  }
+ ],
+ "params": [
+  {
+   "name": "items",
+   "type": "columns",
+   "label": "Items",
+   "port": "data",
+   "required": true
+  },
+  {
+   "name": "nfactors",
+   "type": "int",
+   "label": "Number of factors",
+   "default": 0,
+   "min": 0,
+   "max": 20,
+   "doc": "0: as suggested by parallel analysis"
+  },
+  {
+   "name": "fm",
+   "type": "enum",
+   "label": "Extraction",
+   "choices": [
+    "minres",
+    "ml",
+    "pa"
+   ],
+   "default": "minres"
+  },
+  {
+   "name": "rotate",
+   "type": "enum",
+   "label": "Rotation",
+   "choices": [
+    "oblimin",
+    "promax",
+    "varimax",
+    "none"
+   ],
+   "default": "oblimin"
+  },
+  {
+   "name": "correlation",
+   "type": "enum",
+   "label": "Correlations",
+   "choices": [
+    "pearson",
+    "polychoric"
+   ],
+   "default": "pearson",
+   "doc": "polychoric for ordinal items (few answer options)"
+  },
+  {
+   "name": "seed",
+   "type": "int",
+   "label": "Random seed (parallel analysis)",
+   "default": 1
+  }
+ ],
+ "references": [
+  {
+   "text": "Horn JL. A rationale and test for the number of factors in factor analysis. Psychometrika. 1965;30:179-185.",
+   "url": "https://doi.org/10.1007/BF02289447"
+  },
+  {
+   "text": "Fabrigar LR, et al. Evaluating the use of exploratory factor analysis in psychological research. Psychol Methods. 1999;4:272-299.",
+   "url": "https://doi.org/10.1037/1082-989X.4.3.272"
+  },
+  {
+   "text": "Revelle W. psych: Procedures for Psychological, Psychometric, and Personality Research. R package.",
+   "url": "https://CRAN.R-project.org/package=psych"
+  }
+ ],
+ "tags": [
+  "factor analysis",
+  "EFA",
+  "parallel analysis",
+  "psychometrics",
+  "dimensionality"
+ ]
+}

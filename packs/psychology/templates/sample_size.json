@@ -1,0 +1,117 @@
+{
+ "id": "psychology.sample_size",
+ "name": "Sample size for a study",
+ "description": "How many participants a study needs for the chosen power, for t-tests, a correlation or a one-way ANOVA (Cohen's effect sizes).",
+ "category": "Study planning",
+ "inputs": [
+  {
+   "key": "test",
+   "label": "Design",
+   "kind": "select",
+   "targets": [
+    {
+     "node": "pw",
+     "param": "test"
+    }
+   ],
+   "choices": [
+    "t_two_sample",
+    "t_paired",
+    "t_one_sample",
+    "correlation",
+    "anova_oneway"
+   ],
+   "default": "t_two_sample"
+  },
+  {
+   "key": "effect",
+   "label": "Expected effect size (d, r or f)",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "pw",
+     "param": "effect"
+    }
+   ],
+   "default": 0.5,
+   "help": "Base it on prior studies or the smallest effect that matters, not on a single pilot"
+  },
+  {
+   "key": "power",
+   "label": "Power",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "pw",
+     "param": "power"
+    }
+   ],
+   "default": 0.9
+  },
+  {
+   "key": "groups",
+   "label": "Groups (ANOVA)",
+   "kind": "number",
+   "targets": [
+    {
+     "node": "pw",
+     "param": "groups"
+    }
+   ],
+   "default": 3,
+   "required": false
+  }
+ ],
+ "graph": {
+  "nodes": [
+   {
+    "id": "pw",
+    "type": "tool:psychology.power_analysis",
+    "position": {
+     "x": 0,
+     "y": 80
+    },
+    "data": {
+     "label": "Power analysis",
+     "params": {
+      "alpha": 0.05
+     }
+    }
+   },
+   {
+    "id": "report",
+    "type": "report",
+    "position": {
+     "x": 330,
+     "y": 80
+    },
+    "data": {
+     "label": "Report",
+     "params": {
+      "title": "Sample size",
+      "headings": "Required sample size"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_pw_result_report_a",
+    "source": "pw",
+    "sourceHandle": "result",
+    "target": "report",
+    "targetHandle": "a"
+   }
+  ]
+ },
+ "answer": [
+  "report",
+  "pw"
+ ],
+ "references": [
+  {
+   "text": "Lakens D. Sample size justification. Collabra Psychol. 2022;8(1):33267.",
+   "url": "https://doi.org/10.1525/collabra.33267"
+  }
+ ]
+}

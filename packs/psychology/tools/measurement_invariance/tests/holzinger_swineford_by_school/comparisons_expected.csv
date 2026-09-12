@@ -1,0 +1,3 @@
+comparison,chisq_diff,df_diff,p
+metric vs configural,8.192,6,0.2244
+scalar vs metric,40.059,6,4.435e-07

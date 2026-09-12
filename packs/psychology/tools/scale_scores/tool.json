@@ -1,0 +1,95 @@
+{
+ "id": "scale_scores",
+ "name": "Scale scores",
+ "description": "Scores a questionnaire scale for every participant: reverse-keys the chosen items, then takes the mean or the (prorated) sum of the answered items, leaving the score empty when too few items were answered. Answers outside the scale range count as missing.",
+ "runtime": "psych-r",
+ "language": "r",
+ "entry": "main.R",
+ "inputs": [
+  {
+   "name": "data",
+   "type": "Table",
+   "doc": "One row per participant (or per observation for mixed models)"
+  }
+ ],
+ "outputs": [
+  {
+   "name": "scores",
+   "type": "Table",
+   "doc": "The input table with the score column added"
+  },
+  {
+   "name": "summary",
+   "type": "Table",
+   "doc": "items, reversed, method, n, n_scored, mean, sd, min, max"
+  }
+ ],
+ "params": [
+  {
+   "name": "items",
+   "type": "columns",
+   "label": "Items of the scale",
+   "port": "data",
+   "required": true
+  },
+  {
+   "name": "reverse",
+   "type": "columns",
+   "label": "Reverse-keyed items",
+   "port": "data",
+   "required": false
+  },
+  {
+   "name": "scale_min",
+   "type": "float",
+   "label": "Lowest answer option",
+   "default": 1,
+   "doc": "Used to reverse-key items: reversed = min + max - answer"
+  },
+  {
+   "name": "scale_max",
+   "type": "float",
+   "label": "Highest answer option",
+   "default": 5
+  },
+  {
+   "name": "method",
+   "type": "enum",
+   "label": "Score",
+   "choices": [
+    "mean",
+    "sum"
+   ],
+   "default": "mean",
+   "doc": "sum = mean of the answered items times the number of items (prorated)"
+  },
+  {
+   "name": "min_answered",
+   "type": "float",
+   "label": "Minimum share of items answered",
+   "default": 0.8,
+   "min": 0.01,
+   "max": 1,
+   "doc": "e.g. 0.8: a score needs at least 80% of the items"
+  },
+  {
+   "name": "score_name",
+   "type": "string",
+   "label": "Name of the score column",
+   "default": "score"
+  }
+ ],
+ "references": [
+  {
+   "text": "Schafer JL, Graham JW. Missing data: our view of the state of the art. Psychol Methods. 2002;7:147-177.",
+   "url": "https://doi.org/10.1037/1082-989X.7.2.147"
+  }
+ ],
+ "tags": [
+  "questionnaire",
+  "scale",
+  "scoring",
+  "reverse keying",
+  "psychometrics"
+ ]
+}

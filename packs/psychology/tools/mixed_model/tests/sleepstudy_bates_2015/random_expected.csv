@@ -1,0 +1,4 @@
+group,term,sd
+Subject,(Intercept),24.741
+Subject,Days,5.922
+Residual,Residual,25.592

@@ -1,0 +1,48 @@
+{
+ "description": "lme4 sleepstudy, Reaction ~ Days + (Days | Subject), REML: fixed effects, random-effect SDs and the residual SD as published by Bates et al. (2015); Satterthwaite df of the Days effect = 17",
+ "inputs": {
+  "data": "sleepstudy.csv"
+ },
+ "params": {
+  "formula": "Reaction ~ Days + (Days | Subject)",
+  "estimation": "REML"
+ },
+ "expected": {
+  "fixed": {
+   "file": "fixed_expected.csv",
+   "key": "term",
+   "columns": [
+    "estimate",
+    "se"
+   ],
+   "rtol": 0,
+   "atol": 0.0006,
+   "range": {
+    "df": [
+     16.9,
+     17.1
+    ]
+   }
+  },
+  "random": {
+   "file": "random_expected.csv",
+   "key": [
+    "group",
+    "term"
+   ],
+   "columns": [
+    "sd"
+   ],
+   "rtol": 0,
+   "atol": 0.0006
+  },
+  "fit": {
+   "range": {
+    "reml_criterion": [
+     1743.55,
+     1743.65
+    ]
+   }
+  }
+ }
+}
