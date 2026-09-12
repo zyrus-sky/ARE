@@ -42,6 +42,46 @@ COMMIT_TIMEOUT_S = 1800
 _PIN_CONFLICT_RE = re.compile(r"No matching distribution found|Could not find a version that satisfies|"
                               r"ResolutionImpossible|conflicting dependencies")
 TORCH_PACKAGES = ("torch", "torchvision", "torchaudio")
+# R runtimes (packs): R on Ubuntu with CRAN binaries from Posit Package Manager, via the same allowlisting proxy
+R_BASE = "docker.io/rocker/r-ver:4.6.1"
+R_REPO = "https://p3m.dev/cran/__linux__/noble/{snapshot}"     # snapshot: a date (reproducible) or "latest"
+R_PACKAGE_RE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9.]*[A-Za-z0-9])\s*(\(\s*>=\s*[0-9][0-9.-]*\s*\))?\s*$")
+R_SNAPSHOT_RE = re.compile(r"^(latest|\d{4}-\d{2}-\d{2})$")
+R_PKGS_PATH = "/opt/block/r-packages.are.txt"
+R_INSTALL_PATH = "/opt/block/are_install.R"
+R_CHECK_PATH = "/opt/block/are_check.R"
+R_LOCK_PATH = "/opt/block/are_lock.R"
+# Each line the R scripts print: "ARE-R <OK|MISSING|OLD|FAIL> <package> [version or message]"
+_R_INSTALL = r"""args <- commandArgs(trailingOnly = TRUE)
+want <- trimws(readLines(args[1]))
+want <- want[nzchar(want)]
+m <- regmatches(want, regexec("^([A-Za-z][A-Za-z0-9.]*[A-Za-z0-9])\\s*(\\(\\s*>=\\s*([0-9][0-9.-]*)\\s*\\))?$", want))
+pkgs <- vapply(m, function(x) x[2], "")
+mins <- vapply(m, function(x) x[4], "")
+options(repos = c(CRAN = args[2]), Ncpus = 4L, timeout = 900)
+install.packages(pkgs)
+for (i in seq_along(pkgs)) {
+  v <- tryCatch(as.character(packageVersion(pkgs[i])), error = function(e) NA_character_)
+  if (is.na(v)) {
+    cat("ARE-R MISSING", pkgs[i], "\n")
+  } else if (nzchar(mins[i]) && package_version(v) < package_version(mins[i])) {
+    cat("ARE-R OLD", pkgs[i], v, "<", mins[i], "\n")
+  } else {
+    cat("ARE-R OK", pkgs[i], v, "\n")
+  }
+}
+"""
+_R_CHECK = r"""for (p in commandArgs(trailingOnly = TRUE)) {
+  err <- tryCatch({
+    suppressPackageStartupMessages(library(p, character.only = TRUE))
+    ""
+  }, error = function(e) conditionMessage(e))
+  if (nzchar(err)) cat("ARE-R FAIL", p, gsub("[\r\n]+", " ", err), "\n") else cat("ARE-R OK", p, "\n")
+}
+"""
+_R_LOCK = r"""ip <- installed.packages()
+cat(sprintf("%s==%s", ip[, "Package"], ip[, "Version"]), sep = "\n")
+"""
 REQS_PATH = "/opt/block/requirements.are.txt"
 CONSTRAINTS_PATH = "/opt/block/constraints.are.txt"
 SMOKE_LIMITS = policy.Limits(memory="4g", timeout_s=300)
@@ -103,6 +143,9 @@ class BuildRequest:
     weights: list[str] = field(default_factory=list)   # hf://…, https://…, s3://…
     gpu: bool = False
     extra_hosts: list[str] = field(default_factory=list)
+    language: str = "python"                           # "r": an R runtime of CRAN packages (packs), see _build_r_once
+    r_packages: list[str] = field(default_factory=list)   # "survival", "metafor (>= 4.6)"
+    r_snapshot: str = "latest"                         # Posit Package Manager snapshot date, e.g. "2026-10-01"
 
 
 @dataclass
@@ -299,6 +342,16 @@ _NO_MODULE_RE = re.compile(r"No module named '([^']+)'")
 def missing_system_libraries(failed_imports: dict[str, str]) -> list[str]:
     """Shared libraries named by import errors (e.g. rasterio → libexpat.so.1)."""
     return sorted({lib for err in failed_imports.values() for lib in _MISSING_LIB_RE.findall(str(err))})
+
+
+def r_status(text: str) -> dict[str, tuple[str, str]]:
+    """{package: (status, detail)} from the "ARE-R ..." lines the R scripts print."""
+    out: dict[str, tuple[str, str]] = {}
+    for line in text.splitlines():
+        parts = line.strip().split(maxsplit=3)
+        if len(parts) >= 3 and parts[0] == "ARE-R":
+            out[parts[2]] = (parts[1], parts[3].strip() if len(parts) > 3 else "")
+    return out
 
 
 def missing_python_modules(failed_imports: dict[str, str], allowed: set[str]) -> list[str]:
@@ -652,6 +705,8 @@ class ContainerBuilder:
             return []
 
     def build(self, req: BuildRequest) -> BuildResult:
+        if req.language == "r":
+            return self._build_r_once(req)
         result = self._build_once(req)
         libs = missing_system_libraries(result.smoke.get("failed") or {})
         slim = next((a["base_image"] for a in reversed(result.attempts) if a.get("ok")), "")
@@ -773,6 +828,133 @@ class ContainerBuilder:
                 return result
             except Exception as e:  # report, never leave containers behind
                 log.exception("container build failed")
+                result.notes.append(f"{type(e).__name__}: {str(e)[:300]}")
+                return result
+            finally:
+                result.hosts = self._hosts_contacted(proxy)
+                self.docker.remove(builder)
+                self.docker.remove(proxy)
+                shutil.rmtree(workdir, ignore_errors=True)
+                result.duration_s = round(time.monotonic() - t0, 1)
+
+    # ── R runtimes ──
+    def _scan_source(self, src: Path) -> dict:
+        """The pickle scan for an image without Python: the same scanner, run in the run sandbox on the proxy's
+        Python image with the source mounted read-only (no network, nothing executed from the source)."""
+        code = (TOOLS_DIR / "picklescan.py").read_text(encoding="utf-8")
+        r = run_in_block(PROXY_IMAGE, ["python", "-c", code, "/in"], src, None, limits=SMOKE_LIMITS, docker=self.docker)
+        for line in reversed(r.stdout.strip().splitlines()):
+            try:
+                return json.loads(line)
+            except ValueError:
+                continue
+        return {"verdict": "review", "error": (r.stderr or r.stdout)[-500:]}
+
+    def _smoke_test_r(self, image: str, packages: list[str], result: BuildResult) -> bool:
+        self.docker.available(retries=6, delay_s=10)
+        r = run_in_block(image, ["Rscript", R_CHECK_PATH, *packages], None, None, limits=SMOKE_LIMITS, docker=self.docker)
+        status = r_status(r.stdout)
+        failed = {p: status[p][1] if p in status else "not checked" for p in packages if status.get(p, ("",))[0] != "OK"}
+        result.smoke = {"modules": packages, "failed": failed if r.status == "ok" else {}, "status": r.status}
+        if r.status != "ok":
+            result.notes.append(f"smoke test {r.status}: {(r.stderr or r.stdout).strip()[-300:]}")
+            return False
+        if failed:
+            result.notes.append("smoke test: could not load " + "; ".join(f"{p} ({e})" for p, e in list(failed.items())[:5]))
+            return False
+        return True
+
+    def _build_r_once(self, req: BuildRequest) -> BuildResult:
+        """An R runtime: CRAN packages (Posit Package Manager binaries) on rocker/r-ver, installed through the same
+        allowlisting proxy, loaded once with the network detached, scanned for pickles and smoke-tested in the run
+        sandbox. No pip and no repository code: the source is a prepared runtime folder (services/packs/runtimes.py)."""
+        t0 = time.monotonic()
+        result = BuildResult(status="failed", env_spec="r-packages")
+        bad = [p for p in req.r_packages if not R_PACKAGE_RE.match(p)]
+        if bad or not req.r_packages or not R_SNAPSHOT_RE.match(req.r_snapshot):
+            result.notes.append(f"R packages must be CRAN names with an optional (>= version): {bad}" if bad else
+                                "no R packages requested" if not req.r_packages else
+                                f"r_snapshot must be a date (YYYY-MM-DD) or 'latest', got {req.r_snapshot!r}")
+            return result
+        packages = [R_PACKAGE_RE.match(p).group(1) for p in req.r_packages]
+        if not self.docker.available(retries=3):
+            result.status = "unavailable"
+            result.notes.append("No container engine is running: start the Podman machine (podman machine start) or Docker Desktop")
+            return result
+        build_id = uuid.uuid4().hex[:10]
+        workdir = self.work_root / f"{_slug(req.block_id)}-{build_id}"
+        workdir.mkdir(parents=True, exist_ok=True)
+        builder, proxy = f"are-build-{build_id}", f"are-proxy-{build_id}"
+        hosts = list(dict.fromkeys([*self.allowlist, *policy.R_BUILD_HOSTS, *req.extra_hosts]))
+        with trace_span("sandbox.container.build", {"block_id": req.block_id, "commit": req.commit[:12], "language": "r"}):
+            try:
+                src = self.fetch_source(req, workdir)
+                for step in (self.docker.ensure_internal_network(BUILD_NETWORK), self.docker.ensure_image(PROXY_IMAGE),
+                             self.docker.ensure_image(R_BASE)):
+                    if not step.ok:
+                        result.notes.append(step.err.strip()[:300])
+                        return result
+                if err := self._start_proxy(proxy, hosts):
+                    result.notes.append(err)
+                    return result
+                r = self.docker(policy.build_container_args(builder, R_BASE, BUILD_NETWORK, f"http://{proxy}:3128",
+                                                            [Mount(src, "/src")], self.limits), timeout=120)
+                if not r.ok:
+                    result.notes.append(f"build container failed to start: {r.err.strip()[:300]}")
+                    return result
+                self.docker.exec(builder, ["sh", "-c", "mkdir -p /opt/block && cp -a /src /opt/block/src"], timeout=600)
+                for path, lines in ((R_PKGS_PATH, [p.strip() for p in req.r_packages]), (R_INSTALL_PATH, _R_INSTALL.splitlines()),
+                                    (R_CHECK_PATH, _R_CHECK.splitlines()), (R_LOCK_PATH, _R_LOCK.splitlines())):
+                    if not self._write(builder, path, lines):
+                        result.notes.append(f"could not write {path} into the build container")
+                        return result
+                repo = R_REPO.format(snapshot=req.r_snapshot)
+                log.info("[%s] installing %d R package(s) from %s", req.block_id, len(packages), repo)
+                inst = self.docker.exec(builder, ["Rscript", R_INSTALL_PATH, R_PKGS_PATH, repo], timeout=PIP_TIMEOUT_S)
+                status = r_status(inst.out)
+                problems = [f"{p}: {' '.join(status.get(p, ('MISSING', '')))}".strip() for p in packages if status.get(p, ("",))[0] != "OK"]
+                result.attempts.append({"n": 1, "base_image": R_BASE, "ok": inst.ok and not problems,
+                                        "log_tail": (inst.out[-1500:] + inst.err[-1500:])})
+                if problems or not inst.ok:
+                    result.notes.append("R packages not installed: " + ("; ".join(problems) or (inst.err or inst.out).strip()[-300:]))
+                    return result
+                result.notes.append(f"R packages from {repo}: " + ", ".join(f"{p} {status[p][1]}" for p in packages))
+                # load every package once with the network detached, as the run sandbox will
+                if self.docker(["network", "disconnect", BUILD_NETWORK, builder], timeout=60).ok:
+                    try:
+                        chk = self.docker.exec(builder, ["Rscript", R_CHECK_PATH, *packages], timeout=600, workdir="/opt/block/src")
+                    finally:
+                        self.docker(["network", "connect", BUILD_NETWORK, builder], timeout=60)
+                    failed = {p: d for p, (s, d) in r_status(chk.out).items() if s != "OK"}
+                    if failed:
+                        libs = missing_system_libraries(failed)
+                        result.smoke = {"modules": packages, "failed": failed, "status": "before-commit"}
+                        result.notes.append("R packages fail to load" + (f" (missing system libraries: {', '.join(libs)})" if libs else "")
+                                            + ": " + "; ".join(f"{p} ({e[:150]})" for p, e in list(failed.items())[:5]))
+                        return result
+                result.scan = self._scan_source(src)
+                result.lockfile = self.docker.exec(builder, ["Rscript", R_LOCK_PATH], timeout=120).out
+                if result.scan.get("verdict") == "unsafe":
+                    result.status = "blocked"
+                    result.notes.append("A pickle file imports dangerous functions; the image was not kept")
+                    return result
+                self.docker(["stop", "-t", "5", builder], timeout=60)
+                image = f"are-block/{_slug(req.block_id)}:{req.commit[:12]}"
+                c = self.docker(["commit",
+                                 "--change", "WORKDIR /opt/block/src",
+                                 "--change", 'CMD ["Rscript"]',
+                                 "--change", f"LABEL are.block={_slug(req.block_id)} are.repo={req.repo_url} are.commit={req.commit} are.language=r",
+                                 builder, image], timeout=COMMIT_TIMEOUT_S)
+                if not c.ok:
+                    result.notes.append(f"docker commit failed: {c.err.strip()[:300]}")
+                    return result
+                if not self._smoke_test_r(image, packages, result):
+                    self.docker(["rmi", "-f", image], timeout=300)
+                    return result
+                result.image, result.status = image, "built"
+                return result
+            except Exception as e:  # report, never leave containers behind
+                log.exception("R container build failed")
                 result.notes.append(f"{type(e).__name__}: {str(e)[:300]}")
                 return result
             finally:
