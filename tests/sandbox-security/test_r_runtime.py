@@ -99,6 +99,8 @@ def build(mods, tmp_path, monkeypatch, *, install="ARE-R OK survival 3.8-3\nARE-
 
     def run_in_block(image, command, inputs_dir, outputs_dir, **kw):
         runs.append([image, *command])
+        if image == b.PROXY_IMAGE:          # the scan image has none of the block's folders
+            assert kw.get("workdir") == "/in", kw
         if command[:2] == ["python", "-c"]:
             return RunResult("ok", 0, scan + "\n", "", 0.1)
         return RunResult("ok", 0, smoke if smoke is not None else "".join(f"ARE-R OK {p}\n" for p in command[2:]), "", 0.1)
@@ -121,6 +123,7 @@ def test_r_build_installs_checks_offline_scans_commits_and_smoke_tests(mods, tmp
     proxy = next(a for k, a in docker.calls if k == "docker" and a[:2] == ["run", "-d"] and "/are-tools/proxy.py" in a)
     allowed = {proxy[i + 1] for i, a in enumerate(proxy) if a == "--allow"}
     assert set(pol.R_BUILD_HOSTS) <= allowed and set(pol.BUILD_ALLOWLIST) <= allowed
+    assert "rspm-sync.rstudio.com" in pol.R_BUILD_HOSTS          # where p3m.dev redirects binary downloads
     container = next(a for k, a in docker.calls if k == "docker" and a[:2] == ["run", "-d"] and b.R_BASE in a)
     assert "--cap-drop" in container and any(x.startswith("HTTPS_PROXY=http://are-proxy-") for x in container)
     install = next(a for k, a in docker.calls if k == "exec" and a[:2] == ["Rscript", b.R_INSTALL_PATH])

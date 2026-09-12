@@ -842,7 +842,8 @@ class ContainerBuilder:
         """The pickle scan for an image without Python: the same scanner, run in the run sandbox on the proxy's
         Python image with the source mounted read-only (no network, nothing executed from the source)."""
         code = (TOOLS_DIR / "picklescan.py").read_text(encoding="utf-8")
-        r = run_in_block(PROXY_IMAGE, ["python", "-c", code, "/in"], src, None, limits=SMOKE_LIMITS, docker=self.docker)
+        r = run_in_block(PROXY_IMAGE, ["python", "-c", code, "/in"], src, None, limits=SMOKE_LIMITS, docker=self.docker,
+                         workdir="/in")   # the Python image has no /opt/block/src
         for line in reversed(r.stdout.strip().splitlines()):
             try:
                 return json.loads(line)

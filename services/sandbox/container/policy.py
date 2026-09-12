@@ -20,7 +20,9 @@ BUILD_ALLOWLIST: tuple[str, ...] = (
     "zenodo.org",
 )
 # Added for R runtimes only (CRAN packages): Posit Package Manager binaries, CRAN for sources and metadata
-R_BUILD_HOSTS: tuple[str, ...] = ("p3m.dev", "packagemanager.posit.co", "cloud.r-project.org", "cran.r-project.org")
+# (Package Manager answers on p3m.dev and redirects binary downloads to its CDN, rspm-sync.rstudio.com)
+R_BUILD_HOSTS: tuple[str, ...] = ("p3m.dev", "rspm-sync.rstudio.com", "packagemanager.posit.co", "cloud.r-project.org",
+                                  "cran.r-project.org")
 
 _HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
 
