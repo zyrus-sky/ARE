@@ -1,0 +1,25 @@
+{
+ "description": "Placebo vs 6-MP hazard ratio (Efron ties), checked against statsmodels PHReg",
+ "inputs": {
+  "data": "data.csv"
+ },
+ "params": {
+  "time": "weeks",
+  "event": "relapse",
+  "covariates": [
+   "arm"
+  ]
+ },
+ "expected": {
+  "hazard_ratios": {
+   "file": "hr_expected.csv",
+   "key": "term",
+   "columns": [
+    "coef",
+    "hazard_ratio",
+    "se"
+   ],
+   "rtol": 0.002
+  }
+ }
+}

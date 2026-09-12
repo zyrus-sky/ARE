@@ -1,0 +1,26 @@
+{
+  "id": "cox_regression_r",
+  "name": "Cox proportional hazards (survival, R)",
+  "description": "Hazard ratios with confidence intervals for one or more covariates (categorical covariates are compared with their first level), model fit and concordance, and the proportional-hazards test (cox.zph), computed by R's survival package (coxph, Efron ties), the reference implementation. Same inputs and outputs as the Python Cox tool, for cross-checking.",
+  "runtime": "r-stats",
+  "language": "r",
+  "entry": "main.R",
+  "inputs": [{"name": "data", "type": "Table", "doc": "One row per subject"}],
+  "outputs": [
+    {"name": "hazard_ratios", "type": "Table", "doc": "term, coef, hazard_ratio, hr_ci_lower, hr_ci_upper, se, z, p"},
+    {"name": "fit", "type": "Table", "doc": "n, events, concordance, partial log-likelihood, likelihood-ratio test"},
+    {"name": "ph_test", "type": "Table", "doc": "Proportional-hazards test per term and overall (a small p suggests the hazard ratio changes over time)"}
+  ],
+  "params": [
+    {"name": "time", "type": "column", "label": "Follow-up time", "port": "data", "required": true},
+    {"name": "event", "type": "column", "label": "Event happened", "port": "data", "required": true},
+    {"name": "event_value", "type": "string", "label": "Value meaning 'event'", "default": ""},
+    {"name": "covariates", "type": "columns", "label": "Covariates", "port": "data", "required": true},
+    {"name": "strata", "type": "column", "label": "Stratify by", "port": "data", "doc": "Optional: separate baseline hazards per stratum"}
+  ],
+  "references": [
+    {"text": "Cox DR. Regression models and life-tables. J R Stat Soc B. 1972;34:187-220.", "url": "https://doi.org/10.1111/j.2517-6161.1972.tb00899.x"},
+    {"text": "Therneau TM, Grambsch PM. Modeling Survival Data: Extending the Cox Model. Springer; 2000.", "url": "https://doi.org/10.1007/978-1-4757-3294-8"}
+  ],
+  "tags": ["survival", "cox", "hazard ratio", "regression", "R"]
+}

@@ -67,6 +67,21 @@ write_json_out <- function(port, value) {
   jsonlite::write_json(value, file.path(ARE_OUT, paste0(port, ".json")), auto_unbox = TRUE, digits = NA, na = "null")
 }
 
+# 0/1 from a binary column: numbers, logicals or two labels (`positive` names the event label; otherwise the second
+# label in sorted order counts as the event, as in are_io.py).
+binary01 <- function(x, positive = NULL, role = "column") {
+  present <- !is.na(x) & nzchar(as.character(x))
+  if (!is.null(positive) && nzchar(as.character(positive))) {
+    return(ifelse(present, as.integer(as.character(x) == as.character(positive)), NA_integer_))
+  }
+  if (is.logical(x)) return(as.integer(x))
+  num <- suppressWarnings(as.numeric(as.character(x)))
+  if (all(!is.na(num[present])) && all(num[present] %in% c(0, 1))) return(ifelse(present, as.integer(num), NA_integer_))
+  labels <- sort(unique(as.character(x[present])), method = "radix")
+  if (length(labels) != 2) tool_input_error(sprintf("%s must have two values (found %d); set which one is the event", role, length(labels)))
+  ifelse(present, as.integer(as.character(x) == labels[2]), NA_integer_)
+}
+
 # Round for tidy output tables; non-finite values stay empty.
 rnd <- function(x, digits = 6) {
   x <- as.numeric(x)

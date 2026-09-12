@@ -460,7 +460,11 @@ sources and the scripted simulation flow. The Superset panel is shown only when 
 - **Medical pack:**
   - runtime `r-stats` (jsonlite, metafor, survival; snapshot 2026-10-01);
   - tool `meta_analysis_metafor`, the R reference implementation, checked by the same metafor-published BCG cases as the Python tool.
-- **After approval:** build `r-stats`, run the R golden tests, add `survival`-based Kaplan-Meier and Cox tools checked against the same Freireich cases, then R runtimes for the psychology pack (psych, lavaan, lme4).
+- **Status (2026-10-04):**
+  - The builder change was approved and applied. The first live build showed two needed fixes, now proposed in `docs/proposals/2026-10-04-builder-r-cdn-and-scan.diff`: Package Manager redirects binary downloads to `rspm-sync.rstudio.com`, and the R scan needs `workdir=/in`.
+  - With them, a verification build of `r-stats` took 54 s (jsonlite 2.0.0, metafor 5.2.1, survival 3.8.12).
+  - All three R tools passed their golden tests: `meta_analysis_metafor` (BCG, DL and REML), and `km_survival_r` and `cox_regression_r` (Freireich).
+- **Next:** R runtimes for the psychology pack (psych, lavaan, lme4).
 - **Later, also a trust-boundary change:** third-party packs with R tools need the plugin SDK validator to accept `language: "r"`.
 
 **Previous proposal text, kept for reference:**

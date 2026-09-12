@@ -1,0 +1,65 @@
+# Proposal (needs approval, AGENTS.md §2): two fixes found by the first live R runtime build
+#
+# 1. policy.py: add rspm-sync.rstudio.com to R_BUILD_HOSTS. Posit Package Manager answers on p3m.dev and redirects
+#    every binary package download to this CDN host; the proxy refused it, so the build installed nothing
+#    ("jsonlite: MISSING; metafor: MISSING"). It is Posit's own download host for the same packages, and R builds
+#    only.
+# 2. builder.py: run the pickle scan of an R runtime with workdir /in. The default working directory
+#    /opt/block/src does not exist in the Python image the scan runs on, so the scan container never started and the
+#    verdict fell back to "review" (fail-safe, but no scan happened).
+# Test: tests/sandbox-security/test_r_runtime.py now checks both.
+#
+# Evidence: a verification build with the host passed through the builder's existing allowlist parameter (no code
+# changed) built medical/r-stats in 54 s (jsonlite 2.0.0, metafor 5.2.1, survival 3.8.12, smoke test ok), and the
+# three R tools passed their golden tests: metafor on the BCG trials (DL and REML) and survival's Kaplan-Meier and
+# Cox on the Freireich trial.
+diff --git a/services/sandbox/container/builder.py b/services/sandbox/container/builder.py
+index a3fbc51..db25ec8 100644
+--- a/services/sandbox/container/builder.py
++++ b/services/sandbox/container/builder.py
+@@ -842,7 +842,8 @@ class ContainerBuilder:
+         """The pickle scan for an image without Python: the same scanner, run in the run sandbox on the proxy's
+         Python image with the source mounted read-only (no network, nothing executed from the source)."""
+         code = (TOOLS_DIR / "picklescan.py").read_text(encoding="utf-8")
+-        r = run_in_block(PROXY_IMAGE, ["python", "-c", code, "/in"], src, None, limits=SMOKE_LIMITS, docker=self.docker)
++        r = run_in_block(PROXY_IMAGE, ["python", "-c", code, "/in"], src, None, limits=SMOKE_LIMITS, docker=self.docker,
++                         workdir="/in")   # the Python image has no /opt/block/src
+         for line in reversed(r.stdout.strip().splitlines()):
+             try:
+                 return json.loads(line)
+diff --git a/services/sandbox/container/policy.py b/services/sandbox/container/policy.py
+index 4621b59..be088fc 100644
+--- a/services/sandbox/container/policy.py
++++ b/services/sandbox/container/policy.py
+@@ -20,7 +20,9 @@ BUILD_ALLOWLIST: tuple[str, ...] = (
+     "zenodo.org",
+ )
+ # Added for R runtimes only (CRAN packages): Posit Package Manager binaries, CRAN for sources and metadata
+-R_BUILD_HOSTS: tuple[str, ...] = ("p3m.dev", "packagemanager.posit.co", "cloud.r-project.org", "cran.r-project.org")
++# (Package Manager answers on p3m.dev and redirects binary downloads to its CDN, rspm-sync.rstudio.com)
++R_BUILD_HOSTS: tuple[str, ...] = ("p3m.dev", "rspm-sync.rstudio.com", "packagemanager.posit.co", "cloud.r-project.org",
++                                  "cran.r-project.org")
+ 
+ _HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
+ 
+diff --git a/tests/sandbox-security/test_r_runtime.py b/tests/sandbox-security/test_r_runtime.py
+index 295ad9f..e3edb45 100644
+--- a/tests/sandbox-security/test_r_runtime.py
++++ b/tests/sandbox-security/test_r_runtime.py
+@@ -99,6 +99,8 @@ def build(mods, tmp_path, monkeypatch, *, install="ARE-R OK survival 3.8-3\nARE-
+ 
+     def run_in_block(image, command, inputs_dir, outputs_dir, **kw):
+         runs.append([image, *command])
++        if image == b.PROXY_IMAGE:          # the scan image has none of the block's folders
++            assert kw.get("workdir") == "/in", kw
+         if command[:2] == ["python", "-c"]:
+             return RunResult("ok", 0, scan + "\n", "", 0.1)
+         return RunResult("ok", 0, smoke if smoke is not None else "".join(f"ARE-R OK {p}\n" for p in command[2:]), "", 0.1)
+@@ -121,6 +123,7 @@ def test_r_build_installs_checks_offline_scans_commits_and_smoke_tests(mods, tmp
+     proxy = next(a for k, a in docker.calls if k == "docker" and a[:2] == ["run", "-d"] and "/are-tools/proxy.py" in a)
+     allowed = {proxy[i + 1] for i, a in enumerate(proxy) if a == "--allow"}
+     assert set(pol.R_BUILD_HOSTS) <= allowed and set(pol.BUILD_ALLOWLIST) <= allowed
++    assert "rspm-sync.rstudio.com" in pol.R_BUILD_HOSTS          # where p3m.dev redirects binary downloads
+     container = next(a for k, a in docker.calls if k == "docker" and a[:2] == ["run", "-d"] and b.R_BASE in a)
+     assert "--cap-drop" in container and any(x.startswith("HTTPS_PROXY=http://are-proxy-") for x in container)
+     install = next(a for k, a in docker.calls if k == "exec" and a[:2] == ["Rscript", b.R_INSTALL_PATH])
