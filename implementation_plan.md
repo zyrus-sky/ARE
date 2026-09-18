@@ -738,3 +738,46 @@ the drag onto the canvas.
   each.
 - Dragging a found dataset onto the canvas placed a Dataset node.
 - The panels were checked in both themes.
+
+## 20. Reconnect the similarity map and reports (approved 2026-10-05)
+
+**Why:** the similarity layout (embeddings, UMAP, LanceDB, the toggle) and the report generator (Jinja2 templates,
+citation tracker) were built in v2. They lost their way into the app when the old canvas and orchestrator were removed.
+Two problems with what is left:
+- the report renderer writes a fixed "Environmental Impact Assessment" title and NDVI/EPA methodology into every report;
+- the embedder falls back to word-hashing without saying so.
+
+**Plan:**
+1. **Map** (`services/embeddings/workspace_map.py`, `/api/map`; a "Map" page): the similarity layout as a lens on the
+   user's own material, not the core.
+   - **Items:** datasets (name, description, tags, columns and sample values), Library papers (title, abstract, the
+     Method Card's task) and saved pipelines (name, node labels, the datasets they read).
+   - **Embedding:** the local `all-MiniLM-L6-v2` (already in the Hugging Face cache; loaded with
+     `local_files_only`). Vectors are cached in LanceDB (`data/lancedb`) and redone only when an item's text changes.
+     The page says which backend is in use; the word-overlap fallback is labelled as such.
+   - **Layout:** UMAP (PCA for few items) places the items. Edges join items above a similarity threshold the user
+     sets, and each edge shows the words its two items share.
+   - **Toggle (§4A.1):** a global switch, and "leave out of the map" for any item, so it is never embedded.
+   - **UI:** filters by kind; an item panel with its nearest neighbours; open the item in its page.
+2. **Reports** (`services/reports/pipeline_report.py`, `/api/reports`; a "Report" button on the Canvas and in Ask
+   results).
+   - **Built from a pipeline and its last run:**
+     - data sources: rows, columns, source, tags;
+     - methods: each node in run order, its settings, and for pack tools, paper blocks and methods their trust level
+       and references;
+     - results: the output nodes' tables (first rows) and charts (drawn with matplotlib from the chart's own data);
+     - an optional summary, such as an Ask answer and its caveats.
+   - **Citations:** every section cites the canvas nodes it came from (the existing citation tracker).
+   - **Templates:** Jinja2 in the sandboxed environment. Built-in templates, plus the `report_templates/` of installed
+     plugins (the v2 placeholders `executive_summary`, `methodology`, `findings_table`, `source_citations` still work).
+     The fixed EIA text is removed.
+   - **Output:** Markdown, HTML (via markdown-it, charts embedded) and Word (python-docx, real tables and images).
+     Printing the HTML gives a PDF.
+3. **Guide:** `docs/CODEBASE_GUIDE.md` is rewritten to describe the app as it is: live, built but not connected,
+   and planned.
+
+**Checks:** backend tests (map items, embedding cache and skip, projection, threshold and edge terms, report sections
+and citations, plugin templates and legacy placeholders, exports); typecheck and lint; a live map of the workspace and
+a live report from a pipeline run; a browser check of the Map page and the report dialog in both themes.
+
+**Status (2026-10-05): done.** DECISION-025.

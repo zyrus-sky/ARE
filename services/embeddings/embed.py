@@ -17,13 +17,16 @@ from typing import Any
 # Embedding dimension matching standard all-MiniLM-L6-v2
 EMBEDDING_DIM = 384
 
+MODEL_NAME = "all-MiniLM-L6-v2"
 _model_instance = None
+_model_failed = False
 
 
 def get_transformer_model():
-    """Lazy load SentenceTransformer model if available."""
-    global _model_instance
-    if _model_instance is not None:
+    """The sentence-transformers model, loaded only from the local cache (never downloaded here: fetching it is
+    the user's choice). None when it is not available, and the deterministic fallback is used instead."""
+    global _model_instance, _model_failed
+    if _model_instance is not None or _model_failed:
         return _model_instance
 
     if os.environ.get("ARE_OFFLINE_EMBEDDINGS", "").lower() in ["1", "true", "yes"]:
@@ -31,12 +34,16 @@ def get_transformer_model():
 
     try:
         from sentence_transformers import SentenceTransformer
-        # Use local cache or download lightweight model
-        _model_instance = SentenceTransformer("all-MiniLM-L6-v2")
+        _model_instance = SentenceTransformer(MODEL_NAME, local_files_only=True)
         return _model_instance
     except Exception:
-        # Fallback to deterministic semantic vector generator
+        _model_failed = True       # not cached (or no PyTorch): use the deterministic word-overlap vectors
         return None
+
+
+def backend_name() -> str:
+    """What generate_embedding uses, for the UI to say."""
+    return f"{MODEL_NAME} (local model)" if get_transformer_model() is not None else "word overlap (offline fallback, not semantic)"
 
 
 def _deterministic_dense_vector(text: str, dim: int = EMBEDDING_DIM) -> list[float]:

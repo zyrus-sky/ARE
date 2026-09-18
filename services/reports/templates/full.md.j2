@@ -1,0 +1,76 @@
+{# label: Full report #}
+# {{ title }}
+
+{{ generated }}{% if pipeline %} · pipeline “{{ pipeline }}”{% endif %}{% if run_id %} · run {{ run_id }}{% endif %}
+
+{% if question %}
+**Question:** {{ question }}
+
+{% endif %}
+{% if summary %}
+## Summary
+
+*Written by the Ask agent from the results below; check it against them.*
+
+{{ summary }}
+
+{% for c in caveats -%}
+- {{ c }}
+{% endfor %}
+
+{% endif %}
+## Data
+
+{% for d in datasets %}
+- **{{ d.name }}** [{{ d.cite }}]: {{ d.rows }} rows, {{ d.columns }} columns. {{ d.source }}{% if d.tags %} Tags: {{ d.tags }}.{% endif %}{% if d.description %} {{ d.description }}{% endif %}
+
+{% else %}
+This pipeline reads no dataset from the catalog.
+{% endfor %}
+
+## Methods
+
+{% for s in steps %}
+{{ s.n }}. **{{ s.label }}**{% if s.kind %} ({{ s.kind }}){% endif %}{% if s.cite %} [{{ s.cite }}]{% endif %}.{% if s.inputs %} Takes {{ s.inputs | join(", ") }}.{% endif %}{% if s.settings_text %} {{ s.settings_text }}.{% endif %} {{ s.status_text }}{% if s.trust %} Trust: {{ s.trust_text }}.{% endif %}
+
+{% endfor %}
+{% if ran_now %}
+*No earlier run was given, so the pipeline was run to make this report (cached results were reused where nothing had changed).*
+
+{% endif %}
+## Results
+
+{% for r in results %}
+### {{ r.label }}
+
+From step {{ r.step }}.{% if r.cites %} Sources: [{{ r.cites | join(", ") }}].{% endif %}{% if r.note %} {{ r.note }}{% endif %}
+
+
+{% for b in r.blocks %}
+{{ b }}
+
+{% endfor %}
+{% endfor %}
+## Sources
+
+{% for c in citations -%}
+- [{{ c.index }}] {{ c.label }}{% if c.details %}: {{ c.details }}{% endif %} (cited in {{ c.sections }})
+{% else %}
+- No sources were cited.
+{% endfor %}
+
+{% if code %}
+## Appendix: code
+
+{% for c in code %}
+Step {{ c.n }}, {{ c.label }}:
+
+```{{ c.lang }}
+{{ c.text }}
+```
+
+{% endfor %}
+{% endif %}
+---
+
+*Made by ARE from the pipeline and its run. Tables show their first rows; charts are drawn from the chart's own data.*

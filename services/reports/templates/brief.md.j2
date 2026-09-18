@@ -1,0 +1,40 @@
+{# label: Brief #}
+# {{ title }}
+
+{{ generated }}{% if pipeline %} · pipeline “{{ pipeline }}”{% endif %}
+
+{% if question %}
+**Question:** {{ question }}
+
+{% endif %}
+{% if summary %}
+{{ summary }}
+
+*Summary written by the Ask agent from the results.*
+
+{% for c in caveats -%}
+- {{ c }}
+{% endfor %}
+
+{% endif %}
+## Results
+
+{% for r in results %}
+### {{ r.label }}
+
+{% if r.note %}{{ r.note }}
+
+{% endif %}
+{% for b in r.blocks %}
+{{ b }}
+
+{% endfor %}
+{% endfor %}
+## How it was made
+
+{% for s in steps %}{{ s.label }}{% if s.cite %} [{{ s.cite }}]{% endif %}{% if not loop.last %} → {% endif %}{% endfor %}.
+
+{% for c in citations if c.kind != "result" %}
+- [{{ c.index }}] {{ c.label }}{% if c.details %}: {{ c.details }}{% endif %}
+
+{% endfor %}

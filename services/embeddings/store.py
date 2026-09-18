@@ -197,10 +197,9 @@ class VectorStore:
         """Retrieves all indexed records."""
         if self._lance_table is not None:
             try:
-                query = self._lance_table.search()
+                df = self._lance_table.to_pandas()          # every row (search() without a query stops at 10)
                 if namespace:
-                    query = query.where(f"namespace = '{namespace}'")
-                df = query.to_pandas()
+                    df = df[df["namespace"] == namespace]
                 res = []
                 for _, row in df.iterrows():
                     res.append({

@@ -1,128 +1,175 @@
-"""ARE Report Generator Service.
+"""Report templates (implementation_plan.md §20): Jinja2 in a sandboxed environment, never raw eval.
 
-Implements Task 6.3 per ARE_build_tasklist.md and ARE_architecture_v2.md §4F:
-Renders reports from Jinja2 templates using a sandboxed environment (never raw eval).
-Tracks provenance via CitationTracker and exports to Markdown and HTML.
+Templates write Markdown. Two kinds are listed:
+- built in (`services/reports/templates/*.md.j2`, the first line `{# label: ... #}` names it);
+- the `report_templates` of installed plugins (`plugins/<id>/plugin.json`), whose files may use the v2 placeholders
+  `report_title`, `generated_date`, `executive_summary`, `methodology`, `findings_table`, `source_citations`,
+  `appendix_sources` and `risk_overlay_image` (ARE_architecture.md §4F). `pipeline_report` fills all of them.
+
+Every value placed in a template is already Markdown: text from the user's data goes through `md` first.
 """
 
 from __future__ import annotations
-import datetime
-from pathlib import Path
-from typing import Any, Dict, List, Optional
-from jinja2.sandbox import SandboxedEnvironment
-from .citation_tracker import CitationTracker
 
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from jinja2 import TemplateError
+from jinja2.sandbox import SandboxedEnvironment
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+BUILTIN_DIR = Path(__file__).resolve().parent / "templates"
+PLUGINS_DIR = _PROJECT_ROOT / "plugins"
+LEGACY_SECTIONS = ("executive_summary", "methodology", "findings_table", "source_citations", "appendix_sources",
+                   "risk_overlay_image")
+MAX_TEMPLATE_BYTES = 200_000
+
+
+class ReportTemplateError(ValueError):
+    pass
+
+
+@dataclass
+class Template:
+    id: str                       # "builtin:<name>" or "plugin:<plugin id>:<template id>"
+    label: str
+    source: str                   # "Built in" or the plugin's name
+    path: Path
+    sections: list[str] = field(default_factory=list)
+
+    def public(self) -> dict[str, Any]:
+        return {"id": self.id, "label": self.label, "source": self.source, "sections": self.sections}
+
+
+_MD_SPECIAL = re.compile(r"([\\`*\[\]<>|#])")
+_MD_EDGE_UNDERSCORE = re.compile(r"(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])")    # snake_case is never emphasis
+
+
+def md(value: Any) -> str:
+    """Text from data or the user, safe inside Markdown: one line, special characters escaped."""
+    if value is None:
+        return ""
+    return _MD_EDGE_UNDERSCORE.sub(r"\\_", _MD_SPECIAL.sub(r"\\\1", " ".join(str(value).split())))
+
+
+def md_table(columns: list[str], rows: list[list[Any]]) -> str:
+    if not columns:
+        return ""
+    head = "| " + " | ".join(md(c) for c in columns) + " |"
+    rule = "| " + " | ".join("---" for _ in columns) + " |"
+    body = ["| " + " | ".join(md(_fmt(v)) for v in r) + " |" for r in rows]
+    return "\n".join([head, rule, *body])
+
+
+def _fmt(v: Any) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, float):
+        return f"{v:.6g}"
+    return str(v)
+
+
+def _environment() -> SandboxedEnvironment:
+    env = SandboxedEnvironment(autoescape=False, lstrip_blocks=True, keep_trailing_newline=True)   # blank lines are collapsed after
+    env.filters["md"] = md
+    env.globals["md_table"] = md_table
+    return env
+
+
+def render(template_text: str, context: dict[str, Any]) -> str:
+    try:
+        out = _environment().from_string(template_text).render(**context)
+    except TemplateError as e:
+        raise ReportTemplateError(f"the template could not be rendered: {e}") from e
+    return re.sub(r"\n{3,}", "\n\n", out).strip() + "\n"
+
+
+# ─── listing ───
+
+def _builtin() -> list[Template]:
+    out = []
+    for f in sorted(BUILTIN_DIR.glob("*.md.j2")):
+        first = f.read_text(encoding="utf-8").splitlines()[0] if f.stat().st_size else ""
+        m = re.match(r"\{#\s*label:\s*(.+?)\s*#\}", first)
+        out.append(Template(f"builtin:{f.name[:-6]}", m.group(1) if m else f.name[:-6], "Built in", f))
+    return out
+
+
+def _plugins(root: Path) -> list[Template]:
+    out = []
+    if not root.is_dir():
+        return out
+    for pdir in sorted(p for p in root.iterdir() if p.is_dir()):
+        try:
+            manifest = json.loads((pdir / "plugin.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for t in manifest.get("report_templates") or []:
+            if not isinstance(t, dict) or not t.get("id") or not t.get("file"):
+                continue
+            f = (pdir / str(t["file"])).resolve()
+            if pdir.resolve() not in f.parents or not f.is_file():      # never outside the plugin's folder
+                continue
+            out.append(Template(f"plugin:{pdir.name}:{t['id']}", str(t.get("label") or t["id"]),
+                                str(manifest.get("name") or pdir.name), f, [str(s) for s in t.get("sections") or []]))
+    return out
+
+
+def list_templates(plugins_dir: Path = PLUGINS_DIR) -> list[Template]:
+    return _builtin() + _plugins(plugins_dir)
+
+
+def get_template(template_id: str, plugins_dir: Path = PLUGINS_DIR) -> Template:
+    for t in list_templates(plugins_dir):
+        if t.id == template_id:
+            if t.path.stat().st_size > MAX_TEMPLATE_BYTES:
+                raise ReportTemplateError("the template file is too large")
+            return t
+    raise ReportTemplateError(f"no report template {template_id!r}")
+
+
+# ─── the v2 interface ───
 
 class ReportGenerator:
-    """Renders research reports from canvas state and plugin templates."""
+    """The v2 call (ARE_architecture.md §4F): a template filled from a list of canvas items and knowledge-bank
+    references. Nothing is added that the caller did not give: no fixed title or methodology text."""
 
-    def __init__(self):
-        # Sandboxed Jinja2 environment restricts unsafe attribute access and code execution
-        self.env = SandboxedEnvironment(autoescape=False)
+    def render_report(self, template_content: str, canvas_nodes: list[dict[str, Any]],
+                      knowledge_bank_refs: list[dict[str, Any]] | None = None, report_title: str | None = None) -> dict[str, Any]:
+        import datetime
 
-    def render_report(
-        self,
-        template_content: str,
-        canvas_nodes: list[dict[str, Any]],
-        knowledge_bank_refs: Optional[list[dict[str, Any]]] = None,
-        report_title: Optional[str] = None,
-    ) -> dict[str, Any]:
-        """Renders report content with full citation provenance tracking."""
+        from services.reports.citation_tracker import CitationTracker
         tracker = CitationTracker()
-        knowledge_bank_refs = knowledge_bank_refs or []
-
-        # 1. Register citations for all selected canvas nodes
-        for node in canvas_nodes:
-            tracker.add_citation(
-                source_id=node.get("id", "unknown"),
-                source_type="canvas_node",
-                label=node.get("label", "Dataset Node"),
-                provenance_details=node.get("sublabel", "Active workspace data"),
-                section_name="Key Findings & Data Summary",
-            )
-
-        # 2. Register citations for surfaced knowledge bank references
-        for ref in knowledge_bank_refs:
-            tracker.add_citation(
-                source_id=ref.get("id", "ref-unknown"),
-                source_type="knowledge_bank",
-                label=ref.get("title", "Reference Primer"),
-                provenance_details=ref.get("description", "Curated sector guideline"),
-                section_name="Methodology & Analytical Framework",
-            )
-
-        # 3. Synthesize sections from canvas nodes
-        exec_summary_lines = []
-        findings_table_lines = [
-            "| Node ID | Type | Dataset / Asset | Summary / Telemetry | Status |",
-            "| :--- | :--- | :--- | :--- | :--- |",
-        ]
-
-        for node in canvas_nodes:
-            n_id = node.get("id", "")
-            n_type = node.get("type", "dataset")
-            n_label = node.get("label", "")
-            n_sub = node.get("sublabel", "No telemetry")
-            n_status = "Skipped" if node.get("skipped") else "Embedded"
-
-            exec_summary_lines.append(f"- **{n_label}** ({n_type.upper()}): {n_sub}")
-            findings_table_lines.append(f"| `{n_id}` | `{n_type}` | {n_label} | {n_sub} | **{n_status}** |")
-
+        for n in canvas_nodes:
+            tracker.add_citation(str(n.get("id", "")), "canvas_node", md(n.get("label", "")), md(n.get("sublabel", "")),
+                                 "Findings")
+        refs = []
+        for r in knowledge_bank_refs or []:
+            k = tracker.add_citation(str(r.get("id", "")), "knowledge_bank", md(r.get("title", "")), md(r.get("description", "")),
+                                     "Methodology")
+            refs.append(f"- {md(r.get('title', ''))} [{k}]" + (f": {md(r['description'])}" if r.get("description") else ""))
         context = {
-            "report_title": report_title or "Environmental Impact Assessment (EIA) Summary Report",
-            "generated_date": datetime.date.today().strftime("%B %d, %Y"),
-            "executive_summary": "\n".join(exec_summary_lines) if exec_summary_lines else "No active nodes selected.",
-            "methodology": (
-                "Surface reflectance analysis with normalized difference vegetation index (NDVI) "
-                "spectral processing, cross-referenced against EPA buffer guidelines and simulated in E2B sandbox."
-            ),
-            "findings_table": "\n".join(findings_table_lines),
-            "source_citations": tracker.generate_citations_block(),
+            "report_title": md(report_title or "Report"),
+            "generated_date": datetime.date.today().strftime("%d %B %Y"),
+            "executive_summary": "\n".join(f"- **{md(n.get('label', ''))}** ({md(n.get('type', ''))}): {md(n.get('sublabel', ''))}"
+                                           for n in canvas_nodes) or "*No items were given.*",
+            "methodology": "\n".join(refs) or "*No method references were given.*",
+            "findings_table": md_table(["Item", "Type", "Details"],
+                                       [[n.get("label", ""), n.get("type", ""), n.get("sublabel", "")] for n in canvas_nodes]),
+            "source_citations": "\n".join(f"- [{c.index}] {c.label}: {c.provenance_details}" for c in tracker.entries)
+                                or "*No sources were cited.*",
         }
-
-        # 4. Render template safely
-        tmpl = self.env.from_string(template_content)
-        rendered_md = tmpl.render(**context)
-
-        return {
-            "markdown": rendered_md,
-            "citations_count": len(tracker._citations),
-            "generated_at": datetime.datetime.now().isoformat(),
-        }
+        context["appendix_sources"] = context["source_citations"]
+        return {"markdown": render(template_content, context), "citations_count": len(tracker.entries),
+                "generated_at": datetime.datetime.now().isoformat()}
 
     def export_to_html(self, markdown_text: str) -> str:
-        """Converts generated Markdown report to standalone styled HTML document."""
-        # Simple, clean conversion
-        html_body = []
-        for line in markdown_text.splitlines():
-            if line.startswith("# "):
-                html_body.append(f"<h1>{line[2:]}</h1>")
-            elif line.startswith("## "):
-                html_body.append(f"<h2>{line[3:]}</h2>")
-            elif line.startswith("### "):
-                html_body.append(f"<h3>{line[4:]}</h3>")
-            elif line.startswith("- "):
-                html_body.append(f"<li>{line[2:]}</li>")
-            elif line.startswith("| "):
-                html_body.append(f"<p style='font-family: monospace; font-size: 11px;'>{line}</p>")
-            elif line.strip() == "---":
-                html_body.append("<hr style='border: 0; border-top: 1px solid #ddd; margin: 20px 0;'/>")
-            elif line.strip():
-                html_body.append(f"<p>{line}</p>")
+        import tempfile
 
-        return f"""<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8"/>
-<title>ARE Research Report</title>
-<style>
-body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; max-width: 860px; margin: 40px auto; padding: 0 20px; color: #1e293b; }}
-h1 {{ color: #0f172a; border-bottom: 2px solid #3b82f6; padding-bottom: 8px; }}
-h2 {{ color: #1e293b; margin-top: 28px; }}
-code {{ background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-size: 0.9em; }}
-</style>
-</head>
-<body>
-{''.join(html_body)}
-</body>
-</html>"""
+        from services.reports.export import to_html
+        title = next((line[2:].strip() for line in markdown_text.splitlines() if line.startswith("# ")), "Report")
+        with tempfile.TemporaryDirectory() as empty:          # no local images: the v2 call gives none
+            return to_html(markdown_text, Path(empty), title)

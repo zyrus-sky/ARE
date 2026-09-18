@@ -9,7 +9,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import {
-  BookmarkPlus, Download, FilePlus2, FolderOpen, LayoutGrid, Loader2, MessageSquareText, Play, Save, Search, Square, Trash2, X,
+  BookmarkPlus, Download, FilePlus2, FileText, FolderOpen, LayoutGrid, Loader2, MessageSquareText, Play, Save, Search, Square, Trash2, X,
 } from 'lucide-react';
 import type { ColumnInfo } from '../../../../../packages/types/src/dataset';
 import { useDatasetStore } from '../../stores/DatasetStore';
@@ -25,6 +25,8 @@ import { AssistPanel, type AssistHandle } from './AssistPanel';
 import { looksLikePaper, type AssistChange, type PlanEdge, type PlanNode } from './assistApi';
 import { PaperDropDialog, type DroppedPaper } from './PaperDropDialog';
 import { SaveTemplateDialog } from './SaveTemplateDialog';
+import { ReportDialog } from '../reports/ReportDialog';
+import type { ReportFrom } from '../reports/reportsApi';
 import { MethodDialog } from '../packs/MethodDialog';
 import { packsApi } from '../packs/packsApi';
 import { FindPanel } from '../find/FindPanel';
@@ -123,6 +125,7 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
   const [paperDrop, setPaperDrop] = useState<DroppedPaper | null>(null);
   const [fileOver, setFileOver] = useState(false);
   const [templateGraph, setTemplateGraph] = useState<{ nodes: unknown[]; edges: unknown[] } | null>(null);
+  const [reportFrom, setReportFrom] = useState<ReportFrom | null>(null);
   const [methodJob, setMethodJob] = useState<string | null>(null);   // a paper's method being implemented as a node (§17)
   const [methodFromGap, setMethodFromGap] = useState(false);          // a missing step: the assistant places it (§18)
   const assistRef = useRef<AssistHandle>(null);
@@ -445,6 +448,13 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
     try { await flowApi.deletePipeline(pipeline.id); newPipeline(); loadList(); } catch (e) { setError((e as Error).message); }
   };
 
+  // The last run describes the canvas only while every node ran in it and none has changed since; otherwise the
+  // report runs the pipeline itself (cached results are reused).
+  const openReport = () => {
+    const fresh = run && run.status !== 'running' && nodes.every(n => run.states[n.id] && !n.data.stale);
+    setReportFrom({ kind: 'canvas', graph: toEngine(nodes, edges), runId: fresh ? run.id : undefined, pipelineId: pipeline.id, pipelineName: pipeline.name });
+  };
+
   const exportPy = async () => {
     try {
       const text = await flowApi.exportScript(toEngine(nodes, edges), pipeline.name, run?.id);
@@ -554,6 +564,8 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
           {status && <span style={{ fontSize: 12, color: 'var(--success)' }}>{status}</span>}
           <button style={btn()} onClick={autoLayout} disabled={!nodes.length} title="Arrange nodes left to right" aria-label="Arrange nodes left to right"><LayoutGrid size={13} /></button>
+          <button style={btn('ghost', !nodes.length || running)} disabled={!nodes.length || running} onClick={openReport}
+            title="A report of the data, steps, results and sources, as Word, HTML or Markdown"><FileText size={13} /> Report</button>
           <button style={btn('ghost', !nodes.length)} disabled={!nodes.length} onClick={exportPy} title="Download a script that re-runs this pipeline"><Download size={13} /> Python</button>
           <button style={{ ...btn(), ...(assistOpen ? { background: 'var(--surface-3)' } : {}) }} aria-pressed={assistOpen}
             onClick={() => { setAssistOpen(o => !o); setRightTab('assistant'); }} title="Build or change the pipeline by describing it">
@@ -702,6 +714,7 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
           onImplement={(jobId, focus) => { setPaperDrop(null); implementMethod(jobId, focus); }} />
       )}
       {methodJob && <MethodDialog jobId={methodJob} onClose={() => setMethodJob(null)} onAddToCanvas={addInstalled} placedByAssistant={methodFromGap} />}
+      {reportFrom && <ReportDialog from={reportFrom} onClose={() => setReportFrom(null)} />}
       {templateGraph && (
         <SaveTemplateDialog graph={templateGraph} defaultName={pipeline.name} onClose={() => setTemplateGraph(null)}
           onSaved={t => { setTemplateGraph(null); setStatus(`Saved the template “${t.name}”: find it under Templates`); }} />

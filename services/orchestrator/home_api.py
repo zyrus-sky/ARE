@@ -96,7 +96,7 @@ def activity(limit: int = 30) -> list[dict]:
             dur = (st.duration_ms or 0) / 1000
             spans.append(_span(labels.get(nid, nid), st.status, t, t + dur if st.duration_ms is not None else None, st.error or ""))
             t += dur
-        out.append({"kind": "run", "id": r.id, "title": f"{'Ask' if r.source == 'ask' else 'Canvas'} run · {len(r.states)} nodes",
+        out.append({"kind": "run", "id": r.id, "title": f"{ {'ask': 'Ask', 'report': 'Report'}.get(r.source, 'Canvas')} run · {len(r.states)} nodes",
                     "status": r.status, "start": r.started, "end": r.finished, "spans": spans})
     for a in asks().list(limit):
         spans = [_span(e["text"], "done", e["t"], (a.log[i + 1]["t"] if i + 1 < len(a.log) else a.updated))

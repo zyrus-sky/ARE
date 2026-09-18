@@ -382,3 +382,36 @@ In the final live run, the lme4 paper (arXiv 1406.5823) was dropped on an empty 
 - Dragging the OWID result onto the canvas placed a Dataset node and reused the copy already added.
 
 **Ref:** `services/intake/{finder,find_api,research}.py`, `tools/agy_allow_research.py`, `apps/desktop/src/components/find/{FindPanel,findApi}.ts*`, `components/flow/FlowEditor.tsx`, `components/data-sources/DataSourceManager.tsx`, `components/library/LibraryPage.tsx`, `tests/intake/test_finder.py`
+
+## DECISION-025: The similarity map and reports are reconnected, built from the user's own workspace and runs
+**Context:** The v2 similarity layout (embeddings, UMAP, LanceDB, the §4A.1 toggle) and the report generator (Jinja2 templates, citation tracker) lost their way into the app when the old canvas and orchestrator were removed. What was left had two problems:
+- the report renderer wrote a fixed "Environmental Impact Assessment" title and NDVI/EPA methodology into every report;
+- the embedder fell back to word hashing without saying so, and could try to download its model.
+
+The user asked to reconnect both and to update the codebase guide.
+**Decision:**
+- **Map** (`services/embeddings/workspace_map.py`, `/api/map`, the Map page): a lens on the user's own material, not the main surface.
+  - **Items:** datasets, Library papers (once per title) and saved pipelines, each described in text.
+  - **Vectors:** the local `all-MiniLM-L6-v2`, loaded with `local_files_only` and never downloaded. Vectors are cached in LanceDB by a hash of the item's text. The page names the backend, and the word-overlap fallback is called "not by meaning".
+  - **Layout and links:** UMAP places the items, and the coordinates are cached until the item set changes. The page scales the layout and pushes overlapping cards apart, since UMAP puts near-duplicates almost on top of each other. Links join items above a threshold the user sets.
+  - **Shared words on each link:** words in either title first, then words both texts use often, then words rare in the workspace. Ranking rarity alone picked words like "often" and "developed".
+  - **The §4A.1 toggle:** a global switch (off means nothing is embedded and items sit in a grid), and "Leave out" for any item, which deletes its vector.
+  - **Panel:** an item panel lists its most similar items with their cosine similarity, and opens the item in its own page.
+  - **Fix:** `VectorStore.get_all` read through `search()`, which stopped at 10 rows; it now reads the whole table.
+- **Reports** (`services/reports/pipeline_report.py`, `/api/reports`, "Report" on the Canvas toolbar and on Ask answers):
+  - **Built from a run.** The run is the Canvas's last run only while every node ran in it and none has changed since, or the Ask session's run. Otherwise the pipeline is run first, from cache, and the report says so.
+  - **Sections:** data, methods (settings as run, trust and references for pack tools and paper blocks), results (tables' first rows, charts drawn with matplotlib from the chart's own rows), sources and a code appendix.
+  - **Citations:** results cite the datasets and referenced methods behind them, never themselves.
+  - **Summary:** an Ask answer becomes the summary, labelled as written by the agent.
+  - **Templates:** two built-in templates, plus plugins' `report_templates`. The v2 placeholders still work, and sections a template declares but ARE cannot fill are listed.
+  - **Escaping:** all text from data goes through `md()`. Templates run in Jinja2's sandbox.
+  - **Exports:** HTML (markdown-it, no raw HTML, charts embedded, printable to PDF), Word (python-docx: headings, tables, images) and Markdown (a zip with its charts).
+  - **Viewing:** reports are shown in a sandboxed frame with a strict CSP.
+  - **EIA text removed:** the fixed EIA text is gone from `render.py`. Activity names report runs "Report run".
+- **Guide:** `docs/CODEBASE_GUIDE.md` is rewritten to describe the app as it is: live, built but not connected (the Rust canvas, the LangGraph orchestrator, transcription, Superset), and planned.
+
+**Rationale:** Both features describe the user's own material and must not say more than it holds. The map shows which items are alike and why, using words that both items actually contain. The report states only what the run produced, cites where each result came from, and marks the one part a model wrote.
+- **Live map:** the workspace's 20 items took 38 s for the first build (model load and UMAP), and 0.03 s once cached. The closest pairs: MedSAM2 and MedSAM (0.79; "medical, anything, segment, segmentation"), and the two Freireich remission datasets (0.75; "freireich, remission, placebo, relapse").
+- **Live report:** a report from the Ask answer on asset-class returns took 1.2 s. It reused the session's run, drew both bar charts from their rows, and cited the sample dataset as a sample.
+
+**Ref:** `services/embeddings/{workspace_map,map_api,embed,store}.py`, `services/reports/{pipeline_report,render,charts,export,api,citation_tracker}.py`, `services/reports/templates/`, `apps/desktop/src/components/{map,reports}/`, `components/flow/FlowEditor.tsx`, `components/home/AskSessionView.tsx`, `tests/test_workspace_map.py`, `tests/test_reports.py`, `docs/CODEBASE_GUIDE.md`

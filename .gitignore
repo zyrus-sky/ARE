@@ -71,6 +71,8 @@ data/datasets/
 data/flow/
 data/find/
 data/lancedb/
+data/map/
+data/reports/
 
 # Local tool state
 .pytest_cache/

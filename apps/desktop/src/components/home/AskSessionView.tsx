@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, GitBranch, GitFork, Loader2, Square, Trash2, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, FileText, GitBranch, GitFork, Loader2, Square, Trash2, X, XCircle } from 'lucide-react';
 import { packsApi, type PackTool } from '../packs/packsApi';
 import { TailorDialog } from '../packs/TailorDialog';
 import { OutputView } from '../flow/OutputView';
+import { ReportDialog } from '../reports/ReportDialog';
 import type { IncomingPipeline } from '../flow/FlowEditor';
 import { btn, errorBox } from '../data-sources/styles';
 import { ACTIVE, askApi, type AskSession } from './homeApi';
@@ -49,6 +50,7 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
   const [s, setS] = useState<AskSession | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showLog, setShowLog] = useState(false);
+  const [report, setReport] = useState(false);
   const [openSteps, setOpenSteps] = useState<Record<string, boolean>>({});
   const [tailoring, setTailoring] = useState<{ tool: PackTool; request: string } | null>(null);
   const openTailor = (key: string, request: string) => packsApi.get(key.split('.')[0])
@@ -98,6 +100,9 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
             <button style={btn()} onClick={() => onOpenInCanvas({ name: s.title || s.question.slice(0, 60), graph: s.graph!, run: s.run ?? undefined })}>
               <GitBranch size={12} /> Open in Canvas
             </button>
+          )}
+          {s.graph && s.status === 'done' && (
+            <button style={btn()} onClick={() => setReport(true)} title="A report of this answer: data, steps, results and sources"><FileText size={12} /> Report</button>
           )}
           {active
             ? <button style={btn('danger')} onClick={() => askApi.cancel(s.id).catch(e => setError((e as Error).message))}><Square size={11} /> Stop</button>
@@ -214,6 +219,7 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
           )}
         </div>
       )}
+      {report && <ReportDialog from={{ kind: 'ask', sessionId: s.id, title: s.title || s.question.slice(0, 120) }} onClose={() => setReport(false)} />}
     </section>
   );
 }

@@ -63,6 +63,10 @@ class CitationTracker:
         self._citations.append(entry)
         return idx
 
+    @property
+    def entries(self) -> list[CitationEntry]:
+        return list(self._citations)
+
     def generate_citations_block(self) -> str:
         """Produces formatted citations markdown block."""
         if not self._citations:

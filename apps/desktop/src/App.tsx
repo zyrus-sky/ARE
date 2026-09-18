@@ -10,6 +10,7 @@ import { DataSourceManager } from './components/data-sources/DataSourceManager';
 import { FlowEditor, type IncomingPipeline } from './components/flow/FlowEditor';
 import { PluginManager } from './components/plugins/PluginManager';
 import { LibraryPage } from './components/library/LibraryPage';
+import { MapPage } from './components/map/MapPage';
 import { UserProfilePanel } from './components/user/UserProfilePanel';
 import { PacksPage } from './components/packs/PacksPage';
 import { TemplatesDialog } from './components/packs/TemplatesDialog';
@@ -21,7 +22,7 @@ import './index.css';
 /**
  * ARE — Agentic Research Engine. One navigation rail; every page reads and writes through the backend:
  * Home (Ask, suggestions, recent work), Data (catalog), Grid, Authoring (sheets), Dashboards, Globe,
- * Canvas (pipelines), Library (papers → blocks), Plugins.
+ * Canvas (pipelines), Library (papers → blocks), Map (items by similarity), Packs, Plugins.
  */
 function App() {
   const [activePage, setActivePage] = useState<AppPage>('bi_home');
@@ -93,6 +94,7 @@ function App() {
             onSaveToCanvas={meta => openInCanvas({ name: `${meta.title} pipeline`, sheet: meta })} />
         )}
         {activePage === 'library' && <LibraryPage onNavigate={navigate} initialJobId={focus.paper} onOpenInCanvas={openInCanvas} />}
+        {activePage === 'map' && <MapPage onOpenItem={openItem} />}
         {activePage === 'plugins' && <PluginManager />}
         {activePage === 'packs' && <PacksPage onUseTemplate={id => setTemplates({ id })} />}
         {activePage === 'grid' && (
