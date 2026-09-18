@@ -49,10 +49,10 @@ def _options(p) -> list[str]:
     return [str(o[0]) if isinstance(o, (list, tuple)) else str(o) for o in (p.options or [])]
 
 
-def catalog_text() -> str:
+def catalog_text(hidden: set[str] | frozenset[str] = frozenset(HIDDEN)) -> str:
     lines = []
     for spec in sorted(REGISTRY.values(), key=lambda s: (s.category, s.id)):
-        if spec.id in HIDDEN or spec.version.endswith("|unbuilt"):   # pack tools whose runtime is not built yet
+        if spec.id in hidden or spec.version.endswith("|unbuilt"):   # pack tools whose runtime is not built yet
             continue
         ins = ", ".join(f"{p.id}:{p.type}{'?' if p.optional else ''}" for p in spec.inputs) or "none"
         outs = ", ".join(f"{p.id}:{p.type}" for p in spec.outputs) or "none"
@@ -295,8 +295,13 @@ def layout(nodes: list[dict], edges: list[dict]) -> None:
         rows[d] = rows.get(d, 0) + 1
 
 
-def check(plan: dict, datasets: dict[str, DatasetInfo]) -> tuple[dict, dict[str, str], list[str], list[str], list[str]]:
-    """Turns a proposed plan into an engine graph. Returns (graph, why per node, answer ids, problems, notes)."""
+def check(plan: dict, datasets: dict[str, DatasetInfo], hidden: set[str] | frozenset[str] = frozenset(HIDDEN),
+          keep_ids: set[str] | frozenset[str] = frozenset(), max_nodes: int = MAX_NODES,
+          ) -> tuple[dict, dict[str, str], list[str], list[str], list[str]]:
+    """Turns a proposed plan into an engine graph. Returns (graph, why per node, answer ids, problems, notes).
+
+    ``hidden``: node types the model may not use. ``keep_ids``: ids of nodes already on the canvas, kept as they are
+    (canvas ids can hold characters a fresh id would not)."""
     nodes: list[dict] = []
     why: dict[str, str] = {}
     ids: dict[str, str] = {}
@@ -304,11 +309,11 @@ def check(plan: dict, datasets: dict[str, DatasetInfo]) -> tuple[dict, dict[str,
     notes: list[str] = []
     for raw in plan.get("nodes") or []:
         typ = raw.get("type")
-        if typ not in REGISTRY or typ in HIDDEN:
+        if typ not in REGISTRY or typ in hidden:
             problems.append(f"node '{raw.get('id')}': unknown node type {typ!r}")
             continue
         spec = REGISTRY[typ]
-        nid = base = _slug(raw.get("id") or typ)
+        nid = base = str(raw.get("id")) if str(raw.get("id")) in keep_ids else _slug(raw.get("id") or typ)
         k = 2
         while nid in why:
             nid, k = f"{base}_{k}", k + 1
@@ -320,8 +325,8 @@ def check(plan: dict, datasets: dict[str, DatasetInfo]) -> tuple[dict, dict[str,
         why[nid] = str(raw.get("why") or "")[:300]
     if not nodes:
         problems.append("the plan has no usable nodes")
-    if len(nodes) > MAX_NODES:
-        problems.append(f"the plan has {len(nodes)} nodes; use at most {MAX_NODES}")
+    if len(nodes) > max_nodes:
+        problems.append(f"the plan has {len(nodes)} nodes; use at most {max_nodes}")
     types = {n["id"]: n["type"] for n in nodes}
     edges: list[dict] = []
     taken: set[tuple[str, str]] = set()

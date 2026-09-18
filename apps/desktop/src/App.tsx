@@ -114,7 +114,8 @@ function App() {
         {canvasMounted && (
           // visibility (not display:none) keeps the canvas sized, so React Flow never sees a 0×0 container
           <div className={activePage === 'canvas' ? undefined : 'offstage'} style={{ position: 'absolute', inset: 0 }} aria-hidden={activePage !== 'canvas'}>
-            <FlowEditor incoming={incomingPipeline} onIncomingConsumed={() => setIncomingPipeline(null)} onOpenTemplates={() => setTemplates({})} />
+            <FlowEditor incoming={incomingPipeline} onIncomingConsumed={() => setIncomingPipeline(null)} onOpenTemplates={() => setTemplates({})}
+              onOpenLibrary={jobId => { setFocus({ paper: jobId }); setActivePage('library'); }} />
           </div>
         )}
       </div>

@@ -50,13 +50,20 @@ export interface TemplateInput {
 export interface TemplateSummary {
   id: string; name: string; description: string; category: string; inputs: TemplateInput[]; answer: string[];
   references: Reference[]; pack: string; pack_name: string; icon: string; nodes: number; ready: boolean; missing: string[];
+  editable: boolean;   // the user's own template (saved from the Canvas), which can be deleted
 }
+/** A template input proposed from a pipeline (``use``: ticked by default). */
+export interface InferredInput extends TemplateInput { use: boolean }
 export interface TemplateNode { id: string; type: string; position: { x: number; y: number }; data: { label?: string; params: Record<string, unknown> } }
 export interface Template extends TemplateSummary {
   graph: { nodes: TemplateNode[]; edges: { id?: string; source: string; sourceHandle: string | null; target: string; targetHandle: string | null }[] };
 }
 
 export const packsApi = {
+  inferTemplate: (graph: unknown) => api<InferredInput[]>('/api/templates/infer', { method: 'POST', body: JSON.stringify({ graph }) }),
+  saveTemplate: (t: { name: string; description: string; category: string; graph: unknown; inputs: TemplateInput[]; answer?: string[] }) =>
+    api<Template>('/api/templates', { method: 'POST', body: JSON.stringify(t) }),
+  deleteTemplate: (id: string) => api<{ deleted: string }>(`/api/templates/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   list: () => api<Pack[]>('/api/packs'),
   get: (id: string) => api<Pack>(`/api/packs/${encodeURIComponent(id)}`),
   build: (pack: string, runtime: string) => api<PackJob>(`/api/packs/${pack}/runtimes/${runtime}/build`, { method: 'POST' }),

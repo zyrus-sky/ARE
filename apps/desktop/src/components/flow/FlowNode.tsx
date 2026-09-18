@@ -13,6 +13,7 @@ export interface FlowNodeData extends Record<string, unknown> {
   stale?: boolean;
   onRunTo?: (id: string) => void;
   adapter?: boolean;   // a converter inserted between mismatched ports
+  flash?: 'added' | 'changed';   // just placed or changed by the assistant (outlined for a moment)
 }
 
 const PORT_COLORS: Record<PortType, string> = {
@@ -54,7 +55,9 @@ export const FlowNode = memo(function FlowNode({ id, data, selected }: NodeProps
   return (
     <div style={{ minWidth: d.adapter ? 150 : 196, maxWidth: 264, background: 'var(--surface)', color: 'var(--text)', borderRadius: 'var(--radius-panel)', fontSize: 12.5,
       border: `1px ${d.adapter ? 'dashed' : 'solid'} ${selected ? 'var(--accent)' : err ? 'var(--danger)' : 'var(--line-control)'}`,
-      boxShadow: selected ? '0 0 0 1px var(--accent)' : 'none' }}>
+      boxShadow: selected ? '0 0 0 1px var(--accent)' : 'none',
+      outline: d.flash ? `2px solid ${d.flash === 'added' ? 'var(--success)' : 'var(--accent)'}` : '2px solid transparent', outlineOffset: 3,
+      transition: 'outline-color 600ms var(--ease)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 8px', borderBottom: '1px solid var(--line)' }}>
         <span title={spec?.category} style={{ width: 8, height: 8, borderRadius: 2, background: color, flexShrink: 0 }} />
         <CategoryIcon category={spec?.category} size={13} />

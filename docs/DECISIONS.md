@@ -268,3 +268,28 @@ Three things are not done here; each is a change at a trust boundary and goes to
 
 **Rationale:** The reference implementation is the strongest check of a method. Running R through the same hardened path keeps one trust boundary for every runtime. The first live build found two problems the scripted tests could not: a CDN redirect and a scan that never ran. Both were fixed and are now covered by tests.
 **Ref:** `services/sandbox/container/builder.py` (`_build_r_once`), `services/packs/{model,runtimes,registry,tools}.py`, `packs/medical/runtimes/r-stats/`, `packs/psychology/`
+
+## DECISION-021: A Canvas assistant that edits the open pipeline, builds papers' analyses, and saves user templates
+**Context:** The user asked to type a prompt or drop a paper on the Canvas and get a pipeline, to have an assistant to work with, to see real progress while it builds, to save the result as a template, and to use agy.
+**Decision:** `services/flow/assist.py` (`/api/assist`) holds a conversation per canvas.
+- **Each message** carries the current graph and its last run.
+- **The model** is called with `llm.complete(prefer="agy")`: agy first, then Claude and Ollama as fallbacks. It returns a reply and, for a change, the complete updated plan with the ids of kept nodes unchanged.
+- **The host checks the plan** with Ask's `check()`:
+  - extended to keep canvas ids and to allow every node type, since the user applies the result;
+  - kept nodes keep any label or setting the model did not repeat;
+  - an unset dataset or folder is a note, not an error.
+- **Test runs:** when every node is a built-in node that is safe and quick, the host test-runs the pipeline and repairs it from the engine's errors (at most twice). Pack tools, paper blocks, model calls and nodes with side effects are only checked.
+- **Each turn records its stages** with timings: paper, planning, fix, check, test run, the test run counting nodes done of total. The Canvas shows them as steps. Planning shows elapsed time and a moving bar, never a percentage.
+- **The Canvas applies a change** node by node, with Undo for the latest change.
+- **Papers:** dropping a PDF or a paper link, or attaching a Library paper, starts or reuses a Library intake. Intake now keeps the source text it read (`IntakeStore.paper_text`; links are re-resolved for older jobs). The assistant then plans the paper's analysis on the user's data and lists the steps no node can do. "Use its code as a block" opens the intake in the Library.
+- **User templates** (`services/packs/user_templates.py`, `/api/templates` POST, `/infer`, DELETE) live in `data/packs/templates/` as `my.<name>`. They use the pack template model and readiness check, with inputs proposed from the graph.
+
+**Rationale:** One planner, checker and repair loop serves both Ask and the Canvas, so plans stay inspectable and reproducible. Each change is a diff the user sees and can undo.
+- In live runs with agy (gemini-3.8-flash-medium):
+  - a build took 38 s;
+  - a follow-up change took 59 s and kept every id;
+  - a question took 23 s.
+- The lme4 paper (arXiv 1406.5823) was read from its LaTeX in 9 s and planned in 37 s. The plan had the paper's two mixed models on the sleep data, using the psychology pack, plus its Figure 1 chart. It listed profile confidence intervals, the fixed-effects covariance matrix and likelihood-ratio tests as gaps.
+
+**Data sent:** the same as Ask (DECISION-014): the catalog, the canvas graph, and dataset schemas with a few example values. With a paper, the paper's text goes too. Rows are never sent.
+**Ref:** `services/flow/{assist,assist_api,agent,llm}.py`, `services/intake/jobs.py`, `services/packs/{user_templates,api}.py`, `apps/desktop/src/components/flow/{AssistPanel,PaperDropDialog,SaveTemplateDialog,assistApi,FlowEditor}.tsx`, `components/ui/Stepper.tsx`, `tests/flow/test_assist.py`, `tests/packs/test_user_templates.py`

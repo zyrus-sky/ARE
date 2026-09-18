@@ -142,6 +142,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes dashdraw { to { stroke-dashoffset: -9; } }
+/* Work that cannot be counted (a model planning): a segment moving along the track, not a fake percentage */
+@keyframes indeterminate { from { left: -35%; } to { left: 100%; } }
+.progress-indeterminate { animation: indeterminate 1.4s var(--ease) infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
@@ -162,6 +165,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 .drop-overlay-text { font-size: 14px; font-weight: 600; color: var(--accent); }
 
 /* ── React Flow (Canvas) ───────────────────────────────────────────────────── */
+/* The Canvas body: in a narrow window an open side panel (assistant, node settings) takes the palette's place */
+.flow-body { container-type: inline-size; container-name: flow; }
+@container flow (max-width: 1040px) { .flow-palette.crowded { display: none !important; } }
 .react-flow { --xy-background-color: var(--bg); }
 .react-flow__attribution { background: transparent !important; }
 .react-flow__attribution a { color: var(--text-3) !important; font-size: 10px; }

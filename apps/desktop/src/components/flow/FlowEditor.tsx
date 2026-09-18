@@ -9,7 +9,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import {
-  Download, FilePlus2, FolderOpen, LayoutGrid, Loader2, Play, Save, Search, Square, Trash2, X,
+  BookmarkPlus, Download, FilePlus2, FolderOpen, LayoutGrid, Loader2, MessageSquareText, Play, Save, Search, Square, Trash2, X,
 } from 'lucide-react';
 import type { ColumnInfo } from '../../../../../packages/types/src/dataset';
 import { useDatasetStore } from '../../stores/DatasetStore';
@@ -21,6 +21,11 @@ import { CATEGORY_COLORS, compatible, findConverter, flowApi, type Converter, ty
 import { FlowNode, type FlowNodeData } from './FlowNode';
 import { OutputView } from './OutputView';
 import { ParamField } from './ParamField';
+import { AssistPanel, type AssistHandle } from './AssistPanel';
+import { looksLikePaper, type AssistChange, type PlanEdge, type PlanNode } from './assistApi';
+import { PaperDropDialog, type DroppedPaper } from './PaperDropDialog';
+import { SaveTemplateDialog } from './SaveTemplateDialog';
+import { Segmented } from '../ui/Segmented';
 
 const NODE_MIME = 'application/x-are-flow-node';
 const LAST_PIPELINE = 'are.flow.lastPipeline';
@@ -57,9 +62,35 @@ function descendants(id: string, edges: Edge[]): Set<string> {
   return out;
 }
 
-type EditorProps = { incoming?: IncomingPipeline | null; onIncomingConsumed?: () => void; onOpenTemplates?: () => void };
+type XY = { x: number; y: number };
 
-function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) {
+/** Positions for an assistant's pipeline: nodes already on the canvas stay where they are; a new node goes right of
+ *  its upstream nodes (left of its downstream ones), stepping down until the spot is free. On an empty canvas the
+ *  backend's left-to-right layout is used as it is. */
+function placeNodes(g: { nodes: PlanNode[]; edges: PlanEdge[] }, kept: Map<string, XY>): Map<string, XY> {
+  const pos = new Map(kept);
+  if (!kept.size) { g.nodes.forEach(n => pos.set(n.id, n.position ?? { x: 0, y: 0 })); return pos; }
+  const fresh = g.nodes.filter(n => !pos.has(n.id))
+    .sort((a, b) => (a.position?.x ?? 0) - (b.position?.x ?? 0) || (a.position?.y ?? 0) - (b.position?.y ?? 0));
+  for (const n of fresh) {
+    const ups = g.edges.filter(e => e.target === n.id).map(e => pos.get(e.source)).filter((p): p is XY => !!p);
+    const downs = g.edges.filter(e => e.source === n.id).map(e => pos.get(e.target)).filter((p): p is XY => !!p);
+    const all = [...pos.values()];
+    let p: XY = ups.length ? { x: Math.max(...ups.map(u => u.x)) + 300, y: Math.min(...ups.map(u => u.y)) }
+      : downs.length ? { x: Math.min(...downs.map(d => d.x)) - 300, y: Math.min(...downs.map(d => d.y)) }
+        : { x: Math.min(...all.map(a => a.x)), y: Math.max(...all.map(a => a.y)) + 170 };
+    while ([...pos.values()].some(t => Math.abs(t.x - p.x) < 200 && Math.abs(t.y - p.y) < 120)) p = { x: p.x, y: p.y + 140 };
+    pos.set(n.id, p);
+  }
+  return pos;
+}
+
+type EditorProps = {
+  incoming?: IncomingPipeline | null; onIncomingConsumed?: () => void; onOpenTemplates?: () => void;
+  onOpenLibrary?: (jobId: string) => void;   // a dropped paper whose code should become a block
+};
+
+function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }: EditorProps) {
   const [catalog, setCatalog] = useState<NodeSpec[]>([]);
   const specs = useMemo(() => Object.fromEntries(catalog.map(s => [s.id, s])), [catalog]);
   const [nodes, setNodes, onNodesChange] = useNodesState<FNode>([]);
@@ -79,6 +110,17 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
   const rf = useReactFlow();
   const wrapper = useRef<HTMLDivElement>(null);
   const idCounter = useRef(0);
+  // assistant, paper drops, templates
+  const [assistOpen, setAssistOpen] = useState(false);
+  const [rightTab, setRightTab] = useState<'assistant' | 'node'>('node');
+  const [placing, setPlacing] = useState<{ turnId: string; done: number; total: number } | null>(null);
+  const [undoable, setUndoable] = useState<Set<string>>(new Set());
+  const [paperDrop, setPaperDrop] = useState<DroppedPaper | null>(null);
+  const [fileOver, setFileOver] = useState(false);
+  const [templateGraph, setTemplateGraph] = useState<{ nodes: unknown[]; edges: unknown[] } | null>(null);
+  const assistRef = useRef<AssistHandle>(null);
+  const snapshots = useRef(new Map<string, { nodes: FNode[]; edges: Edge[] }>());
+  const latest = useRef<{ nodes: FNode[]; edges: Edge[]; name: string }>({ nodes: [], edges: [], name: '' });
 
   useEffect(() => { flowApi.catalog().then(setCatalog).catch(e => setError((e as Error).message)); }, []);
   const [converters, setConverters] = useState<Converter[]>([]);
@@ -154,6 +196,8 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming, catalog.length]);
+
+  useEffect(() => { latest.current = { nodes, edges, name: pipeline.name }; });
 
   const markStale = useCallback((ids: Set<string>) => {
     setNodes(ns => ns.map(n => (ids.has(n.id) && n.data.state ? { ...n, data: { ...n.data, stale: true } } : n)));
@@ -255,9 +299,73 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
     }
   }, [run]);
 
+  // ─── the assistant ───
+  const getCanvas = useCallback(() => {
+    const { nodes: ns, edges: es } = latest.current;
+    const states = Object.fromEntries(ns.filter(n => n.data.state && !n.data.stale)
+      .map(n => [n.id, { status: n.data.state!.status, error: n.data.state!.error, outputs: n.data.state!.outputs }]));
+    return {
+      graph: {
+        nodes: ns.map(n => ({ id: n.id, type: n.data.nodeType, position: n.position, data: { label: n.data.label, params: n.data.params } })),
+        edges: es.map(e => ({ id: e.id, source: e.source, sourceHandle: e.sourceHandle ?? null, target: e.target, targetHandle: e.targetHandle ?? null })),
+      },
+      states: Object.keys(states).length ? states : null,
+    };
+  }, []);
+
+  /** Puts an assistant's pipeline on the canvas: removals and edits at once, then new nodes one at a time. */
+  const applyChange = useCallback(async (turnId: string, change: AssistChange) => {
+    const before = { nodes: latest.current.nodes, edges: latest.current.edges };
+    snapshots.current = new Map([[turnId, before]]);      // only the latest change can be undone
+    setUndoable(new Set([turnId]));
+    const g = change.graph;
+    const keep = new Set(g.nodes.map(n => n.id));
+    const kept = new Map(before.nodes.filter(n => keep.has(n.id)).map(n => [n.id, n.position]));
+    const pos = placeNodes(g, kept);
+    const byId = new Map(g.nodes.map(n => [n.id, n]));
+    const changed = new Set(change.changed);
+    const make = (n: PlanNode, flash: 'added' | 'changed'): FNode => decorate({ id: n.id, type: 'flow', position: pos.get(n.id) ?? { x: 0, y: 0 },
+      data: { nodeType: n.type, label: n.data.label ?? specs[n.type]?.label ?? n.type, params: n.data.params ?? {}, flash } });
+    const edgeOf = (e: PlanEdge): Edge => ({ ...e, id: e.id ?? `${e.source}-${e.sourceHandle}-${e.target}-${e.targetHandle}`, style: { strokeWidth: 1.8 } });
+    setSelectedId(null);
+    setNodes(before.nodes.filter(n => keep.has(n.id)).map(n => (changed.has(n.id) ? { ...make(byId.get(n.id)!, 'changed'), position: n.position } : n)));
+    setEdges(g.edges.filter(e => kept.has(e.source) && kept.has(e.target)).map(edgeOf));
+    const fresh = g.nodes.filter(n => !kept.has(n.id)).sort((a, b) => pos.get(a.id)!.x - pos.get(b.id)!.x || pos.get(a.id)!.y - pos.get(b.id)!.y);
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const present = new Set(kept.keys());
+    for (let i = 0; i < fresh.length; i++) {
+      if (!reduce) await new Promise(r => setTimeout(r, 220));
+      present.add(fresh[i].id);
+      setNodes(ns => [...ns, make(fresh[i], 'added')]);
+      setEdges(g.edges.filter(e => present.has(e.source) && present.has(e.target)).map(edgeOf));
+      setPlacing({ turnId, done: i + 1, total: fresh.length });
+      if (i === 0 && !kept.size) setTimeout(() => rf.fitView({ padding: 0.3, maxZoom: 1 }), 30);
+    }
+    setPlacing(null);
+    setDirty(true);
+    if (change.title && latest.current.name === 'Untitled pipeline') setPipeline(p => ({ ...p, name: change.title }));
+    // fit again once React Flow has measured the new nodes (the first fit only knows their positions)
+    setTimeout(() => rf.fitView({ padding: 0.2, maxZoom: 1, duration: reduce ? 0 : 300 }), 60);
+    setTimeout(() => rf.fitView({ padding: 0.2, maxZoom: 1, duration: reduce ? 0 : 250 }), 450);
+    if (change.run_id) flowApi.run(change.run_id).then(applyRun).catch(() => undefined);   // the assistant's test run
+    setTimeout(() => setNodes(ns => ns.map(n => (n.data.flash ? { ...n, data: { ...n.data, flash: undefined } } : n))), 1800);
+  }, [applyRun, decorate, rf, setEdges, setNodes, specs]);
+
+  const undoChange = useCallback((turnId: string) => {
+    const snap = snapshots.current.get(turnId);
+    if (!snap) return;
+    setNodes(snap.nodes); setEdges(snap.edges); setDirty(true); setSelectedId(null);
+    snapshots.current.delete(turnId);
+    setUndoable(new Set());
+  }, [setEdges, setNodes]);
+
   // ─── selection & schema ───
   const selected = nodes.find(n => n.id === selectedId) ?? null;
   const selectedSpec = selected ? specs[selected.data.nodeType] : undefined;
+  const nodePanel = !!(selected && selectedSpec);
+  const showAssist = assistOpen && (!nodePanel || rightTab === 'assistant');
+  const showNode = nodePanel && (!assistOpen || rightTab === 'node');
+  const rightOpen = showAssist || showNode;
   const needsColumns = !!selectedSpec?.params.some(p => ['column', 'columns', 'conditions', 'aggregations', 'mapping'].includes(p.type));
 
   const loadSchema = useCallback(async (id: string) => {
@@ -328,8 +436,19 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
+    setFileOver(false);
     const type = e.dataTransfer.getData(NODE_MIME);
-    if (type) addNode(type, rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+    if (type) { addNode(type, rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); return; }
+    const pdf = Array.from(e.dataTransfer.files).find(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+    if (pdf) { setPaperDrop({ file: pdf }); return; }
+    const link = (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain')).trim().split(/\s+/)[0] ?? '';
+    if (link && looksLikePaper(link)) setPaperDrop({ query: link });
+    else if (e.dataTransfer.files.length) setError('Drop a paper as a PDF, or an arXiv, DOI or GitHub link. Data files go on the Data page.');
+  };
+  const onDragOver = (e: DragEvent) => {
+    e.preventDefault();
+    const types = Array.from(e.dataTransfer.types);
+    if (!types.includes(NODE_MIME) && (types.includes('Files') || types.includes('text/uri-list'))) setFileOver(true);
   };
 
   const categories = useMemo(() => {
@@ -367,6 +486,8 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
         </span>
         <button style={btn()} onClick={newPipeline} title="New pipeline"><FilePlus2 size={13} /></button>
         {onOpenTemplates && <button style={btn()} onClick={onOpenTemplates} title="Start from a ready-made pipeline">Templates</button>}
+        <button style={{ ...btn('ghost', !nodes.length), width: 28, padding: 0 }} disabled={!nodes.length} onClick={() => setTemplateGraph(getCanvas().graph)}
+          title="Save as a template others can fill in" aria-label="Save as template"><BookmarkPlus size={13} /></button>
         {pipeline.id && <button style={btn('danger')} onClick={removePipeline} title="Delete pipeline"><Trash2 size={13} /></button>}
         <span style={{ width: 1, height: 22, background: BORDER, margin: '0 4px' }} />
         {running ? (
@@ -381,15 +502,19 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
         {running && <Loader2 size={14} className="spin" />}
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
           {status && <span style={{ fontSize: 12, color: 'var(--success)' }}>{status}</span>}
-          <button style={btn()} onClick={autoLayout} disabled={!nodes.length} title="Arrange nodes left to right"><LayoutGrid size={13} /></button>
+          <button style={btn()} onClick={autoLayout} disabled={!nodes.length} title="Arrange nodes left to right" aria-label="Arrange nodes left to right"><LayoutGrid size={13} /></button>
           <button style={btn('ghost', !nodes.length)} disabled={!nodes.length} onClick={exportPy} title="Download a script that re-runs this pipeline"><Download size={13} /> Python</button>
+          <button style={{ ...btn(), ...(assistOpen ? { background: 'var(--surface-3)' } : {}) }} aria-pressed={assistOpen}
+            onClick={() => { setAssistOpen(o => !o); setRightTab('assistant'); }} title="Build or change the pipeline by describing it">
+            <MessageSquareText size={13} /> Assistant
+          </button>
         </span>
       </div>
       {error && <div style={{ ...errorBox, margin: '8px 12px 0', display: 'flex' }}><span style={{ flex: 1 }}>{error}</span><button style={{ ...btn(), padding: 2 }} onClick={() => setError(null)}><X size={12} /></button></div>}
 
-      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: `230px 1fr ${selected ? '370px' : '0px'}` }}>
-        {/* Palette */}
-        <div style={{ borderRight: '1px solid var(--line-strong)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      <div className="flow-body" style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+        {/* Palette (hidden while a side panel is open in a narrow window: see .flow-palette in index.css) */}
+        <div className={`flow-palette${rightOpen ? ' crowded' : ''}`} style={{ width: 230, flexShrink: 0, borderRight: '1px solid var(--line-strong)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <div style={{ padding: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, ...input, padding: '5px 8px' }}>
               <Search size={12} color={MUTED} />
@@ -415,7 +540,9 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
         </div>
 
         {/* Canvas */}
-        <div ref={wrapper} style={{ position: 'relative', minWidth: 0 }} onDragOver={e => e.preventDefault()} onDrop={onDrop}>
+        <div ref={wrapper} style={{ position: 'relative', flex: 1, minWidth: 0 }} onDragOver={onDragOver} onDrop={onDrop}
+          onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setFileOver(false); }}>
+          <div className={`drop-overlay${fileOver ? ' active' : ''}`}><span className="drop-overlay-text">Drop the paper to build its analysis or use its code</span></div>
           <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes}
             onNodesChange={changes => { onNodesChange(changes); if (changes.some(c => c.type === 'remove' || (c.type === 'position' && !c.dragging))) setDirty(true); }}
             onEdgesChange={changes => {
@@ -424,7 +551,7 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
               if (removed.length) { removed.forEach(t => markStale(descendants(t, edges))); setDirty(true); }
             }}
             onConnect={onConnect} isValidConnection={isValidConnection}
-            onSelectionChange={({ nodes: sel }) => { const id = sel[0]?.id ?? null; if (id !== selectedId) { setSelectedId(id); setTab('params'); } }}
+            onSelectionChange={({ nodes: sel }) => { const id = sel[0]?.id ?? null; if (id !== selectedId) { setSelectedId(id); setTab('params'); if (id) setRightTab('node'); } }}
             deleteKeyCode={['Delete', 'Backspace']} fitView fitViewOptions={{ maxZoom: 1, padding: 0.2 }} colorMode={theme}
             defaultEdgeOptions={{ style: { strokeWidth: 1.5, stroke: 'var(--line-control)' } }}>
             <Background gap={20} size={1.2} color="var(--line-strong)" />
@@ -435,14 +562,25 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
             <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
               <div style={{ color: MUTED, fontSize: 13, textAlign: 'center', lineHeight: 1.7 }}>
                 Drag nodes from the left (or click them) to build a pipeline.<br />Start with <b style={{ color: 'var(--text)' }}>Dataset</b> under Input / output, then connect transforms, analyses and charts.
+                <br />Or describe it to the <b style={{ color: 'var(--text)' }}>Assistant</b>, or drop a paper's PDF or link here.
               </div>
             </div>
           )}
         </div>
 
-        {/* Inspector */}
-        {selected && selectedSpec && (
-          <div style={{ borderLeft: '1px solid var(--line-strong)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        {/* Right column: the assistant and the node inspector (a switch when both are open) */}
+        <div style={{ display: rightOpen ? 'flex' : 'none', flexDirection: 'column', minHeight: 0, width: showAssist ? 380 : 370, maxWidth: '55%', flexShrink: 0, borderLeft: '1px solid var(--line-strong)', background: 'var(--surface)' }}>
+        {assistOpen && nodePanel && (
+          <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--line)' }}>
+            <Segmented label="Right panel" value={showAssist ? 'assistant' : 'node'} onChange={setRightTab} options={[['assistant', 'Assistant'], ['node', 'Node settings']]} />
+          </div>
+        )}
+        <div style={{ display: showAssist ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+          <AssistPanel ref={assistRef} datasets={datasets} getCanvas={getCanvas} onApply={applyChange} onUndo={undoChange}
+            undoable={undoable} placing={placing} onClose={() => setAssistOpen(false)} />
+        </div>
+        {showNode && selected && selectedSpec && (
+          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
             <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--line-strong)' }}>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <CategoryIcon category={selectedSpec.category} size={15} />
@@ -491,7 +629,17 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
             </div>
           </div>
         )}
+        </div>
       </div>
+      {paperDrop && (
+        <PaperDropDialog paper={paperDrop} datasets={datasets} onClose={() => setPaperDrop(null)}
+          onBuild={(paper, message, ids) => { setPaperDrop(null); setAssistOpen(true); setRightTab('assistant'); assistRef.current?.sendPaper(paper, message, ids); }}
+          onUseCode={jobId => { setPaperDrop(null); onOpenLibrary?.(jobId); }} />
+      )}
+      {templateGraph && (
+        <SaveTemplateDialog graph={templateGraph} defaultName={pipeline.name} onClose={() => setTemplateGraph(null)}
+          onSaved={t => { setTemplateGraph(null); setStatus(`Saved the template “${t.name}”: find it under Templates`); }} />
+      )}
     </div>
   );
 }

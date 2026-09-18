@@ -1,6 +1,6 @@
 /** Templates gallery: ready-made pipelines; fill in the inputs, open on the Canvas, optionally run. */
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ExternalLink, Loader2, Play, Search } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Loader2, Play, Search, Trash2 } from 'lucide-react';
 import { useDatasetStore } from '../../stores/DatasetStore';
 import { btn, errorBox, input as inputStyle } from '../data-sources/styles';
 import type { IncomingPipeline } from '../flow/FlowEditor';
@@ -22,12 +22,13 @@ export function TemplatesDialog({ onClose, onOpen, onOpenPacks, initialId }: Pro
   const [pack, setPack] = useState('');
   const [selected, setSelected] = useState<Template | null>(null);
   const [values, setValues] = useState<Record<string, unknown>>({});
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const { datasets, loaded, refresh } = useDatasetStore();
 
   useEffect(() => { if (!loaded) refresh(); }, [loaded, refresh]);
   useEffect(() => { packsApi.templates().then(setList).catch(e => { setList([]); setError((e as Error).message); }); }, []);
   const choose = (id: string) => packsApi.template(id).then(t => {
-    setSelected(t);
+    setSelected(t); setConfirmDelete(false);
     setValues(Object.fromEntries(t.inputs.filter(i => i.default !== null && i.default !== undefined).map(i => [i.key, i.default])));
   }).catch(e => setError((e as Error).message));
   useEffect(() => { if (initialId) choose(initialId); }, [initialId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -71,7 +72,7 @@ export function TemplatesDialog({ onClose, onOpen, onOpenPacks, initialId }: Pro
                   <span style={{ fontSize: 12.5, color: 'var(--text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.description}</span>
                   <span style={{ fontSize: 12, color: 'var(--text-3)', textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {!t.ready && <span title={t.missing.join('\n')} style={{ color: 'var(--warning)', display: 'inline-flex', gap: 3, alignItems: 'center', marginRight: 8 }}><AlertTriangle size={11} /> needs setup</span>}
-                    {t.pack_name} · {t.category}
+                    {t.category && t.category !== t.pack_name ? `${t.pack_name} · ${t.category}` : t.pack_name}
                   </span>
                 </button>
               );
@@ -103,6 +104,12 @@ export function TemplatesDialog({ onClose, onOpen, onOpenPacks, initialId }: Pro
             )}
           </div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', padding: '12px 16px', borderTop: '1px solid var(--line)' }}>
+            {selected.editable && (confirmDelete
+              ? <button style={{ ...btn('danger'), marginRight: 'auto' }} onClick={() => packsApi.deleteTemplate(selected.id)
+                  .then(() => { setList(l => (l ?? []).filter(t => t.id !== selected.id)); setSelected(null); })
+                  .catch(e => setError((e as Error).message))}><Trash2 size={12} /> Delete it</button>
+              : <button style={{ ...btn(), marginRight: 'auto', width: 28, padding: 0 }} onClick={() => setConfirmDelete(true)}
+                  title="Delete this template" aria-label="Delete this template"><Trash2 size={13} /></button>)}
             <button style={btn()} onClick={() => open(false)}>Open on Canvas</button>
             <button style={btn('primary', !!missingInputs.length || !selected.ready)} disabled={!!missingInputs.length || !selected.ready}
               title={missingInputs.length ? `Fill in: ${missingInputs.map(i => i.label).join(', ')}` : undefined} onClick={() => open(true)}>

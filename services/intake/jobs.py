@@ -14,7 +14,7 @@ from typing import Callable
 from services.common.are_types import IntakeJob
 from services.intake.llm import Extractor, get_extractor
 from services.intake.agy import AgyError
-from services.intake.method_card import build_method_card
+from services.intake.method_card import _sources_prompt, build_method_card
 from services.intake.research import WebResearcher, gaps
 from services.intake.resolver import Resolver
 
@@ -32,6 +32,7 @@ log = logging.getLogger(__name__)
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_JOBS_DIR = _PROJECT_ROOT / "data" / "intake" / "jobs"
 MAX_JOBS_IN_MEMORY = 200
+MAX_SOURCE_CHARS = 200_000     # paper, README and code text kept for the Canvas assistant
 
 
 def _now() -> str:
@@ -87,6 +88,38 @@ class IntakeJobStore:
             jobs.update({k: v.model_copy(deep=True) for k, v in self._jobs.items()})
         return sorted(jobs.values(), key=lambda j: j.created_at, reverse=True)[:limit]
 
+    # ─── the text intake read (for the Canvas assistant) ────────────────────
+
+    def _sources_path(self, job_id: str) -> Path:
+        return self.jobs_dir / f"{job_id}.sources.txt"
+
+    def _save_sources(self, job_id: str, bundle) -> None:
+        try:
+            text, _ = _sources_prompt(bundle, MAX_SOURCE_CHARS)
+            if text.strip():
+                self.jobs_dir.mkdir(parents=True, exist_ok=True)
+                self._sources_path(job_id).write_text(text, encoding="utf-8")
+        except Exception as e:  # the job itself does not depend on this copy
+            log.warning("Could not keep the source text of intake job %s: %s", job_id, e)
+
+    def paper_text(self, job_id: str, refetch: bool = False) -> str | None:
+        """The paper (LaTeX or PDF text), README and code text intake read for this job. Jobs from before this was
+        kept are resolved again when ``refetch`` (links only: an uploaded PDF is not stored)."""
+        if not job_id.isalnum():
+            return None
+        try:
+            return self._sources_path(job_id).read_text(encoding="utf-8")
+        except OSError:
+            pass
+        job = self.get(job_id)
+        if not refetch or not job or job.query == "(uploaded PDF)":
+            return None
+        self._save_sources(job_id, self.resolver_factory().resolve(job.query, None))
+        try:
+            return self._sources_path(job_id).read_text(encoding="utf-8")
+        except OSError:
+            return None
+
     # ─── running ──────────────────────────────────────────────────────────
 
     def submit(self, query: str, pdf_bytes: bytes | None = None, wait: bool = False) -> IntakeJob:
@@ -127,6 +160,7 @@ class IntakeJobStore:
                 bundle = self.resolver_factory().resolve(query, pdf_bytes)
             report = bundle.report
             summary = f"{report.verdict}: code {report.code.status}, weights {report.weights.status}"
+            self._save_sources(job_id, bundle)
             self._stage(job_id, "resolving", "done", summary, time.monotonic() - t0)
             self._update(job_id, lambda j: setattr(j, "readiness", report))
             self._research(job_id, bundle)

@@ -561,3 +561,54 @@ contrast of the token pairs, already checked.
 - web-check covered all 10 pages in light and dark: no failed requests. The console shows only library warnings (React
   Flow on the hidden canvas, three.js texture parameters).
 - IBM Plex still loads from Google Fonts. Bundling it locally (`@fontsource`) needs an install.
+
+## 16. Canvas assistant, papers to pipelines, user templates (approved 2026-10-05)
+
+**Why:** the user wants to build pipelines on the Canvas from a prompt or a dropped paper, talk to an assistant about the
+open pipeline, see real progress while it is built, and keep good pipelines as reusable templates. Until now Ask lived
+only on Home (one question, one pipeline, no conversation), papers became pipelines only through their code (Library →
+block), and templates came only from packs.
+
+**Plan:**
+1. **Assistant backend** (`services/flow/assist.py`, `/api/assist`):
+   - a conversation per canvas: each message carries the current graph;
+   - the model (agy first: `llm.complete(prefer="agy")`, then the usual fallbacks) returns a reply and, when asked to
+     change something, the complete updated plan, keeping the ids of nodes it leaves alone;
+   - the host checks the plan with Ask's `check()`, extended to keep existing ids and to allow every node type (the
+     user applies and runs it);
+   - when every node is a built-in table node and its sources are set, the host test-runs the pipeline and repairs it
+     from the engine's errors (at most twice), as Ask does. Pack tools, paper blocks, LLM and side-effect nodes are
+     never run by the assistant;
+   - the reply lists added, changed and removed nodes.
+   - The model sees the node catalog, the canvas graph and the dataset schemas, the same as Ask (DECISION-014).
+2. **Progress:**
+   - each turn records stages: reading, planning (with agy), checking, test run, fixing, with timings;
+   - the test run reports nodes done of total.
+   - The Canvas shows them in a step indicator. Planning shows elapsed time only, since the model reports no
+     progress, so no invented percentage.
+   - New nodes are then placed one at a time, "Placing node k of N", with edges appearing as both ends exist. An Undo
+     restores the canvas as it was before the change.
+3. **Papers:**
+   - dropping a PDF or a paper link on the Canvas, or attaching a Library paper in the assistant, starts or reuses a
+     Library intake;
+   - "Build a pipeline from its methods" waits for intake to find the paper text. Intake now saves its source text
+     next to the job. The assistant then plans a pipeline of catalog nodes that applies the paper's analysis to the
+     chosen datasets, with dataset inputs left empty when none fits, and lists the steps no node can do;
+   - "Use its code as a block" opens the intake in the Library (the existing route).
+4. **User templates:**
+   - "Save as template" on the Canvas proposes template inputs from the graph: datasets and folders, and the column
+     parameters downstream of each dataset;
+   - number, choice and text parameters are offered unticked;
+   - templates are stored in `data/packs/templates/` with ids `my.<name>`. They are listed under "My templates" in the
+     Templates dialog, can be deleted there, and use the same readiness check as pack templates.
+
+**Checks:** backend tests with a scripted model (turn, keep ids, diff, repair, paper text, template inference and
+round trip); typecheck and lint; a live agy turn on sample data and a live paper turn; a browser check of the panel,
+progress and placement in both themes.
+
+**Status (2026-10-05): done.** DECISION-021.
+- 14 new tests pass, plus the existing Ask, flow, packs and intake suites (186).
+- Typecheck is clean and lint has 0 errors.
+- Live agy turns worked: build, change, question, and the lme4 paper on the sleep data.
+- The browser check passed in both themes: panel, progress steps, node-by-node placement, Undo, paper drop dialog,
+  Save as template, and My templates.

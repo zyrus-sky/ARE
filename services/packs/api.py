@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from services.data.api import require_client
-from services.packs import tailor
+from services.packs import tailor, user_templates
 from services.packs.jobs import PackJob, get_jobs
 from services.packs.registry import Pack, get_registry
 from services.packs.tailor import TailorJob
@@ -234,15 +234,62 @@ def _readiness(t) -> dict:
     return {"ready": not missing, "missing": sorted(set(missing))}
 
 
+def _mine(t) -> dict:
+    return {"pack": user_templates.PACK["id"], "pack_name": user_templates.PACK["name"], "icon": "", "editable": True}
+
+
 @router.get("/api/templates")
 def list_templates() -> list[dict]:
-    return [{**t.model_dump(exclude={"graph"}), "pack": p.spec.id, "pack_name": p.spec.name, "icon": p.spec.icon,
-             "nodes": len(t.graph.get("nodes", [])), **_readiness(t)} for p, t in get_registry().templates()]
+    packs = [{**t.model_dump(exclude={"graph"}), "pack": p.spec.id, "pack_name": p.spec.name, "icon": p.spec.icon,
+              "editable": False, "nodes": len(t.graph.get("nodes", [])), **_readiness(t)} for p, t in get_registry().templates()]
+    mine = [{**t.model_dump(exclude={"graph"}), **_mine(t), "nodes": len(t.graph.get("nodes", [])), **_readiness(t)}
+            for t in user_templates.list_all()]
+    return mine + packs
 
 
 @router.get("/api/templates/{template_id}")
 def get_template(template_id: str) -> dict:
+    if t := user_templates.get(template_id):
+        return {**t.model_dump(), **_mine(t), **_readiness(t)}
     for p, t in get_registry().templates():
         if t.id == template_id:
-            return {**t.model_dump(), "pack": p.spec.id, "pack_name": p.spec.name, "icon": p.spec.icon, **_readiness(t)}
+            return {**t.model_dump(), "pack": p.spec.id, "pack_name": p.spec.name, "icon": p.spec.icon, "editable": False,
+                    **_readiness(t)}
     raise HTTPException(404, "template not found")
+
+
+class InferRequest(BaseModel):
+    graph: dict
+
+
+class SaveTemplateRequest(BaseModel):
+    name: str
+    description: str = ""
+    category: str = ""
+    graph: dict
+    inputs: list[dict]
+    answer: list[str] = []
+
+
+@router.post("/api/templates/infer")
+def infer_template_inputs(req: InferRequest) -> list[dict]:
+    """Inputs a template made from this pipeline could have (``use``: proposed ticked)."""
+    return user_templates.infer_inputs(req.graph)
+
+
+@router.post("/api/templates", status_code=201, dependencies=[Depends(require_client)])
+def save_template(req: SaveTemplateRequest) -> dict:
+    try:
+        t = user_templates.save(req.name, req.description, req.category, req.graph, req.inputs, req.answer)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    return {**t.model_dump(), **_mine(t), **_readiness(t)}
+
+
+@router.delete("/api/templates/{template_id}", dependencies=[Depends(require_client)])
+def delete_template(template_id: str) -> dict:
+    if not template_id.startswith(user_templates.PREFIX):
+        raise HTTPException(400, "only your own templates can be deleted; pack templates come with their pack")
+    if not user_templates.delete(template_id):
+        raise HTTPException(404, "template not found")
+    return {"deleted": template_id}
