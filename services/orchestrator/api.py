@@ -43,6 +43,7 @@ from services.data.workbook_api import router as workbook_router
 from services.flow.api import router as flow_router
 from services.flow.ask_api import router as ask_router
 from services.flow.assist_api import router as assist_router
+from services.intake.find_api import router as find_router
 from services.orchestrator.home_api import router as home_router
 from services.packs.api import router as packs_router
 
@@ -54,6 +55,7 @@ app.include_router(workbook_router)
 app.include_router(flow_router)
 app.include_router(ask_router)
 app.include_router(assist_router)
+app.include_router(find_router)
 app.include_router(home_router)
 app.include_router(packs_router)
 

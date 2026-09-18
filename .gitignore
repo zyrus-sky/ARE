@@ -69,6 +69,7 @@ data/sandbox/
 data/blocks/
 data/datasets/
 data/flow/
+data/find/
 data/lancedb/
 
 # Local tool state
