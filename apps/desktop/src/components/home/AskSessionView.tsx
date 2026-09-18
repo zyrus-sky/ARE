@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, GitBranch, Loader2, Sparkles, Square, Trash2, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, GitBranch, GitFork, Loader2, Square, Trash2, X, XCircle } from 'lucide-react';
 import { packsApi, type PackTool } from '../packs/packsApi';
 import { TailorDialog } from '../packs/TailorDialog';
 import { OutputView } from '../flow/OutputView';
@@ -8,8 +8,8 @@ import { btn, errorBox } from '../data-sources/styles';
 import { ACTIVE, askApi, type AskSession } from './homeApi';
 
 const STATUS_COLOR: Record<string, string> = {
-  planning: '#a78bfa', running: '#38bdf8', repairing: '#fbbf24', explaining: '#a78bfa',
-  done: '#34d399', cached: '#34d399', error: '#f87171', cancelled: '#94a3b8', skipped: '#94a3b8', pending: '#64748b',
+  planning: 'var(--text-2)', running: 'var(--accent)', repairing: 'var(--warning)', explaining: 'var(--text-2)',
+  done: 'var(--success)', cached: 'var(--success)', error: 'var(--danger)', cancelled: 'var(--text-3)', skipped: 'var(--text-3)', pending: 'var(--text-3)',
 };
 const STATUS_TEXT: Record<string, string> = {
   planning: 'Planning the pipeline', running: 'Running', repairing: 'Fixing a problem', explaining: 'Writing the answer',
@@ -30,7 +30,7 @@ function topoOrder(s: AskSession): string[] {
 }
 
 function StepIcon({ status }: { status: string }) {
-  const c = STATUS_COLOR[status] ?? '#64748b';
+  const c = STATUS_COLOR[status] ?? 'var(--text-3)';
   if (status === 'running') return <Loader2 size={13} color={c} className="spin" />;
   if (status === 'done' || status === 'cached') return <CheckCircle2 size={13} color={c} />;
   if (status === 'error') return <XCircle size={13} color={c} />;
@@ -73,7 +73,7 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
 
   const order = useMemo(() => (s ? topoOrder(s) : []), [s]);
   if (error && !s) return <div style={errorBox}>{error}</div>;
-  if (!s) return <div style={{ padding: 16, fontSize: 12, color: 'rgba(255,255,255,0.5)' }}><Loader2 size={12} className="spin" /> Loading…</div>;
+  if (!s) return <div style={{ padding: 16, fontSize: 12, color: 'var(--text-3)' }}><Loader2 size={12} className="spin" /> Loading…</div>;
 
   const active = ACTIVE.includes(s.status);
   const states = s.run?.states ?? {};
@@ -89,11 +89,9 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
     <section style={card}>
       <header style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)' }}>
-            {s.origin === 'suggestion' ? 'Suggested analysis' : 'Question'}
-          </div>
-          <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2, lineHeight: 1.35 }}>{s.question}</div>
-          {s.summary && <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>{s.summary}</div>}
+          <div className="label-caps">{s.origin === 'suggestion' ? 'Suggested analysis' : 'Question'}</div>
+          <h2 className="serif" style={{ fontSize: 17, fontWeight: 600, marginTop: 2, lineHeight: 1.35 }}>{s.question}</h2>
+          {s.summary && <div style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 4 }}>{s.summary}</div>}
         </div>
         <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
           {s.graph && (
@@ -103,13 +101,13 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
           )}
           {active
             ? <button style={btn('danger')} onClick={() => askApi.cancel(s.id).catch(e => setError((e as Error).message))}><Square size={11} /> Stop</button>
-            : <button style={btn('ghost')} title="Delete this question" aria-label="Delete"
+            : <button style={{ ...btn('ghost'), width: 28, padding: 0 }} title="Delete this question" aria-label="Delete this question"
                 onClick={async () => { try { await askApi.remove(s.id); onDeleted?.(); } catch (e) { setError((e as Error).message); } }}><Trash2 size={12} /></button>}
-          <button style={btn('ghost')} onClick={onClose} aria-label="Close"><X size={12} /></button>
+          <button style={{ ...btn('ghost'), width: 28, padding: 0 }} onClick={onClose} aria-label="Close" title="Close"><X size={13} /></button>
         </div>
       </header>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 11.5, color: 'rgba(255,255,255,0.55)', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12, color: 'var(--text-3)', flexWrap: 'wrap' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: STATUS_COLOR[s.status] }}>
           {active ? <Loader2 size={12} className="spin" /> : s.status === 'done' ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
           {STATUS_TEXT[s.status] ?? s.status}
@@ -123,10 +121,11 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
       {error && <div style={{ ...errorBox, marginTop: 10 }}>{error}</div>}
 
       {s.answer && (
-        <div style={{ marginTop: 14, padding: '12px 14px', borderRadius: 10, background: 'rgba(52,211,153,0.07)', border: '1px solid rgba(52,211,153,0.25)' }}>
-          <div style={{ fontSize: 13.5, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{s.answer}</div>
+        <div style={{ marginTop: 14, padding: '10px 14px', borderRadius: '0 var(--radius-control) var(--radius-control) 0', background: 'var(--surface-2)', borderLeft: '3px solid var(--success)' }}>
+          <div className="label-caps" style={{ marginBottom: 4 }}>Answer</div>
+          <div style={{ fontSize: 14, lineHeight: 1.6, whiteSpace: 'pre-wrap', maxWidth: '80ch' }}>{s.answer}</div>
           {s.caveats.length > 0 && (
-            <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 11.5, color: 'rgba(255,255,255,0.55)', lineHeight: 1.5 }}>
+            <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 12, color: 'var(--text-3)', lineHeight: 1.5 }}>
               {s.caveats.map((c, i) => <li key={i}>{c}</li>)}
             </ul>
           )}
@@ -136,8 +135,8 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
       {(s.tailor ?? []).length > 0 && (
         <div style={{ marginTop: 10, display: 'grid', gap: 6 }}>
           {(s.tailor ?? []).map(t => (
-            <div key={t.tool + t.request} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 12px', borderRadius: 9, background: 'rgba(196,181,253,0.06)', border: '1px solid rgba(196,181,253,0.22)', fontSize: 12 }}>
-              <Sparkles size={13} color="#c4b5fd" />
+            <div key={t.tool + t.request} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 12px', borderRadius: 'var(--radius-panel)', background: 'var(--surface)', border: '1px solid var(--line-strong)', fontSize: 12.5 }}>
+              <GitFork size={13} color="var(--text-3)" />
               <span style={{ flex: 1 }}><b>{t.name}</b> would fit better if changed: {t.request}</span>
               <button style={btn('ghost')} onClick={() => openTailor(t.tool, t.request)}>Tailor…</button>
             </div>
@@ -149,8 +148,8 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
       {answerOutputs.length > 0 && (
         <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
           {answerOutputs.map(o => (
-            <div key={`${o.id}.${o.port}`} style={{ padding: 12, borderRadius: 10, background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)' }}>
-              <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 8, color: 'rgba(255,255,255,0.75)' }}>
+            <div key={`${o.id}.${o.port}`} style={{ padding: 12, borderRadius: 'var(--radius-panel)', background: 'var(--surface)', border: '1px solid var(--line)' }}>
+              <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 8, color: 'var(--text)' }}>
                 {byId[o.id]?.data.label ?? o.id}{Object.keys(states[o.id]?.outputs ?? {}).length > 1 ? ` · ${o.port}` : ''}
               </div>
               <OutputView cacheKey={o.key} port={o.port} summary={o.summary} />
@@ -169,23 +168,23 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
               return (
                 <li key={id}>
                   <button onClick={() => setOpenSteps(m => ({ ...m, [id]: !open }))} style={stepRow}>
-                    <span style={{ width: 16, textAlign: 'right', color: 'rgba(255,255,255,0.35)', fontSize: 10.5 }}>{i + 1}</span>
+                    <span className="num" style={{ width: 16, textAlign: 'right', color: 'var(--text-3)', fontSize: 12 }}>{i + 1}</span>
                     <StepIcon status={status} />
-                    <span style={{ fontWeight: 600 }}>{n?.data.label ?? id}</span>
-                    <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: 11 }}>{n?.type}</span>
-                    <span style={{ flex: 1, color: 'rgba(255,255,255,0.55)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{s.why[id]}</span>
-                    {st?.duration_ms != null && <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: 11 }}>{st.status === 'cached' ? 'cached' : `${Math.round(st.duration_ms)} ms`}</span>}
+                    <span style={{ fontWeight: 500 }}>{n?.data.label ?? id}</span>
+                    <span className="mono" style={{ color: 'var(--text-3)', fontSize: 11.5 }}>{n?.type}</span>
+                    <span style={{ flex: 1, color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{s.why[id]}</span>
+                    {st?.duration_ms != null && <span className="num" style={{ color: 'var(--text-3)', fontSize: 12 }}>{st.status === 'cached' ? 'cached' : `${Math.round(st.duration_ms)} ms`}</span>}
                     {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                   </button>
                   {open && (
-                    <div style={{ margin: '2px 0 8px 46px', fontSize: 11.5, color: 'rgba(255,255,255,0.65)', display: 'grid', gap: 4 }}>
+                    <div style={{ margin: '2px 0 8px 46px', fontSize: 12, color: 'var(--text-2)', display: 'grid', gap: 4 }}>
                       {s.why[id] && <div>{s.why[id]}</div>}
-                      {st?.error && <div style={{ color: '#fca5a5' }}>{st.error}</div>}
-                      <code style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.5)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                      {st?.error && <div style={{ color: 'var(--danger)' }}>{st.error}</div>}
+                      <code style={{ fontSize: 11.5, color: 'var(--text-3)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                         {JSON.stringify(n?.data.params ?? {}, null, 0)}
                       </code>
                       {Object.entries(st?.outputs ?? {}).map(([port, o]) => (
-                        <div key={port} style={{ color: 'rgba(255,255,255,0.45)' }}>
+                        <div key={port} style={{ color: 'var(--text-3)' }}>
                           → {port}: {o.kind}{o.rows != null ? `, ${o.rows.toLocaleString()} rows × ${o.columns.length} columns` : ''}
                         </div>
                       ))}
@@ -204,10 +203,10 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
             {showLog ? <ChevronDown size={11} /> : <ChevronRight size={11} />} Log · {s.log.length} events
           </button>
           {showLog && (
-            <div style={{ marginTop: 6, display: 'grid', gap: 2, fontSize: 11.5, fontFamily: 'ui-monospace, monospace' }}>
+            <div style={{ marginTop: 6, display: 'grid', gap: 2, fontSize: 12, fontFamily: '"IBM Plex Mono", Consolas, monospace' }}>
               {s.log.map((e, i) => (
-                <div key={i} style={{ display: 'flex', gap: 10, color: e.text.startsWith('Problem') || e.text.startsWith('Failed') ? '#fca5a5' : 'rgba(255,255,255,0.65)' }}>
-                  <span style={{ color: 'rgba(255,255,255,0.35)', minWidth: 52, textAlign: 'right' }}>+{(e.t - s.created).toFixed(1)} s</span>
+                <div key={i} style={{ display: 'flex', gap: 10, color: e.text.startsWith('Problem') || e.text.startsWith('Failed') ? 'var(--danger)' : 'var(--text-2)' }}>
+                  <span style={{ color: 'var(--text-3)', minWidth: 52, textAlign: 'right' }}>+{(e.t - s.created).toFixed(1)} s</span>
                   <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{e.text}</span>
                 </div>
               ))}
@@ -220,13 +219,12 @@ export function AskSessionView({ sessionId, onClose, onChanged, onDeleted, onOpe
 }
 
 const card: React.CSSProperties = {
-  textAlign: 'left', padding: 18, borderRadius: 14, background: 'rgba(15,23,42,0.75)',
-  border: '1px solid rgba(56,189,248,0.2)', boxShadow: '0 12px 40px rgba(0,0,0,0.35)',
+  textAlign: 'left', padding: '16px 18px', borderRadius: 'var(--radius-panel)', background: 'var(--surface)', border: '1px solid var(--line-strong)',
 };
 const sectionLabel: React.CSSProperties = {
-  fontSize: 10.5, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)', marginBottom: 6,
+  fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--text-3)', marginBottom: 6,
 };
 const stepRow: React.CSSProperties = {
-  width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 7, fontSize: 12.5,
-  color: '#e2e8f0', background: 'rgba(255,255,255,0.02)', border: '1px solid transparent', cursor: 'pointer',
+  width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', borderRadius: 'var(--radius-control)', fontSize: 12.5,
+  color: 'var(--text)', background: 'transparent', border: 'none', cursor: 'pointer',
 };

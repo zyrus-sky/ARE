@@ -1,708 +1,189 @@
 @import "tailwindcss";
 
-/* ============================================================
-   ARE Design System — Professional Engineering Workstation
-   Inspired by high-precision scientific workstations and CAD tools.
-   ============================================================ */
+/* ARE design tokens. docs/DESIGN.md explains every value and the rules for using them.
+   Light ("paper") is the default; dark ("graphite") is set with data-theme="dark" on <html> (see theme.ts). */
 
-@theme {
-  /* ── Palette: Slate Obsidian ─────────────────────────────── */
-  --color-bg-primary:     #090B10;
-  --color-bg-secondary:   #0D1017;
-  --color-bg-surface:     rgba(13, 16, 23, 0.92);
-  --color-bg-elevated:    #111520;
-  --color-bg-glass:       rgba(255, 255, 255, 0.035);
-  --color-bg-glass-hover: rgba(255, 255, 255, 0.065);
-
-  /* ── Text: High contrast by default ─────────────────────── */
-  --color-text-primary:   rgba(236, 240, 248, 0.96);
-  --color-text-secondary: rgba(180, 192, 210, 0.75);
-  --color-text-muted:     rgba(140, 155, 175, 0.50);
-  --color-text-dim:       rgba(100, 115, 135, 0.35);
-
-  /* ── Borders ─────────────────────────────────────────────── */
-  --color-border:       rgba(255, 255, 255, 0.07);
-  --color-border-hover: rgba(255, 255, 255, 0.14);
-  --color-border-focus: rgba(59, 130, 246, 0.55);
-
-  /* ── Functional Accents (purposeful, not decorative) ─────── */
-  --color-accent-blue:   #3B82F6;
-  --color-accent-cobalt: #2563EB;
-  --color-accent-green:  #10B981;
-  --color-accent-amber:  #F59E0B;
-  --color-accent-rose:   #EF4444;
-  --color-accent-cyan:   #06B6D4;
-  --color-accent-slate:  #64748B;
-
-  /* ── Spacing ─────────────────────────────────────────────── */
-  --spacing-panel: 16px;
-
-  /* ── Radii (Architectural rectangular geometry — zero curves) ── */
-  --radius-xs: 0px;
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-
-  /* ── Shadows ─────────────────────────────────────────────── */
-  --shadow-sm:    0 1px 3px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.3);
-  --shadow-panel: 0 4px 32px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.04) inset;
-  --shadow-float: 0 8px 40px rgba(0,0,0,0.6), 0 1px 0 rgba(255,255,255,0.05) inset;
-  --shadow-glow-blue: 0 0 16px rgba(59,130,246,0.18);
-
-  /* ── Transitions ─────────────────────────────────────────── */
-  --transition-fast:   120ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-smooth: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+:root {
+  --bg: #F6F5F1;
+  --surface: #FFFFFF;
+  --surface-2: #EFEDE7;
+  --surface-3: #E6E3DB;
+  --line: #DCD8CE;
+  --line-strong: #C9C4B8;
+  --line-control: #8F897E;
+  --text: #1E1C19;
+  --text-2: #57534B;
+  --text-3: #6F6A61;
+  --accent: #0A66A6;
+  --accent-hover: #08578E;
+  --accent-soft: #E3EEF6;
+  --on-accent: #FFFFFF;
+  --success: #17734B;
+  --success-soft: #E2F1E8;
+  --warning: #8F5500;
+  --warning-soft: #F8ECD6;
+  --danger: #B1261E;
+  --danger-soft: #F9E3E0;
+  /* Okabe-Ito categorical palette for data, categories and node families */
+  --viz-1: #0072B2;
+  --viz-2: #E69F00;
+  --viz-3: #009E73;
+  --viz-4: #D55E00;
+  --viz-5: #CC79A7;
+  --viz-6: #56B4E9;
+  --viz-7: #8C8C8C;
+  --shadow-float: 0 1px 2px rgba(30, 28, 25, 0.06), 0 8px 24px rgba(30, 28, 25, 0.12);
+  --scrim: rgba(30, 28, 25, 0.32);
+  --radius-tag: 3px;
+  --radius-control: 4px;
+  --radius-panel: 6px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  color-scheme: light;
 }
 
-/* ============================================================
-   Base styles
-   ============================================================ */
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+:root[data-theme="dark"] {
+  --bg: #131312;
+  --surface: #1A1A18;
+  --surface-2: #22221F;
+  --surface-3: #2B2A27;
+  --line: #33322E;
+  --line-strong: #45433E;
+  --line-control: #76726A;
+  --text: #ECEAE4;
+  --text-2: #B3AFA5;
+  --text-3: #938F85;
+  --accent: #5DB3E8;
+  --accent-hover: #7FC3EE;
+  --accent-soft: #15293A;
+  --on-accent: #0E1A22;
+  --success: #5CC293;
+  --success-soft: #123224;
+  --warning: #E3A63E;
+  --warning-soft: #3A2A10;
+  --danger: #F08C80;
+  --danger-soft: #3D1A16;
+  --viz-1: #56B4E9;
+  --viz-2: #E69F00;
+  --viz-3: #2DBE8E;
+  --viz-4: #F07C3A;
+  --viz-5: #DC94BD;
+  --viz-6: #8FD0F2;
+  --viz-7: #9A968C;
+  --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.45);
+  --scrim: rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
 }
+
+/* Tailwind utilities that follow the tokens (bg-surface, text-text-2, border-line, font-serif …) */
+@theme inline {
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-serif: "IBM Plex Serif", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Code", Consolas, monospace;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────────── */
+* { margin: 0; padding: 0; box-sizing: border-box; }
 
 html, body, #root {
   height: 100%;
   width: 100%;
   overflow: hidden;
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-size: 14px;
-  line-height: 1.5;
+  text-rendering: optimizeLegibility;
 }
 
-/* ============================================================
-   Layout
-   ============================================================ */
+button, input, select, textarea { font: inherit; color: inherit; }
+input::placeholder, textarea::placeholder { color: var(--text-3); opacity: 1; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, kbd, pre, .mono { font-family: "IBM Plex Mono", "Cascadia Code", Consolas, monospace; font-size: 12px; }
+table, .num { font-variant-numeric: tabular-nums; }
+::selection { background: var(--accent-soft); color: var(--text); }
 
-.app-layout {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  grid-template-rows: 1fr auto;
-  height: 100vh;
-  width: 100vw;
-  gap: 0;
-}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
 
-.canvas-area {
-  grid-column: 2;
-  grid-row: 1;
-  position: relative;
-  overflow: hidden;
-  background: var(--color-bg-primary);
-}
+/* Page titles and document headings (reports, method cards, playbooks) */
+.serif { font-family: "IBM Plex Serif", Georgia, "Times New Roman", serif; }
 
-/* ============================================================
-   Panels
-   ============================================================ */
+/* Section labels and table headers */
+.label-caps { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
 
-.panel {
-  background: var(--color-bg-surface);
-  backdrop-filter: blur(24px) saturate(1.4);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
-  border: 1px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  transition: width var(--transition-smooth), opacity var(--transition-smooth);
-  overflow: hidden;
-  z-index: 10;
-}
+/* A bordered list whose rows are separated by hairlines (lists over card grids: docs/DESIGN.md, Layout) */
+.list-rows { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-panel); overflow: hidden; }
+.list-rows > * + * { border-top: 1px solid var(--line); }
+.row-hover:hover { background: var(--surface-2) !important; }
 
-.panel-left {
-  grid-column: 1;
-  grid-row: 1;
-  width: 260px;
-  border-right: 1px solid var(--color-border);
-  border-left: none;
-  border-top: none;
-  border-bottom: none;
-  resize: horizontal;
-  min-width: 200px;
-  max-width: 40vw;
-}
-
-.panel-right {
-  grid-column: 3;
-  grid-row: 1;
-  width: 320px;
-  border-left: 1px solid var(--color-border);
-  border-right: none;
-  border-top: none;
-  border-bottom: none;
-  resize: horizontal;
-  direction: rtl;
-  min-width: 240px;
-  max-width: 40vw;
-}
-
-.panel-right > * {
-  direction: ltr;
-}
-
-.panel.collapsed {
-  width: 0;
-  opacity: 0;
-  border: none;
-  padding: 0;
-}
-
-.panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px var(--spacing-panel);
-  border-bottom: 1px solid var(--color-border);
-  min-height: 44px;
-}
-
-.panel-header h2 {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.panel-content {
-  flex: 1;
-  padding: var(--spacing-panel);
-  overflow-y: auto;
-}
-
-.panel-toggle {
-  width: 22px;
-  height: 22px;
-  border: none;
-  background: var(--color-bg-glass);
-  color: var(--color-text-muted);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-
-.panel-toggle:hover {
-  background: var(--color-bg-glass-hover);
-  color: var(--color-text-primary);
-}
-
-/* ============================================================
-   Agent Console
-   ============================================================ */
-
-.agent-console {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  background: var(--color-bg-secondary);
-  border-top: 1px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  transition: height var(--transition-smooth);
-  overflow: hidden;
-}
-
-.agent-console.collapsed { height: 36px; }
-.agent-console.expanded  { height: 380px; max-height: 50vh; }
-
-.console-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 16px;
-  cursor: pointer;
-  min-height: 36px;
-  user-select: none;
-}
-
-.console-header h3 {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.console-header .status-dot {
-  display: none;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 1; }
-}
-
-.console-log {
-  flex: 1;
-  padding: 0 16px;
-  overflow-y: auto;
-  font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  line-height: 1.65;
-}
-
-.console-input-area {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-top: 1px solid var(--color-border);
-}
-
-.console-input {
-  flex: 1;
-  background: var(--color-bg-glass);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 7px 12px;
-  color: var(--color-text-primary);
-  font-size: 13px;
-  font-family: inherit;
-  outline: none;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.console-input::placeholder { color: var(--color-text-dim); }
-
-.console-input:focus {
-  border-color: var(--color-border-focus);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
-}
-
-.console-send-btn {
-  background: var(--color-accent-blue);
-  color: white;
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: 7px 14px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity var(--transition-fast), transform var(--transition-fast);
-}
-
-.console-send-btn:hover { opacity: 0.88; transform: translateY(-1px); }
-
-/* ============================================================
-   Canvas host
-   ============================================================ */
-
-#are-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
-#are-canvas:active { cursor: grabbing; }
-
-/* ============================================================
-   Panel placeholder items
-   ============================================================ */
-
-.placeholder-item {
-  padding: 9px 11px;
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-glass);
-  border: 1px solid var(--color-border);
-  margin-bottom: 6px;
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  transition: background var(--transition-fast), border-color var(--transition-fast);
-}
-
-.placeholder-item:hover {
-  background: var(--color-bg-glass-hover);
-  border-color: var(--color-border-hover);
-  cursor: pointer;
-  color: var(--color-text-primary);
-}
-
-/* ============================================================
-   Drop zone overlay
-   ============================================================ */
-
-.drop-overlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(59, 130, 246, 0.05);
-  border: 2px dashed rgba(59, 130, 246, 0.35);
-  border-radius: var(--radius-lg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--transition-fast);
-}
-
-.drop-overlay.active { opacity: 1; }
-
-.drop-overlay-text {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-accent-blue);
-  letter-spacing: 0.02em;
-}
-
-/* ============================================================
-   Scrollbar styling
-   ============================================================ */
-
-::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.16); }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 5px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--line-control); border: 3px solid transparent; background-clip: content-box; }
 
-/* ============================================================
-   Animations
-   ============================================================ */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes dashdraw { to { stroke-dashoffset: -9; } }
 
-@keyframes slideInLeft {
-  from { transform: translateX(-100%); opacity: 0; }
-  to   { transform: translateX(0);     opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
 
-@keyframes fadeInScale {
-  from { transform: scale(0.96); opacity: 0; }
-  to   { transform: scale(1);    opacity: 1; }
+/* A page kept mounted while another is shown (the Canvas keeps an unsaved pipeline). React Flow sets
+   visibility: visible on measured nodes, which would override an inherited hidden, so hide every descendant. */
+.offstage, .offstage * { visibility: hidden !important; pointer-events: none !important; }
+
+/* ── Drop zone (canvas host) ───────────────────────────────────────────────── */
+.drop-overlay {
+  position: absolute; inset: 0; z-index: 100; pointer-events: none; opacity: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); border: 1px dashed var(--accent); border-radius: var(--radius-panel);
+  transition: opacity 120ms var(--ease);
 }
+.drop-overlay.active { opacity: 0.9; }
+.drop-overlay-text { font-size: 14px; font-weight: 600; color: var(--accent); }
 
-@keyframes fadeInDown {
-  from { transform: translateY(-6px) scale(0.98); opacity: 0; }
-  to   { transform: translateY(0)    scale(1);    opacity: 1; }
-}
-
-@keyframes dashdraw {
-  from { stroke-dashoffset: 24; }
-  to   { stroke-dashoffset: 0; }
-}
-
-/* ============================================================
-   React Flow overrides
-   ============================================================ */
-
-.react-flow__attribution { background: transparent !important; opacity: 0.45; }
-.react-flow__attribution a { color: rgba(255,255,255,0.7) !important; font-size: 9px; }
+/* ── React Flow (Canvas) ───────────────────────────────────────────────────── */
+.react-flow { --xy-background-color: var(--bg); }
+.react-flow__attribution { background: transparent !important; }
+.react-flow__attribution a { color: var(--text-3) !important; font-size: 10px; }
 .react-flow__edge-path { stroke-linecap: round; }
-
-.react-flow__handle { transition: box-shadow 100ms ease; }
-.react-flow__handle:hover { box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.28); }
-
-/* Clean cobalt selection box — no more purple */
-.react-flow__selection {
-  background: rgba(59, 130, 246, 0.06) !important;
-  border: 1px solid rgba(59, 130, 246, 0.28) !important;
-}
-
-.react-flow__controls-button {
-  background: var(--color-bg-elevated) !important;
-  border-color: var(--color-border) !important;
-  fill: var(--color-text-secondary) !important;
-}
-
-.react-flow__controls-button:hover {
-  background: var(--color-bg-glass-hover) !important;
-  fill: var(--color-text-primary) !important;
-}
-
-.react-flow__minimap {
-  background: var(--color-bg-secondary) !important;
-  border: 1px solid var(--color-border) !important;
-  border-radius: var(--radius-md) !important;
-}
-
-/* ============================================================
-   Context Menu
-   ============================================================ */
-
-.are-context-menu {
-  position: fixed;
-  z-index: 99999;
-  min-width: 192px;
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border-hover);
-  border-radius: var(--radius-lg);
-  padding: 5px;
-  box-shadow: var(--shadow-float), 0 0 0 1px rgba(255,255,255,0.04) inset;
-  animation: fadeInDown 120ms ease;
-  backdrop-filter: blur(20px);
-  font-size: 13px;
-}
-
-.are-context-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  color: var(--color-text-primary);
-  font-size: 13px;
-  font-weight: 500;
-  transition: background var(--transition-fast);
-  user-select: none;
-}
-
-.are-context-menu-item:hover { background: var(--color-bg-glass-hover); }
-
-.are-context-menu-item.danger { color: var(--color-accent-rose); }
-.are-context-menu-item.danger:hover { background: rgba(239,68,68,0.1); }
-
-.are-context-menu-separator { height: 1px; background: var(--color-border); margin: 4px 5px; }
-
-.are-context-menu-section {
-  padding: 4px 10px 2px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-text-dim);
-}
-
-.are-context-menu-shortcut {
-  margin-left: auto;
-  font-size: 10px;
-  color: var(--color-text-dim);
-  font-family: 'JetBrains Mono', monospace;
-}
-
-/* ============================================================
-   Toolbar Buttons
-   ============================================================ */
-
-.toolbar-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-glass);
-  color: var(--color-text-secondary);
-  transition: all var(--transition-fast);
-  white-space: nowrap;
-  font-family: 'Plus Jakarta Sans', sans-serif;
-}
-
-.toolbar-btn:hover {
-  background: var(--color-bg-glass-hover);
-  border-color: var(--color-border-hover);
-  color: var(--color-text-primary);
-}
-
-.toolbar-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-
-.toolbar-btn.primary {
-  background: rgba(59,130,246,0.12);
-  border-color: rgba(59,130,246,0.35);
-  color: #60a5fa;
-}
-.toolbar-btn.primary:hover {
-  background: rgba(59,130,246,0.2);
-  border-color: rgba(59,130,246,0.55);
-  color: #93c5fd;
-}
-
-.toolbar-btn.success {
-  background: rgba(59,130,246,0.12);
-  border-color: rgba(59,130,246,0.35);
-  color: #93c5fd;
-}
-.toolbar-btn.success:hover { background: rgba(59,130,246,0.22); }
-
-.toolbar-btn.danger {
-  background: rgba(239,68,68,0.08);
-  border-color: rgba(239,68,68,0.25);
-  color: #f87171;
-}
-
-/* ============================================================
-   Context Menu
-   ============================================================ */
-
-.are-context-menu {
-  position: fixed;
-  z-index: 9999;
-  min-width: 196px;
-  background: rgba(13, 16, 23, 0.97);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 0;
-  padding: 4px;
-  box-shadow:
-    0 8px 32px rgba(0,0,0,0.6),
-    0 1px 0 rgba(255,255,255,0.04) inset;
-  backdrop-filter: blur(24px) saturate(1.4);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
-  animation: ctxFadeIn 100ms ease;
-  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-}
-
-@keyframes ctxFadeIn {
-  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
-  to   { opacity: 1; transform: scale(1)    translateY(0); }
-}
-
-.are-context-menu-section {
-  padding: 5px 10px 2px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: rgba(140, 155, 175, 0.5);
-}
-
-.are-context-menu-separator {
-  height: 1px;
-  background: rgba(255,255,255,0.07);
-  margin: 3px 6px;
-}
-
-.are-context-menu-item {
-  display: flex !important;
-  align-items: center !important;
-  gap: 9px !important;
-  padding: 7px 10px !important;
-  border-radius: 0 !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  color: rgba(215, 225, 238, 0.88) !important;
-  transition: background 80ms ease, color 80ms ease !important;
-  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
-  outline: none !important;
-}
-
-.are-context-menu-item:hover {
-  background: rgba(255, 255, 255, 0.07) !important;
-  color: rgba(236, 240, 248, 0.98) !important;
-}
-
-.are-context-menu-item.danger {
-  color: rgba(248, 113, 113, 0.85) !important;
-}
-
-.are-context-menu-item.danger:hover {
-  background: rgba(239, 68, 68, 0.10) !important;
-  color: #fca5a5 !important;
-}
-
-.are-context-menu-shortcut {
-  margin-left: auto;
-  font-size: 9px;
-  font-family: 'JetBrains Mono', monospace;
-  color: rgba(140, 155, 175, 0.45);
-  background: rgba(255,255,255,0.04);
-  padding: 2px 5px;
-  border-radius: 0;
-  border: 1px solid rgba(255,255,255,0.06);
-}
-
-/* ============================================================
-   Canvas animations
-   ============================================================ */
-
-@keyframes dashdraw {
-  to { stroke-dashoffset: -9; }
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* ============================================================
-   React Flow overrides — professional dark theme
-   ============================================================ */
-
-
-.react-flow__edge-path { stroke-linecap: round; }
-
 .react-flow__handle {
-  width: 6px !important;
-  height: 10px !important;
-  border-radius: 0 !important;
-  border: 1px solid rgba(255,255,255,0.3) !important;
-  background: #1e2538 !important;
-  transition: box-shadow 100ms ease, border-color 100ms ease !important;
+  width: 8px !important; height: 8px !important; border-radius: 2px !important;
+  border: 1px solid var(--line-control) !important; background: var(--surface) !important;
+  transition: border-color 120ms var(--ease), background 120ms var(--ease) !important;
 }
-
-.react-flow__handle:hover {
-  border-color: #3b82f6 !important;
-  box-shadow: 0 0 0 2px rgba(59,130,246,0.35) !important;
-  transform: none !important;
-}
-
-.react-flow__handle-connecting {
-  border-color: #3b82f6 !important;
-  box-shadow: 0 0 0 3px rgba(59,130,246,0.3) !important;
-}
-
-.react-flow__selection {
-  background: rgba(59,130,246,0.06) !important;
-  border: 1px solid rgba(59,130,246,0.3) !important;
-  border-radius: 0 !important;
-}
-
+.react-flow__handle:hover, .react-flow__handle-connecting { border-color: var(--accent) !important; background: var(--accent-soft) !important; }
+.react-flow__selection { background: color-mix(in srgb, var(--accent) 6%, transparent) !important; border: 1px solid var(--accent) !important; border-radius: 2px !important; }
 .react-flow__controls {
-  background: rgba(13,16,23,0.95) !important;
-  border: 1px solid rgba(255,255,255,0.1) !important;
-  border-radius: 0 !important;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.5) !important;
-  overflow: hidden;
+  background: var(--surface) !important; border: 1px solid var(--line-strong) !important;
+  border-radius: var(--radius-control) !important; box-shadow: none !important; overflow: hidden;
 }
-
 .react-flow__controls-button {
-  background: transparent !important;
-  border: none !important;
-  border-bottom: 1px solid rgba(255,255,255,0.06) !important;
-  border-radius: 0 !important;
-  color: rgba(180,192,210,0.7) !important;
-  fill: rgba(180,192,210,0.7) !important;
-  width: 28px !important;
-  height: 28px !important;
+  background: transparent !important; border: none !important; border-bottom: 1px solid var(--line) !important;
+  color: var(--text-2) !important; fill: var(--text-2) !important; width: 26px !important; height: 26px !important;
 }
-
-.react-flow__controls-button:hover {
-  background: rgba(255,255,255,0.06) !important;
-  color: rgba(236,240,248,0.9) !important;
-  fill: rgba(236,240,248,0.9) !important;
-}
-
+.react-flow__controls-button:hover { background: var(--surface-2) !important; color: var(--text) !important; fill: var(--text) !important; }
 .react-flow__minimap {
-  background: rgba(13,16,23,0.92) !important;
-  border: 1px solid rgba(255,255,255,0.1) !important;
-  border-radius: 0 !important;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.5) !important;
+  background: var(--surface) !important; border: 1px solid var(--line-strong) !important;
+  border-radius: var(--radius-control) !important; box-shadow: none !important;
 }
-
-/* ============================================================
-   Threads canvas background
-   ============================================================ */
-
-.threads-container {
-  position: absolute !important;
-  inset: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  pointer-events: none !important;
-  z-index: 0 !important;
-}
-
-.threads-container canvas {
-  width: 100% !important;
-  height: 100% !important;
-}
-.spin { animation: spin 1s linear infinite; }
+.react-flow__minimap-mask { fill: color-mix(in srgb, var(--bg) 70%, transparent); }

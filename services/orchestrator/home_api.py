@@ -120,3 +120,30 @@ def activity(limit: int = 30) -> list[dict]:
                     "end": _ts(b.updated_at) if b.status not in ("queued", "running") else None, "spans": spans})
     out.sort(key=lambda a: a["start"] or 0, reverse=True)
     return out[:limit]
+
+
+_STATUS: dict[str, Any] = {"at": 0.0, "value": None}
+
+
+@router.get("/api/system/status")
+def system_status() -> dict:
+    """What the status bar shows: the container engine, model backends and work in progress (cached for 15 s, so the
+    bar can poll it cheaply)."""
+    import time
+    if _STATUS["value"] is not None and time.monotonic() - _STATUS["at"] < 15:
+        return _STATUS["value"]
+    from services.flow import llm
+    from services.sandbox.container.runtime import DockerCLI
+    docker = DockerCLI()
+    version = None
+    if docker.exe:
+        r = docker(["version", "--format", "{{.Server.Version}}"], timeout=8)
+        version = r.out.strip() if r.ok else None
+    running = [a for a in activity(60) if a.get("status") in ("running", "queued", "planning", "repairing", "explaining", "building")]
+    value = {
+        "engine": {"name": docker.engine if docker.exe else None, "available": version is not None, "version": version},
+        "llm": llm.backends(),
+        "running": [{"kind": a["kind"], "title": a["title"], "status": a["status"]} for a in running[:8]],
+    }
+    _STATUS.update(at=time.monotonic(), value=value)
+    return value

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import type { CalculatedField, FilterOp, QueryFilter } from '../../../../../packages/types/src/dataset';
 import { queries } from '../../lib/api';
 import { btn, errorBox, input, label } from '../data-sources/styles';
+import { Dialog } from '../ui/Dialog';
+import { Segmented } from '../ui/Segmented';
 
 interface Props {
   datasetId: string;
@@ -63,71 +65,60 @@ export function FilterEditor({ datasetId, field, kind, calculated, initial, onSa
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-      onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={{ width: 380, maxHeight: '80vh', display: 'flex', flexDirection: 'column', background: '#0b0f19', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, padding: 16, color: '#fff' }}>
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
-          <div style={{ fontSize: 14, fontWeight: 800 }}>Filter: {field}</div>
-          <button style={{ ...btn(), marginLeft: 'auto', padding: 4 }} onClick={onClose} aria-label="Close"><X size={13} /></button>
-        </div>
-        {kind === 'text' ? (
-          <>
-            <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-              {(['in', 'not_in', 'contains'] as const).map(m => (
-                <button key={m} onClick={() => setMode(m)} style={{ ...btn(), ...(mode === m ? { color: '#38bdf8', border: '1px solid #38bdf866', background: '#38bdf81a' } : {}) }}>
-                  {m === 'in' ? 'Keep' : m === 'not_in' ? 'Exclude' : 'Contains'}
-                </button>
-              ))}
-            </div>
-            {mode === 'contains' ? (
-              <input style={input} value={text} onChange={e => setText(e.target.value)} placeholder="text to look for (case-insensitive)" autoFocus />
-            ) : (
-              <>
-                <input style={{ ...input, marginBottom: 6 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search values" />
-                <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
-                  <button style={btn()} onClick={() => setPicked(new Set(shown.map(x => String(x.v))))}>Select shown</button>
-                  <button style={btn()} onClick={() => setPicked(new Set())}>Clear</button>
-                  <span style={{ marginLeft: 'auto', fontSize: 11, color: 'rgba(255,255,255,0.45)', alignSelf: 'center' }}>{picked.size} picked</span>
-                </div>
-                <div style={{ flex: 1, minHeight: 120, maxHeight: 320, overflowY: 'auto', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 7 }}>
-                  {!values && !error && <div style={{ padding: 10, fontSize: 12, color: 'rgba(255,255,255,0.45)' }}><Loader2 size={12} className="spin" /> Loading values…</div>}
-                  {shown.map(x => {
-                    const k = String(x.v);
-                    return (
-                      <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', fontSize: 12, cursor: 'pointer' }}>
-                        <input type="checkbox" checked={picked.has(k)} onChange={() => setPicked(p => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n; })} />
-                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.v == null ? '∅ (empty)' : k}</span>
-                        <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: 11 }}>{x.n.toLocaleString()}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </>
-        ) : (
-          <div style={{ display: 'grid', gap: 8 }}>
-            {range && <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>Values range from {String(range.min)} to {String(range.max)}</div>}
-            <div>
-              <span style={label}>Condition</span>
-              <select style={input} value={op} onChange={e => setOp(e.target.value as FilterOp)}>
-                {NUMERIC_OPS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
-              </select>
-            </div>
-            {op !== 'is_null' && op !== 'not_null' && (
-              <div style={{ display: 'flex', gap: 6 }}>
-                <input style={input} type={kind === 'date' ? 'date' : 'number'} value={lo} onChange={e => setLo(e.target.value)} placeholder={op === 'between' ? 'from' : 'value'} />
-                {op === 'between' && <input style={input} type={kind === 'date' ? 'date' : 'number'} value={hi} onChange={e => setHi(e.target.value)} placeholder="to" />}
-              </div>
-            )}
+    <Dialog title={`Filter: ${field}`} onClose={onClose} width={380}
+      footer={<>
+        <button style={btn()} onClick={onClose}>Cancel</button>
+        <button style={btn('primary')} onClick={save}>Apply filter</button>
+      </>}>
+      {kind === 'text' ? (
+        <>
+          <div style={{ marginBottom: 8 }}>
+            <Segmented label="Filter mode" value={mode} onChange={setMode} options={[['in', 'Keep'], ['not_in', 'Exclude'], ['contains', 'Contains']]} />
           </div>
-        )}
-        {error && <div style={{ ...errorBox, marginTop: 10 }}>{error}</div>}
-        <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'flex-end' }}>
-          <button style={btn()} onClick={onClose}>Cancel</button>
-          <button style={btn('primary')} onClick={save}>Apply filter</button>
+          {mode === 'contains' ? (
+            <input style={input} value={text} onChange={e => setText(e.target.value)} placeholder="text to look for (case-insensitive)" autoFocus />
+          ) : (
+            <>
+              <input style={{ ...input, marginBottom: 6 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search values" />
+              <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
+                <button style={btn()} onClick={() => setPicked(new Set(shown.map(x => String(x.v))))}>Select shown</button>
+                <button style={btn()} onClick={() => setPicked(new Set())}>Clear</button>
+                <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-3)', alignSelf: 'center' }}>{picked.size} picked</span>
+              </div>
+              <div style={{ flex: 1, minHeight: 120, maxHeight: 320, overflowY: 'auto', border: '1px solid var(--line)', borderRadius: 'var(--radius-panel)' }}>
+                {!values && !error && <div style={{ padding: 10, fontSize: 12, color: 'var(--text-3)' }}><Loader2 size={12} className="spin" /> Loading values…</div>}
+                {shown.map(x => {
+                  const k = String(x.v);
+                  return (
+                    <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', fontSize: 12, cursor: 'pointer' }}>
+                      <input type="checkbox" checked={picked.has(k)} onChange={() => setPicked(p => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n; })} />
+                      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.v == null ? '∅ (empty)' : k}</span>
+                      <span style={{ color: 'var(--text-3)', fontSize: 12 }}>{x.n.toLocaleString()}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </>
+      ) : (
+        <div style={{ display: 'grid', gap: 8 }}>
+          {range && <div style={{ fontSize: 12, color: 'var(--text-3)' }}>Values range from {String(range.min)} to {String(range.max)}</div>}
+          <div>
+            <span style={label}>Condition</span>
+            <select style={input} value={op} onChange={e => setOp(e.target.value as FilterOp)}>
+              {NUMERIC_OPS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+          </div>
+          {op !== 'is_null' && op !== 'not_null' && (
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input style={input} type={kind === 'date' ? 'date' : 'number'} value={lo} onChange={e => setLo(e.target.value)} placeholder={op === 'between' ? 'from' : 'value'} />
+              {op === 'between' && <input style={input} type={kind === 'date' ? 'date' : 'number'} value={hi} onChange={e => setHi(e.target.value)} placeholder="to" />}
+            </div>
+          )}
         </div>
-      </div>
-    </div>
+      )}
+      {error && <div style={{ ...errorBox, marginTop: 10 }}>{error}</div>}
+    </Dialog>
   );
 }

@@ -1,175 +1,97 @@
-import { type LucideIcon, LayoutDashboard, GitBranch, Globe, BarChart3, Database, Telescope, Grid2x2, Layers, Puzzle, BookOpen, Package } from 'lucide-react';
+/** The app sidebar (docs/DESIGN.md): labelled, grouped navigation, collapsible to icons, with a command-palette entry. */
+import { useState } from 'react';
+import { PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { NAV_GROUPS, type AppPage } from './navItems';
 import { useUserStore } from '../../stores/UserStore';
 
-export type AppPage =
-  | 'bi_home'
-  | 'canvas'
-  | 'globe'
-  | 'bi_authoring'
-  | 'grid'
-  | 'dashboard'
-  | 'data_sources'
-  | 'library'
-  | 'plugins'
-  | 'packs';
+export type { AppPage } from './navItems';
 
-interface NavItem {
-  page: AppPage;
-  icon: LucideIcon;
-  label: string;
-  color: string;
-}
+const KEY = 'are.sidebar.collapsed';
 
-const NAV_ITEMS: NavItem[] = [
-  { page: 'bi_home',     icon: Telescope,  label: 'Home',       color: '#a78bfa' },
-  { page: 'canvas',      icon: GitBranch,  label: 'Canvas',     color: '#38bdf8' },
-  { page: 'globe',       icon: Globe,      label: 'Globe',      color: '#34d399' },
-  { page: 'bi_authoring',icon: BarChart3,  label: 'Authoring',  color: '#f472b6' },
-  { page: 'grid',        icon: Grid2x2,    label: 'Grid',       color: '#10b981' },
-  { page: 'dashboard',   icon: Layers,     label: 'Dashboard',  color: '#60a5fa' },
-  { page: 'data_sources',icon: Database,   label: 'Data',       color: '#fbbf24' },
-  { page: 'library',     icon: BookOpen,   label: 'Library',    color: '#f59e0b' },
-  { page: 'packs',       icon: Package,    label: 'Packs',      color: '#fb7185' },
-  { page: 'plugins',     icon: Puzzle,     label: 'Plugins',    color: '#22d3ee' },
-];
-
-interface AppNavRailProps {
+interface Props {
   activePage: AppPage;
   onNavigate: (page: AppPage) => void;
+  onOpenPalette?: () => void;
 }
 
-export function AppNavRail({ activePage, onNavigate }: AppNavRailProps) {
+export function AppNavRail({ activePage, onNavigate, onOpenPalette }: Props) {
   const { initials, avatarUrl, displayName, openProfile } = useUserStore();
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } });
+  const toggle = () => setCollapsed(c => {
+    try { localStorage.setItem(KEY, c ? '0' : '1'); } catch { /* per-session only */ }
+    return !c;
+  });
+  const w = collapsed ? 52 : 200;
 
   return (
-    <nav style={railStyle}>
-      {/* Logo mark */}
-      <div style={logoStyle}>
-        <LayoutDashboard size={20} color="#a78bfa" />
+    <nav style={{ width: w, minWidth: w, height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--surface-2)',
+                  borderRight: '1px solid var(--line-strong)', transition: 'width 160ms var(--ease), min-width 160ms var(--ease)' }} aria-label="Main">
+      <div style={{ height: 44, display: 'flex', alignItems: 'center', gap: 8, padding: collapsed ? 0 : '0 14px', justifyContent: collapsed ? 'center' : 'space-between' }}>
+        {!collapsed && (
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+            <span className="serif" style={{ fontSize: 16, fontWeight: 600, letterSpacing: '0.02em' }}>ARE</span>
+            <span style={{ fontSize: 12, color: 'var(--text-3)' }}>Research Engine</span>
+          </div>
+        )}
+        <button onClick={toggle} style={iconBtn} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+          {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+        </button>
       </div>
 
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4, padding: '8px 0' }}>
-        {NAV_ITEMS.map(({ page, icon: Icon, label, color }) => {
-          const isActive = activePage === page;
-          return (
-            <button
-              key={page}
-              onClick={() => onNavigate(page)}
-              title={label}
-              style={itemStyle(isActive, color)}
-            >
-              {/* Active indicator bar */}
-              {isActive && <div style={activeBar(color)} />}
-              <Icon size={18} color={isActive ? color : 'rgba(255,255,255,0.4)'} />
-              <span style={labelStyle(isActive, color)}>{label}</span>
-            </button>
-          );
-        })}
+      <div style={{ padding: collapsed ? '0 8px 6px' : '0 10px 6px' }}>
+        <button onClick={onOpenPalette} style={{ ...searchBtn, justifyContent: collapsed ? 'center' : 'flex-start' }} title="Search or jump to… (Ctrl K)">
+          <Search size={14} color="var(--text-3)" />
+          {!collapsed && <><span style={{ flex: 1, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Search…</span><kbd style={kbd}>Ctrl K</kbd></>}
+        </button>
       </div>
 
-      {/* User avatar at bottom */}
-      <button
-        onClick={openProfile}
-        title={displayName}
-        style={{
-          width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
-          background: avatarUrl ? 'transparent' : 'linear-gradient(135deg,#6366f1,#8b5cf6)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 13, fontWeight: 700, color: '#fff',
-          overflow: 'hidden', border: '2px solid rgba(167,139,250,0.3)',
-          cursor: 'pointer', marginBottom: 8, transition: 'border-color 200ms',
-        }}
-        onMouseEnter={e => (e.currentTarget.style.borderColor = 'rgba(167,139,250,0.7)')}
-        onMouseLeave={e => (e.currentTarget.style.borderColor = 'rgba(167,139,250,0.3)')}
-      >
-        {avatarUrl
-          ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : initials
-        }
-      </button>
+      <div style={{ flex: 1, overflowY: 'auto', padding: collapsed ? '0 8px' : '0 10px' }}>
+        {NAV_GROUPS.map((g, gi) => (
+          <div key={gi} style={{ marginTop: gi ? 14 : 4 }}>
+            {g.label && !collapsed && <div className="label-caps" style={{ padding: '0 8px 4px' }}>{g.label}</div>}
+            {g.label && collapsed && <div style={{ height: 1, background: 'var(--line)', margin: '0 6px 8px' }} />}
+            {g.items.map(({ page, icon: Icon, label, hint }) => {
+              const active = activePage === page;
+              return (
+                <button key={page} onClick={() => onNavigate(page)} title={collapsed ? label : hint} aria-current={active ? 'page' : undefined}
+                  style={{ ...navItem, justifyContent: collapsed ? 'center' : 'flex-start', padding: collapsed ? 0 : '0 8px',
+                           background: active ? 'var(--surface)' : 'transparent', color: active ? 'var(--text)' : 'var(--text-2)',
+                           fontWeight: active ? 600 : 400, boxShadow: active ? 'inset 0 0 0 1px var(--line-strong)' : 'none' }}>
+                  <Icon size={16} color={active ? 'var(--accent)' : 'var(--text-3)'} strokeWidth={1.75} />
+                  {!collapsed && label}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
 
-      {/* Bottom: ARE brand */}
-      <div style={brandStyle}>
-        <span style={{ fontSize: 9, fontWeight: 800, color: 'rgba(255,255,255,0.2)', letterSpacing: 2, writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
-          ARE
+      <button onClick={openProfile} title={displayName} style={{ ...navItem, height: 44, margin: collapsed ? '0 8px 6px' : '0 10px 6px',
+              padding: collapsed ? 0 : '0 8px', justifyContent: collapsed ? 'center' : 'flex-start', color: 'var(--text-2)', width: 'auto' }}>
+        <span style={{ width: 24, height: 24, borderRadius: '50%', flexShrink: 0, overflow: 'hidden', display: 'inline-flex', alignItems: 'center',
+                       justifyContent: 'center', fontSize: 11, fontWeight: 600, background: 'var(--surface-3)', color: 'var(--text)',
+                       border: '1px solid var(--line-strong)' }}>
+          {avatarUrl ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials}
         </span>
-      </div>
+        {!collapsed && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName || 'Profile'}</span>}
+      </button>
     </nav>
   );
 }
 
-// ─── Styles ──────────────────────────────────────────────────────────────────
-
-const railStyle: React.CSSProperties = {
-  width: 64,
-  minWidth: 64,
-  height: '100%',
-  background: 'rgba(8, 8, 16, 0.95)',
-  borderRight: '1px solid rgba(255,255,255,0.06)',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  zIndex: 100,
-  backdropFilter: 'blur(20px)',
-  flexShrink: 0,
+const iconBtn: React.CSSProperties = {
+  width: 28, height: 28, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--radius-control)',
+  border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer',
 };
-
-const logoStyle: React.CSSProperties = {
-  width: 40,
-  height: 40,
-  borderRadius: 10,
-  background: 'rgba(167,139,250,0.12)',
-  border: '1px solid rgba(167,139,250,0.25)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  margin: '12px 0 4px',
+const searchBtn: React.CSSProperties = {
+  width: '100%', height: 30, display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px', borderRadius: 'var(--radius-control)',
+  border: '1px solid var(--line-strong)', background: 'var(--surface)', color: 'var(--text-3)', cursor: 'pointer', fontSize: 12.5,
 };
-
-function itemStyle(isActive: boolean, color: string): React.CSSProperties {
-  return {
-    position: 'relative',
-    width: 52,
-    paddingTop: 8,
-    paddingBottom: 8,
-    background: isActive ? `${color}18` : 'transparent',
-    border: 'none',
-    borderRadius: 10,
-    cursor: 'pointer',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: 4,
-    transition: 'background 150ms ease',
-    outline: 'none',
-  };
-}
-
-function activeBar(color: string): React.CSSProperties {
-  return {
-    position: 'absolute',
-    left: 0,
-    top: '20%',
-    height: '60%',
-    width: 3,
-    borderRadius: '0 3px 3px 0',
-    background: color,
-  };
-}
-
-function labelStyle(isActive: boolean, color: string): React.CSSProperties {
-  return {
-    fontSize: 9,
-    fontWeight: 700,
-    letterSpacing: 0.3,
-    color: isActive ? color : 'rgba(255,255,255,0.3)',
-    lineHeight: 1,
-  };
-}
-
-const brandStyle: React.CSSProperties = {
-  padding: '12px 0',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
+const kbd: React.CSSProperties = {
+  fontFamily: '"IBM Plex Mono", monospace', fontSize: 11, color: 'var(--text-3)', border: '1px solid var(--line)', borderRadius: 'var(--radius-tag)',
+  padding: '0 4px', background: 'var(--surface-2)',
+};
+const navItem: React.CSSProperties = {
+  width: '100%', height: 30, display: 'flex', alignItems: 'center', gap: 9, borderRadius: 'var(--radius-control)', border: 'none',
+  cursor: 'pointer', fontSize: 13, textAlign: 'left', marginBottom: 1, transition: 'background 120ms var(--ease)',
 };

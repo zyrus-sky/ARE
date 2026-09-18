@@ -180,6 +180,9 @@ def list_plugins():
                     template_count = len(list((p / "templates").glob("*.json"))) if (p / "templates").exists() else 0
                     plugins.append({
                         **manifest,
+                        # The folder name is the plugin's identity (uninstall removes that folder); older
+                        # manifests carry "plugin_id" or no id at all
+                        "id": p.name,
                         "path": str(p),
                         "script_count": script_count,
                         "template_count": template_count,

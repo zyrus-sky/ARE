@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PageHeader } from '../shell/PageHeader';
+import { Segmented } from '../ui/Segmented';
+import { btn } from '../data-sources/styles';
 import { BlocksPanel, WrapSection } from './BlocksPanel';
 import type { IncomingPipeline } from '../flow/FlowEditor';
 import {
-  ArrowLeft, BookOpen, CheckCircle, AlertCircle, Circle, Loader2, Upload, Search,
+  BookOpen, CheckCircle, AlertCircle, Circle, Loader2, Upload, Search,
   GitBranch, Box, FileText, Scale, Cpu, Database, ChevronDown, ChevronRight, ExternalLink,
 } from 'lucide-react';
 import type { AppPage } from '../nav/AppNavRail';
@@ -17,13 +20,13 @@ interface LibraryPageProps {
 }
 
 const API = 'http://localhost:8000';
-const ACCENT = '#f59e0b';
+const ACCENT = 'var(--accent)';
 
 /** Stages beyond S3 are shown so users see where a paper is in the whole pipeline (implementation_plan.md §4). */
 const FUTURE_STAGES = ['Verifying', 'Ready'];
 const STAGE_LABEL: Record<string, string> = { resolving: 'Found', researching: 'Researched', understanding: 'Understood' };
 
-export function LibraryPage({ onNavigate, initialJobId, onOpenInCanvas }: LibraryPageProps) {
+export function LibraryPage({ initialJobId, onOpenInCanvas }: LibraryPageProps) {
   const [tab, setTab] = useState<'papers' | 'blocks'>('papers');
   const [query, setQuery] = useState('');
   const [jobs, setJobs] = useState<IntakeJob[]>([]);
@@ -87,21 +90,8 @@ export function LibraryPage({ onNavigate, initialJobId, onOpenInCanvas }: Librar
 
   return (
     <div style={s.root}>
-      <div style={s.header}>
-        <button onClick={() => onNavigate('bi_home')} style={s.iconBtn}><ArrowLeft size={16} /></button>
-        <div style={s.iconBox}><BookOpen size={18} color={ACCENT} /></div>
-        <div>
-          <div style={s.title}>Library</div>
-          <div style={s.subtitle}>Turn a paper into a runnable block: find its code, weights and licence, build it, verify it, run it on the Canvas</div>
-        </div>
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-          {(['papers', 'blocks'] as const).map(t => (
-            <button key={t} onClick={() => setTab(t)} style={{ ...s.ghostBtn, ...(tab === t ? { color: ACCENT, border: `1px solid ${ACCENT}88` } : {}) }}>
-              {t === 'papers' ? 'Papers' : 'Blocks'}
-            </button>
-          ))}
-        </div>
-      </div>
+      <PageHeader title="Library" context="Turn a paper into a runnable block: find its code, weights and licence, build it, verify it, run it on the Canvas"
+        actions={<Segmented value={tab} options={[['papers', 'Papers'], ['blocks', 'Blocks']]} onChange={setTab} />} />
 
       {backendOnline === false && (
         <div style={s.banner}><AlertCircle size={14} /> Backend offline — start the ARE orchestrator to use the Library</div>
@@ -113,7 +103,7 @@ export function LibraryPage({ onNavigate, initialJobId, onOpenInCanvas }: Librar
         <div style={s.left}>
           <div style={s.intake}>
             <div style={s.inputRow}>
-              <Search size={14} color="rgba(255,255,255,0.35)" />
+              <Search size={14} color="var(--text-3)" />
               <input
                 value={query}
                 onChange={e => setQuery(e.target.value)}
@@ -147,7 +137,7 @@ export function LibraryPage({ onNavigate, initialJobId, onOpenInCanvas }: Librar
         <div style={s.detail}>
           {selected ? <JobDetail job={selected} onUseRepo={startQuery} onOpenInCanvas={onOpenInCanvas} /> : (
             <div style={s.empty}>
-              <BookOpen size={40} color={`${ACCENT}44`} />
+              <BookOpen size={40} color={`color-mix(in srgb, ${ACCENT} 27%, transparent)`} />
               <p>Paste a paper link to see whether its method can run on your data.</p>
             </div>
           )}
@@ -278,10 +268,10 @@ function buildSummary(b: BuildJob): string {
 }
 
 function BuildStageIcon({ build }: { build?: BuildJob }) {
-  if (!build) return <Circle size={13} color="rgba(255,255,255,0.3)" />;
-  if (build.status === 'built') return <CheckCircle size={13} color="#34d399" />;
+  if (!build) return <Circle size={13} color="var(--text-3)" />;
+  if (build.status === 'built') return <CheckCircle size={13} color="var(--success)" />;
   if (build.status === 'queued' || build.status === 'running') return <Loader2 size={13} color={ACCENT} className="spin" />;
-  return <AlertCircle size={13} color="#f87171" />;
+  return <AlertCircle size={13} color="var(--danger)" />;
 }
 
 function BuildView({ build }: { build: BuildJob }) {
@@ -305,7 +295,7 @@ function BuildView({ build }: { build: BuildJob }) {
           {res.image && <div style={s.itemLine}>Image <code>{res.image}</code> · dependencies from {res.env_spec}</div>}
           {res.attempts.map(a => (
             <div key={a.n} style={s.itemLine}>
-              {a.ok ? <CheckCircle size={11} color="#34d399" /> : <AlertCircle size={11} color="#f87171" />} attempt {a.n} on <code>{a.base_image}</code>
+              {a.ok ? <CheckCircle size={11} color="var(--success)" /> : <AlertCircle size={11} color="var(--danger)" />} attempt {a.n} on <code>{a.base_image}</code>
               {a.repair && <span style={s.note}> → {a.repair}</span>}
             </div>
           ))}
@@ -313,7 +303,7 @@ function BuildView({ build }: { build: BuildJob }) {
             <span style={s.rowLabel}>Network</span>
             <div style={s.rowBody}>
               {res.hosts.filter(h => h.allowed).map(h => <span key={h.host} style={s.chip}>{h.host} ×{h.count}</span>)}
-              {denied.map(h => <span key={h.host} style={{ ...s.chip, background: 'rgba(248,113,113,0.12)', color: '#fca5a5' }}>✗ {h.host} ×{h.count}</span>)}
+              {denied.map(h => <span key={h.host} style={{ ...s.chip, background: 'var(--danger-soft)', color: 'var(--danger)' }}>✗ {h.host} ×{h.count}</span>)}
               {denied.length > 0 && <div style={s.note}>Refused by the allowlist proxy (the build could not reach these hosts)</div>}
             </div>
           </div>
@@ -388,7 +378,7 @@ function Readiness({ report: r, onUseRepo }: { report: ReadinessReport; onUseRep
         {r.example_data.items.slice(0, 3).map(p => <div key={p} style={s.itemLine}>{p}</div>)}
       </Row>
       <div style={s.row}>
-        <Scale size={14} color="rgba(255,255,255,0.5)" />
+        <Scale size={14} color="var(--text-3)" />
         <span style={s.rowLabel}>Licences</span>
         <div style={s.rowBody}>
           code: {r.licenses.code ?? 'unknown'} · weights: {r.licenses.weights ?? 'unknown'}
@@ -396,7 +386,7 @@ function Readiness({ report: r, onUseRepo }: { report: ReadinessReport; onUseRep
         </div>
       </div>
       <div style={s.row}>
-        <Cpu size={14} color="rgba(255,255,255,0.5)" />
+        <Cpu size={14} color="var(--text-3)" />
         <span style={s.rowLabel}>Compute</span>
         <div style={s.rowBody}>
           {r.compute.framework ?? 'framework unknown'}
@@ -422,7 +412,7 @@ function WebFindings({ findings, onUseRepo }: { findings: WebFinding[]; onUseRep
         <div key={`${f.kind}:${f.url}`} style={{ ...s.itemLine, marginBottom: 8 }}>
           <span style={{ ...s.muted2, marginRight: 6 }}>{FINDING_KIND[f.kind]}</span>
           <a href={f.url} target="_blank" rel="noreferrer" style={s.link}>{shortUri(f.url)}</a>
-          <span style={{ ...s.muted2, color: f.verified ? '#4ade80' : '#fbbf24' }}>
+          <span style={{ ...s.muted2, color: f.verified ? 'var(--success)' : 'var(--warning)' }}>
             {' '}· {f.verified ? 'checked on its source page' : 'not verified'}
           </span>
           {f.kind === 'code' && f.verified && GITHUB_REPO.test(f.url) && (
@@ -445,7 +435,7 @@ function Row({ icon: Icon, label, avail, children }: {
 }) {
   return (
     <div style={s.row}>
-      <Icon size={14} color="rgba(255,255,255,0.5)" />
+      <Icon size={14} color="var(--text-3)" />
       <span style={s.rowLabel}>{label}</span>
       <div style={s.rowBody}>
         <span style={s.availability(avail.status)}>{avail.status}</span> {children}
@@ -535,7 +525,7 @@ function Field<T>({ label, field, render }: { label: string; field: Evidenced<T>
 function EvidenceLine({ e }: { e: Evidence }) {
   return (
     <div style={s.evidence(e.verified)}>
-      {e.verified ? <CheckCircle size={11} color="#34d399" /> : <AlertCircle size={11} color="#f87171" />}
+      {e.verified ? <CheckCircle size={11} color="var(--success)" /> : <AlertCircle size={11} color="var(--danger)" />}
       <span style={s.evidenceLoc}>{e.source} · {e.loc}</span>
       <span style={s.quote}>“{e.quote}”</span>
     </div>
@@ -545,17 +535,17 @@ function EvidenceLine({ e }: { e: Evidence }) {
 // ─── Small helpers ───────────────────────────────────────────────────────────
 
 function JobStatusIcon({ job }: { job: IntakeJob }) {
-  if (job.status === 'failed') return <AlertCircle size={14} color="#f87171" />;
+  if (job.status === 'failed') return <AlertCircle size={14} color="var(--danger)" />;
   if (job.status !== 'done') return <Loader2 size={14} color={ACCENT} className="spin" />;
   const v = job.readiness?.verdict;
-  return <CheckCircle size={14} color={v === 'ready' ? '#34d399' : v === 'partial' ? '#fbbf24' : '#f87171'} />;
+  return <CheckCircle size={14} color={v === 'ready' ? 'var(--success)' : v === 'partial' ? 'var(--warning)' : 'var(--danger)'} />;
 }
 
 function StageIcon({ state }: { state: StageState }) {
-  if (state === 'done') return <CheckCircle size={13} color="#34d399" />;
+  if (state === 'done') return <CheckCircle size={13} color="var(--success)" />;
   if (state === 'running') return <Loader2 size={13} color={ACCENT} className="spin" />;
-  if (state === 'failed') return <AlertCircle size={13} color="#f87171" />;
-  return <Circle size={13} color="rgba(255,255,255,0.3)" />;
+  if (state === 'failed') return <AlertCircle size={13} color="var(--danger)" />;
+  return <Circle size={13} color="var(--text-3)" />;
 }
 
 function verdictLabel(v: ReadinessReport['verdict']): string {
@@ -567,117 +557,97 @@ function shortUri(uri: string): string {
 }
 
 const STATUS_COLOR: Record<string, string> = {
-  found: '#34d399', missing: '#f87171', gated: '#fbbf24', manual: '#fbbf24', unknown: 'rgba(255,255,255,0.4)',
+  found: 'var(--success)', missing: 'var(--danger)', gated: 'var(--warning)', manual: 'var(--warning)', unknown: 'var(--text-3)',
 };
 const CONFIDENCE_COLOR: Record<string, string> = {
-  high: '#34d399', medium: '#60a5fa', low: '#fbbf24', unknown: 'rgba(255,255,255,0.35)',
+  high: 'var(--success)', medium: 'var(--accent)', low: 'var(--warning)', unknown: 'var(--text-3)',
 };
 
 const s = {
   root: {
     width: '100%', height: '100%', display: 'flex', flexDirection: 'column' as const,
-    background: '#080810', color: '#f1f5f9', fontFamily: "'Inter', sans-serif", overflow: 'hidden',
+    background: 'var(--bg)', color: 'var(--text)', overflow: 'hidden',
   },
-  header: {
-    padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.07)',
-    display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(8,8,24,0.8)',
-  },
-  iconBtn: {
-    background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)',
-    color: 'rgba(255,255,255,0.6)', borderRadius: 8, padding: '6px 8px', cursor: 'pointer', display: 'flex',
-  },
-  iconBox: {
-    width: 36, height: 36, borderRadius: 10, background: 'rgba(245,158,11,0.12)',
-    border: '1px solid rgba(245,158,11,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-  },
-  title: { fontSize: 16, fontWeight: 700 },
-  subtitle: { fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: 2 },
   banner: {
-    padding: '10px 20px', background: 'rgba(127,29,29,0.5)', borderBottom: '1px solid #dc2626',
-    fontSize: 12, color: '#fca5a5', display: 'flex', alignItems: 'center', gap: 8,
+    padding: '10px 20px', background: 'var(--danger-soft)', borderBottom: '1px solid var(--danger)',
+    fontSize: 12, color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: 8,
   },
   body: { flex: 1, display: 'flex', overflow: 'hidden' },
   left: {
-    width: 340, flexShrink: 0, borderRight: '1px solid rgba(255,255,255,0.06)',
+    width: 340, flexShrink: 0, borderRight: '1px solid var(--line)',
     display: 'flex', flexDirection: 'column' as const, overflow: 'hidden',
   },
-  intake: { padding: 12, display: 'flex', flexDirection: 'column' as const, gap: 8, borderBottom: '1px solid rgba(255,255,255,0.06)' },
+  intake: { padding: 12, display: 'flex', flexDirection: 'column' as const, gap: 8, borderBottom: '1px solid var(--line)' },
   inputRow: {
-    display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8,
-    background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)',
+    display: 'flex', alignItems: 'center', gap: 8, height: 30, padding: '0 8px', borderRadius: 'var(--radius-control)',
+    background: 'var(--surface)', border: '1px solid var(--line-control)',
   },
-  input: { flex: 1, background: 'transparent', border: 'none', outline: 'none', color: '#f1f5f9', fontSize: 12 },
-  primaryBtn: {
-    flex: 1, padding: '7px 0', background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.4)',
-    color: ACCENT, borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 600,
-  },
-  ghostBtn: {
-    padding: '7px 12px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)',
-    color: 'rgba(255,255,255,0.6)', borderRadius: 8, cursor: 'pointer', fontSize: 12, display: 'flex', alignItems: 'center', gap: 5,
-  },
-  error: { fontSize: 11, color: '#fca5a5', background: 'rgba(127,29,29,0.35)', padding: '6px 8px', borderRadius: 6 },
+  input: { flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text)', fontSize: 13 },
+  primaryBtn: { ...btn('primary'), flex: 1 },
+  ghostBtn: btn(),
+  error: { fontSize: 12, color: 'var(--danger)', background: 'var(--danger-soft)', padding: '6px 8px', borderRadius: 'var(--radius-control)' },
   jobList: { flex: 1, overflowY: 'auto' as const, padding: 8, display: 'flex', flexDirection: 'column' as const, gap: 4 },
   jobItem: (active: boolean): React.CSSProperties => ({
-    display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', borderRadius: 8, cursor: 'pointer',
-    background: active ? 'rgba(245,158,11,0.08)' : 'transparent',
-    border: active ? '1px solid rgba(245,158,11,0.3)' : '1px solid transparent', color: '#f1f5f9',
+    display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', borderRadius: 'var(--radius-panel)', cursor: 'pointer',
+    background: active ? 'var(--accent-soft)' : 'transparent',
+    border: active ? '1px solid color-mix(in srgb, var(--accent) 40%, transparent)' : '1px solid transparent', color: 'var(--text)',
   }),
   jobTitle: { fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' as const, overflow: 'hidden', textOverflow: 'ellipsis' },
-  jobMeta: { fontSize: 10, color: 'rgba(255,255,255,0.4)', marginTop: 2 },
-  muted: { padding: 16, color: 'rgba(255,255,255,0.3)', fontSize: 12 },
-  muted2: { fontSize: 11, color: 'rgba(255,255,255,0.4)' },
+  jobMeta: { fontSize: 11, color: 'var(--text-3)', marginTop: 2 },
+  muted: { padding: 16, color: 'var(--text-3)', fontSize: 12 },
+  muted2: { fontSize: 12, color: 'var(--text-3)' },
   detail: { flex: 1, overflowY: 'auto' as const, padding: 20 },
   empty: {
     height: '100%', display: 'flex', flexDirection: 'column' as const, alignItems: 'center', justifyContent: 'center',
-    gap: 12, color: 'rgba(255,255,255,0.4)', fontSize: 13,
+    gap: 12, color: 'var(--text-3)', fontSize: 13,
   },
   card: {
-    background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 12,
+    background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--radius-panel)',
     padding: 16, display: 'flex', flexDirection: 'column' as const, gap: 8,
   },
-  cardTitle: { fontSize: 15, fontWeight: 700 },
-  sectionTitle: { fontSize: 13, fontWeight: 700 },
-  link: { color: '#60a5fa', textDecoration: 'none' },
-  stages: { display: 'flex', flexDirection: 'column' as const, gap: 6, marginTop: 6, fontFamily: "'JetBrains Mono', monospace" },
-  stageRow: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 11 },
+  cardTitle: { fontSize: 15, fontWeight: 600 },
+  sectionTitle: { fontSize: 13, fontWeight: 600 },
+  link: { color: 'var(--accent)', textDecoration: 'none' },
+  stages: { display: 'flex', flexDirection: 'column' as const, gap: 6, marginTop: 6, fontFamily: '"IBM Plex Mono", Consolas, monospace' },
+  stageRow: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 },
   stageName: { width: 80, fontWeight: 600 },
-  stageDetail: { flex: 1, color: 'rgba(255,255,255,0.5)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const },
-  stageTime: { color: 'rgba(255,255,255,0.35)' },
+  stageDetail: { flex: 1, color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const },
+  stageTime: { color: 'var(--text-3)' },
   verdict: (v: string): React.CSSProperties => ({
-    fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
-    color: v === 'ready' ? '#34d399' : v === 'partial' ? '#fbbf24' : '#f87171',
-    background: v === 'ready' ? 'rgba(52,211,153,0.12)' : v === 'partial' ? 'rgba(251,191,36,0.12)' : 'rgba(248,113,113,0.12)',
+    fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 'var(--radius-panel)',
+    color: v === 'ready' ? 'var(--success)' : v === 'partial' ? 'var(--warning)' : 'var(--danger)',
+    background: v === 'ready' ? 'var(--success-soft)' : v === 'partial' ? 'var(--warning-soft)' : 'var(--danger-soft)',
   }),
-  blockers: { margin: 0, paddingLeft: 18, fontSize: 12, color: '#fbbf24' },
-  row: { display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12, padding: '6px 0', borderTop: '1px solid rgba(255,255,255,0.05)' },
-  rowLabel: { width: 100, flexShrink: 0, color: 'rgba(255,255,255,0.55)', fontWeight: 600 },
+  blockers: { margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--warning)' },
+  row: { display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12, padding: '6px 0', borderTop: '1px solid var(--line)' },
+  rowLabel: { width: 100, flexShrink: 0, color: 'var(--text-3)', fontWeight: 600 },
   rowBody: { flex: 1, minWidth: 0 },
   itemLine: { fontSize: 12, marginTop: 2, overflowWrap: 'anywhere' as const },
-  note: { fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 2 },
+  note: { fontSize: 12, color: 'var(--text-3)', marginTop: 2 },
   availability: (status: string): React.CSSProperties => ({
-    fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: STATUS_COLOR[status] ?? '#fff', marginRight: 6,
+    fontSize: 11, fontWeight: 600, textTransform: 'uppercase', color: STATUS_COLOR[status] ?? 'var(--text)', marginRight: 6,
   }),
-  field: { display: 'flex', gap: 10, padding: '8px 0', borderTop: '1px solid rgba(255,255,255,0.05)', fontSize: 12 },
-  fieldLabel: { width: 110, flexShrink: 0, color: 'rgba(255,255,255,0.55)', fontWeight: 600 },
-  unknown: { color: 'rgba(255,255,255,0.3)', fontStyle: 'italic' as const },
-  guess: { fontSize: 10, color: '#fbbf24', marginTop: 2 },
-  confidence: (c: string): React.CSSProperties => ({ fontSize: 10, fontWeight: 700, color: CONFIDENCE_COLOR[c], textTransform: 'uppercase' }),
+  field: { display: 'flex', gap: 10, padding: '8px 0', borderTop: '1px solid var(--line)', fontSize: 12 },
+  fieldLabel: { width: 110, flexShrink: 0, color: 'var(--text-3)', fontWeight: 600 },
+  unknown: { color: 'var(--text-3)', fontStyle: 'italic' as const },
+  guess: { fontSize: 11, color: 'var(--warning)', marginTop: 2 },
+  confidence: (c: string): React.CSSProperties => ({ fontSize: 11, fontWeight: 600, color: CONFIDENCE_COLOR[c], textTransform: 'uppercase' }),
   evidenceBtn: {
-    background: 'transparent', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, color: 'rgba(255,255,255,0.5)',
-    fontSize: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 2, padding: '1px 5px',
+    background: 'transparent', border: '1px solid var(--line-strong)', borderRadius: 'var(--radius-control)', color: 'var(--text-3)',
+    fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 2, padding: '1px 5px',
   },
   evidence: (ok: boolean): React.CSSProperties => ({
-    display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 11, marginTop: 4, padding: '4px 6px', borderRadius: 6,
-    background: ok ? 'rgba(52,211,153,0.05)' : 'rgba(248,113,113,0.06)',
+    display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 12, marginTop: 4, padding: '4px 6px', borderRadius: 'var(--radius-control)',
+    background: ok ? 'var(--success-soft)' : 'var(--danger-soft)',
   }),
-  evidenceLoc: { color: 'rgba(255,255,255,0.4)', whiteSpace: 'nowrap' as const, fontFamily: "'JetBrains Mono', monospace" },
-  quote: { color: 'rgba(255,255,255,0.75)', fontStyle: 'italic' as const, overflowWrap: 'anywhere' as const },
+  evidenceLoc: { color: 'var(--text-3)', whiteSpace: 'nowrap' as const, fontFamily: '"IBM Plex Mono", Consolas, monospace' },
+  quote: { color: 'var(--text-2)', fontStyle: 'italic' as const, overflowWrap: 'anywhere' as const },
   chip: {
-    display: 'inline-block', fontSize: 10, marginLeft: 6, padding: '1px 6px', borderRadius: 999,
-    background: 'rgba(96,165,250,0.12)', color: '#93c5fd',
+    display: 'inline-block', fontSize: 11, marginLeft: 6, padding: '1px 6px', borderRadius: 'var(--radius-panel)',
+    background: 'var(--accent-soft)', color: 'var(--accent)',
   },
   pre: {
-    fontSize: 10, maxHeight: 220, overflow: 'auto', background: 'rgba(0,0,0,0.3)', padding: 8, borderRadius: 6,
-    color: 'rgba(255,255,255,0.7)', fontFamily: "'JetBrains Mono', monospace",
+    fontSize: 11, maxHeight: 220, overflow: 'auto', background: 'var(--scrim)', padding: 8, borderRadius: 'var(--radius-control)',
+    color: 'var(--text-2)', fontFamily: '"IBM Plex Mono", Consolas, monospace',
   },
 };

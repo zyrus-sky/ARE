@@ -157,9 +157,9 @@ export const UniverSheet = forwardRef<UniverSheetHandle, UniverSheetProps>(funct
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <div ref={containerRef} id="univer-sheet-mount" style={{ width: '100%', height: '100%', background: '#f5f5f5' }} />
+      <div ref={containerRef} id="univer-sheet-mount" style={{ width: '100%', height: '100%', background: 'var(--surface)' }} />
       {failed && (
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0a0a0f', color: '#fca5a5', fontSize: 13 }}>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)', color: 'var(--danger)', fontSize: 13 }}>
           Spreadsheet engine error: {failed}
         </div>
       )}

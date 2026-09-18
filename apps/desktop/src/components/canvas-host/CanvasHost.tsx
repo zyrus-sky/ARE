@@ -44,18 +44,18 @@ export interface ConnectionLink {
 }
 
 const NODE_THEMES: Record<string, { base: string; accent: string; badge: string }> = {
-  dataset: { base: '30, 90, 200', accent: '#3b93f7', badge: 'DATASET' },
-  transcript: { base: '130, 70, 230', accent: '#9b5cf5', badge: 'AUDIO / TRANSCRIPT' },
-  agent_flow: { base: '220, 120, 30', accent: '#f59e0b', badge: 'AGENT PIPELINE' },
-  report: { base: '25, 170, 110', accent: '#34d399', badge: 'SYNTHESIS REPORT' },
-  simulation: { base: '220, 40, 120', accent: '#ec4899', badge: 'R SIMULATION' },
-  knowledge_bank_ref: { base: '190, 170, 40', accent: '#eab308', badge: 'KNOWLEDGE BANK' },
-  memo: { base: '140, 140, 150', accent: '#94a3b8', badge: 'RESEARCH MEMO' },
-  diff_card: { base: '234, 88, 12', accent: '#f97316', badge: 'DIFF APPROVAL REQUIRED' },
-  view_dashboard: { base: '56, 189, 248', accent: '#38bdf8', badge: 'ANALYSIS DASHBOARD' },
-  view_grid: { base: '52, 211, 153', accent: '#34d399', badge: 'SMART DATA GRID' },
-  data_source: { base: '250, 204, 21', accent: '#facc15', badge: 'DATA SOURCE' },
-  sub_pipeline: { base: '192, 132, 252', accent: '#c084fc', badge: 'SUB-PIPELINE' },
+  dataset: { base: '30, 90, 200', accent: 'var(--accent)', badge: 'DATASET' },
+  transcript: { base: '130, 70, 230', accent: 'var(--text-2)', badge: 'AUDIO / TRANSCRIPT' },
+  agent_flow: { base: '220, 120, 30', accent: 'var(--warning)', badge: 'AGENT PIPELINE' },
+  report: { base: '25, 170, 110', accent: 'var(--success)', badge: 'SYNTHESIS REPORT' },
+  simulation: { base: '220, 40, 120', accent: 'var(--viz-5)', badge: 'R SIMULATION' },
+  knowledge_bank_ref: { base: '190, 170, 40', accent: 'var(--warning)', badge: 'KNOWLEDGE BANK' },
+  memo: { base: '140, 140, 150', accent: 'var(--text-3)', badge: 'RESEARCH MEMO' },
+  diff_card: { base: '234, 88, 12', accent: 'var(--warning)', badge: 'DIFF APPROVAL REQUIRED' },
+  view_dashboard: { base: '56, 189, 248', accent: 'var(--accent)', badge: 'ANALYSIS DASHBOARD' },
+  view_grid: { base: '52, 211, 153', accent: 'var(--success)', badge: 'SMART DATA GRID' },
+  data_source: { base: '250, 204, 21', accent: 'var(--warning)', badge: 'DATA SOURCE' },
+  sub_pipeline: { base: '192, 132, 252', accent: 'var(--text-2)', badge: 'SUB-PIPELINE' },
 };
 
 /**
@@ -446,7 +446,7 @@ export function CanvasHost({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Deep slate background
-    ctx.fillStyle = '#090a0f';
+    ctx.fillStyle = 'var(--bg)';
     ctx.fillRect(0, 0, w, h);
 
     // Camera space
@@ -930,7 +930,7 @@ export function CanvasHost({
   };
 
   return (
-    <div ref={containerRef} className="relative w-full h-full overflow-hidden select-none bg-[#090a0f]">
+    <div ref={containerRef} className="relative w-full h-full overflow-hidden select-none bg-[var(--bg)]">
       <canvas
         id="are-canvas"
         ref={canvasRef}
@@ -963,7 +963,7 @@ export function CanvasHost({
       </div>
 
       {/* Floating Canvas HUD */}
-      <div className="absolute top-4 left-4 z-20 flex items-center gap-3 px-3 py-2 rounded-xl bg-[#12121c]/80 backdrop-blur-md border border-white/10 text-xs text-white/70 shadow-2xl pointer-events-none">
+      <div className="absolute top-4 left-4 z-20 flex items-center gap-3 px-3 py-2 rounded-xl bg-[var(--surface)]/80 backdrop-blur-md border border-white/10 text-xs text-white/70 shadow-2xl pointer-events-none">
         <div className="flex items-center gap-1.5 font-mono text-[11px] text-white/90">
           <span className={`w-2 h-2 rounded-full ${similarityEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
           <span>{similarityEnabled ? 'SIMILARITY CLUSTER ON' : 'SIMILARITY PAUSED'}</span>
@@ -988,10 +988,10 @@ export function CanvasHost({
 
         {showIngestMenu && (
           <div
-            className="absolute top-10 right-0 w-64 p-2.5 rounded-xl bg-[#12121c]/95 backdrop-blur-xl border border-white/15 shadow-2xl flex flex-col gap-1.5 z-30"
-            style={{ background: 'rgba(18, 18, 28, 0.98)', border: '1px solid rgba(255, 255, 255, 0.15)' }}
+            className="absolute top-10 right-0 w-64 p-2.5 rounded-xl bg-[var(--surface)]/95 backdrop-blur-xl border border-white/15 shadow-2xl flex flex-col gap-1.5 z-30"
+            style={{ background: 'var(--surface)', border: '1px solid var(--line-strong)' }}
           >
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '2px 4px' }}>
+            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '2px 4px' }}>
               Data Ingestion
             </div>
             <button
@@ -1000,19 +1000,19 @@ export function CanvasHost({
                 setShowIngestMenu(false);
               }}
               style={{
-                display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 6,
-                background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.08)',
-                color: 'white', fontSize: 11, cursor: 'pointer', textAlign: 'left',
+                display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 'var(--radius-control)',
+                background: 'var(--surface-2)', border: '1px solid var(--line)',
+                color: 'white', fontSize: 12, cursor: 'pointer', textAlign: 'left',
               }}
             >
               <span style={{ fontSize: 14 }}>📁</span>
               <div>
                 <div style={{ fontWeight: 600 }}>Browse Computer Files...</div>
-                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>CSV, Parquet, JSON, Audio, R</div>
+                <div style={{ fontSize: 11, color: 'var(--text-3)' }}>CSV, Parquet, JSON, Audio, R</div>
               </div>
             </button>
-            <div style={{ height: 1, background: 'rgba(255,255,255,0.08)', margin: '3px 0' }} />
-            <div style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', padding: '0 4px' }}>
+            <div style={{ height: 1, background: 'var(--surface-3)', margin: '3px 0' }} />
+            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', padding: '0 4px' }}>
               Quick Add Sample Datasets
             </div>
             <button
@@ -1044,9 +1044,9 @@ export function CanvasHost({
                 setShowIngestMenu(false);
               }}
               style={{
-                display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', borderRadius: 6,
-                background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.85)',
-                fontSize: 11, cursor: 'pointer', textAlign: 'left',
+                display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', borderRadius: 'var(--radius-control)',
+                background: 'transparent', border: 'none', color: 'var(--text)',
+                fontSize: 12, cursor: 'pointer', textAlign: 'left',
               }}
             >
               <span>🛰️</span>
@@ -1081,9 +1081,9 @@ export function CanvasHost({
                 setShowIngestMenu(false);
               }}
               style={{
-                display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', borderRadius: 6,
-                background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.85)',
-                fontSize: 11, cursor: 'pointer', textAlign: 'left',
+                display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', borderRadius: 'var(--radius-control)',
+                background: 'transparent', border: 'none', color: 'var(--text)',
+                fontSize: 12, cursor: 'pointer', textAlign: 'left',
               }}
             >
               <span>📊</span>
@@ -1118,9 +1118,9 @@ export function CanvasHost({
                 setShowIngestMenu(false);
               }}
               style={{
-                display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', borderRadius: 6,
-                background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.85)',
-                fontSize: 11, cursor: 'pointer', textAlign: 'left',
+                display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', borderRadius: 'var(--radius-control)',
+                background: 'transparent', border: 'none', color: 'var(--text)',
+                fontSize: 12, cursor: 'pointer', textAlign: 'left',
               }}
             >
               <span>🎙️</span>
@@ -1140,11 +1140,10 @@ export function CanvasHost({
             zIndex: 35,
             pointerEvents: 'none',
             padding: '8px 12px',
-            borderRadius: 8,
-            background: 'rgba(15, 17, 26, 0.95)',
-            backdropFilter: 'blur(16px)',
-            border: '1px solid rgba(59, 147, 247, 0.4)',
-            boxShadow: '0 8px 30px rgba(0,0,0,0.7)',
+            borderRadius: 'var(--radius-panel)',
+            background: 'var(--surface)',
+            border: '1px solid color-mix(in srgb, var(--accent) 40%, transparent)',
+            boxShadow: 'var(--shadow-float)',
             display: 'flex',
             flexDirection: 'column',
             gap: 4,
@@ -1152,19 +1151,19 @@ export function CanvasHost({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Similarity Edge
             </span>
-            <span style={{ fontSize: 10, fontWeight: 700, color: '#34d399', fontFamily: 'monospace' }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--success)', fontFamily: 'monospace' }}>
               {Math.round(hoveredEdgeTooltip.similarity * 100)}% Match
             </span>
           </div>
-          <div style={{ fontSize: 10, color: 'rgba(255, 255, 255, 0.5)' }}>
+          <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
             Top contributing features:
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 2 }}>
             {hoveredEdgeTooltip.terms.map((term, i) => (
-              <span key={i} style={{ fontSize: 9, padding: '2px 6px', borderRadius: 4, background: 'rgba(59, 147, 247, 0.15)', color: '#93c5fd', fontFamily: 'monospace' }}>
+              <span key={i} style={{ fontSize: 11, padding: '2px 6px', borderRadius: 'var(--radius-control)', background: 'var(--accent-soft)', color: 'var(--accent)', fontFamily: 'monospace' }}>
                 {term}
               </span>
             ))}
@@ -1173,7 +1172,7 @@ export function CanvasHost({
       )}
 
       {/* Bottom Floating Navigation Controls */}
-      <div className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 p-1.5 rounded-xl bg-[#12121c]/85 backdrop-blur-md border border-white/10 shadow-2xl">
+      <div className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 p-1.5 rounded-xl bg-[var(--surface)]/85 backdrop-blur-md border border-white/10 shadow-2xl">
         <button
           onClick={handleZoomOut}
           title="Zoom Out"
@@ -1231,15 +1230,15 @@ function drawInfiniteGrid(ctx: CanvasRenderingContext2D, camera: { x: number; y:
 
   const dotRadius = Math.max(0.6, Math.min(2.0, 1.2 / zoom));
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.fillStyle = 'var(--text-3)';
   for (let x = startX; x <= endX; x += step) {
     for (let y = startY; y <= endY; y += step) {
       // Draw grid points
       const isMajor = (Math.round(x) % (step * 4) === 0) && (Math.round(y) % (step * 4) === 0);
       if (isMajor) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+        ctx.fillStyle = 'var(--text-3)';
         ctx.fillRect(x - dotRadius * 1.4, y - dotRadius * 1.4, dotRadius * 2.8, dotRadius * 2.8);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.fillStyle = 'var(--text-3)';
       } else {
         ctx.fillRect(x - dotRadius, y - dotRadius, dotRadius * 2, dotRadius * 2);
       }
@@ -1287,8 +1286,8 @@ function drawSimilarityLinks(
     if (zoom > 0.4) {
       const midX = (startX + endX) / 2;
       const midY = (startY + endY) / 2;
-      ctx.fillStyle = 'rgba(18, 18, 28, 0.85)';
-      ctx.strokeStyle = 'rgba(59, 147, 247, 0.3)';
+      ctx.fillStyle = 'var(--surface)';
+      ctx.strokeStyle = 'var(--accent)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.roundRect(midX - 22, midY - 10, 44, 20, 6);
@@ -1296,7 +1295,7 @@ function drawSimilarityLinks(
       ctx.stroke();
 
       ctx.font = "600 10px 'JetBrains Mono', monospace";
-      ctx.fillStyle = '#60a5fa';
+      ctx.fillStyle = 'var(--accent)';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`${Math.round(link.similarity * 100)}%`, midX, midY);
@@ -1324,7 +1323,7 @@ function drawNodeCard(
     ctx.shadowColor = theme.accent;
     ctx.shadowBlur = 24;
   } else if (hovered) {
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.25)';
+    ctx.shadowColor = 'var(--text-3)';
     ctx.shadowBlur = 12;
   }
 
@@ -1335,7 +1334,7 @@ function drawNodeCard(
     ? `rgba(${theme.base}, 0.22)`
     : hovered
     ? `rgba(${theme.base}, 0.16)`
-    : 'rgba(15, 16, 24, 0.88)';
+    : 'var(--surface)';
   ctx.fill();
 
   // Border
@@ -1345,11 +1344,11 @@ function drawNodeCard(
     ctx.strokeStyle = theme.accent;
     ctx.lineWidth = 2;
   } else if (node.skipped) {
-    ctx.strokeStyle = 'rgba(234, 179, 8, 0.5)';
+    ctx.strokeStyle = 'var(--warning)';
     ctx.lineWidth = 1.5;
     ctx.setLineDash([5, 4]);
   } else {
-    ctx.strokeStyle = hovered ? 'rgba(255, 255, 255, 0.25)' : 'rgba(255, 255, 255, 0.09)';
+    ctx.strokeStyle = hovered ? 'var(--text-3)' : 'var(--text-3)';
     ctx.lineWidth = 1;
   }
   ctx.stroke();
@@ -1369,7 +1368,7 @@ function drawNodeCard(
     ctx.arc(x, y + h / 2, 4, 0, Math.PI * 2);
     ctx.arc(x + w, y + h / 2, 4, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#090a0f';
+    ctx.strokeStyle = 'var(--bg)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
@@ -1386,19 +1385,19 @@ function drawNodeCard(
     // Skipped Indicator (§4A.1)
     if (node.skipped) {
       ctx.font = "600 8px 'Inter', sans-serif";
-      ctx.fillStyle = 'rgba(234, 179, 8, 0.9)';
+      ctx.fillStyle = 'var(--warning)';
       ctx.textAlign = 'right';
       ctx.fillText('⚡ RAW (NO EMBED)', x + w - 12, y + 14);
     } else if (node.similarityScore) {
       ctx.font = "600 9px 'JetBrains Mono', monospace";
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+      ctx.fillStyle = 'var(--text-3)';
       ctx.textAlign = 'right';
       ctx.fillText(`sim: ${(node.similarityScore).toFixed(2)}`, x + w - 12, y + 14);
     }
 
     // Title
     ctx.font = "600 13px 'Inter', sans-serif";
-    ctx.fillStyle = selected ? '#ffffff' : 'rgba(255, 255, 255, 0.95)';
+    ctx.fillStyle = selected ? 'var(--text)' : 'var(--text)';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     const truncated = node.label.length > 25 ? node.label.slice(0, 24) + '…' : node.label;
@@ -1407,7 +1406,7 @@ function drawNodeCard(
     // Sublabel / Meta
     if (node.sublabel) {
       ctx.font = "400 11px 'Inter', sans-serif";
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.fillStyle = 'var(--text-3)';
       ctx.fillText(node.sublabel, x + 16, y + 54);
     }
   }

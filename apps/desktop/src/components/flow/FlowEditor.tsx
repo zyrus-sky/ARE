@@ -15,6 +15,8 @@ import type { ColumnInfo } from '../../../../../packages/types/src/dataset';
 import { useDatasetStore } from '../../stores/DatasetStore';
 import { sheets as sheetsApi } from '../../lib/api';
 import { BORDER, MUTED, btn, errorBox, input } from '../data-sources/styles';
+import { CategoryIcon } from './categoryIcons';
+import { useResolvedTheme } from '../../lib/theme';
 import { CATEGORY_COLORS, compatible, findConverter, flowApi, type Converter, type EngineGraph, type NodeSpec, type RunState } from './flowApi';
 import { FlowNode, type FlowNodeData } from './FlowNode';
 import { OutputView } from './OutputView';
@@ -339,24 +341,25 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
     return Object.entries(groups).sort((a, b) => rank(a[0]) - rank(b[0]));
   }, [catalog, search]);
 
+  const theme = useResolvedTheme();
   const running = run?.status === 'running';
   const st = selected?.data.state;
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: '#07090e', color: '#fff' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderBottom: `1px solid ${BORDER}`, flexWrap: 'wrap' }}>
-        <input style={{ ...input, width: 220, fontWeight: 700 }} value={pipeline.name} onChange={e => { setPipeline(p => ({ ...p, name: e.target.value })); setDirty(true); }} />
-        {dirty && <span style={{ fontSize: 10, color: '#fbbf24' }}>● unsaved</span>}
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg)', color: 'var(--text)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderBottom: '1px solid var(--line-strong)', background: 'var(--surface)', flexWrap: 'wrap' }}>
+        <input style={{ ...input, width: 220, fontWeight: 600 }} value={pipeline.name} onChange={e => { setPipeline(p => ({ ...p, name: e.target.value })); setDirty(true); }} />
+        {dirty && <span style={{ fontSize: 11, color: 'var(--warning)' }}>● unsaved</span>}
         <button style={btn('primary', !dirty)} disabled={!dirty} onClick={save}><Save size={13} /> Save</button>
         <span style={{ position: 'relative' }}>
           <button style={btn()} onClick={() => { loadList(); setOpenList(o => !o); }}><FolderOpen size={13} /> Open</button>
           {openList && (
-            <div onMouseLeave={() => setOpenList(false)} style={{ position: 'absolute', top: '110%', left: 0, zIndex: 40, minWidth: 260, maxHeight: 340, overflowY: 'auto', background: '#0d1220', border: `1px solid ${BORDER}`, borderRadius: 8, padding: 4 }}>
+            <div onMouseLeave={() => setOpenList(false)} style={{ position: 'absolute', top: '110%', left: 0, zIndex: 40, minWidth: 260, maxHeight: 340, overflowY: 'auto', background: 'var(--surface)', border: `1px solid ${BORDER}`, borderRadius: 'var(--radius-panel)', padding: 4 }}>
               {saved.length === 0 && <div style={{ padding: 8, fontSize: 12, color: MUTED }}>No saved pipelines yet.</div>}
               {saved.map(p => (
                 <button key={p.id} onClick={() => { if (!dirty || window.confirm('Discard unsaved changes?')) loadPipeline(p.id); }}
-                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 8px', border: 'none', background: 'transparent', color: '#fff', cursor: 'pointer', borderRadius: 5 }}>
-                  <div style={{ fontSize: 12.5 }}>{p.name}</div><div style={{ fontSize: 10.5, color: MUTED }}>{p.nodes} nodes · {new Date(p.updated_at).toLocaleString()}</div>
+                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 8px', border: 'none', background: 'transparent', color: 'var(--text)', cursor: 'pointer', borderRadius: 'var(--radius-control)' }}>
+                  <div style={{ fontSize: 12.5 }}>{p.name}</div><div style={{ fontSize: 11, color: MUTED }}>{p.nodes} nodes · {new Date(p.updated_at).toLocaleString()}</div>
                 </button>
               ))}
             </div>
@@ -377,7 +380,7 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
         )}
         {running && <Loader2 size={14} className="spin" />}
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
-          {status && <span style={{ fontSize: 11, color: '#34d399' }}>{status}</span>}
+          {status && <span style={{ fontSize: 12, color: 'var(--success)' }}>{status}</span>}
           <button style={btn()} onClick={autoLayout} disabled={!nodes.length} title="Arrange nodes left to right"><LayoutGrid size={13} /></button>
           <button style={btn('ghost', !nodes.length)} disabled={!nodes.length} onClick={exportPy} title="Download a script that re-runs this pipeline"><Download size={13} /> Python</button>
         </span>
@@ -386,22 +389,24 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
 
       <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: `230px 1fr ${selected ? '370px' : '0px'}` }}>
         {/* Palette */}
-        <div style={{ borderRight: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <div style={{ borderRight: '1px solid var(--line-strong)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <div style={{ padding: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, ...input, padding: '5px 8px' }}>
               <Search size={12} color={MUTED} />
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${catalog.length} nodes`} style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: '#fff', fontSize: 12 }} />
+              <input value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${catalog.length} nodes`} style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text)', fontSize: 12 }} />
             </div>
           </div>
           <div style={{ flex: 1, overflowY: 'auto', padding: '0 6px 10px' }}>
             {categories.map(([cat, list]) => (
               <div key={cat}>
-                <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: CATEGORY_COLORS[cat] ?? MUTED, padding: '10px 6px 4px' }}>{cat}</div>
+                <div className="label-caps" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '12px 6px 4px' }}>
+                  <span style={{ width: 8, height: 8, borderRadius: 2, background: CATEGORY_COLORS[cat] ?? 'var(--text-3)' }} />{cat}
+                </div>
                 {list.map(s => (
                   <div key={s.id} draggable onDragStart={e => e.dataTransfer.setData(NODE_MIME, s.id)} onClick={() => addNode(s.id)} title={s.description}
-                    style={{ display: 'flex', gap: 7, alignItems: 'center', padding: '5px 7px', borderRadius: 6, cursor: 'grab', fontSize: 12 }}
-                    onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.05)')} onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
-                    <span style={{ width: 16, textAlign: 'center' }}>{s.icon}</span><span>{s.label}</span>
+                    style={{ display: 'flex', gap: 8, alignItems: 'center', height: 28, padding: '0 7px', borderRadius: 'var(--radius-control)', cursor: 'grab', fontSize: 12.5 }}
+                    onMouseEnter={e => (e.currentTarget.style.background = 'var(--surface-2)')} onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+                    <CategoryIcon category={s.category} /><span>{s.label}</span>
                   </div>
                 ))}
               </div>
@@ -420,16 +425,16 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
             }}
             onConnect={onConnect} isValidConnection={isValidConnection}
             onSelectionChange={({ nodes: sel }) => { const id = sel[0]?.id ?? null; if (id !== selectedId) { setSelectedId(id); setTab('params'); } }}
-            deleteKeyCode={['Delete', 'Backspace']} fitView colorMode="dark"
-            defaultEdgeOptions={{ style: { strokeWidth: 1.8, stroke: 'rgba(148,163,184,0.7)' } }}>
-            <Background gap={22} color="rgba(255,255,255,0.05)" />
+            deleteKeyCode={['Delete', 'Backspace']} fitView fitViewOptions={{ maxZoom: 1, padding: 0.2 }} colorMode={theme}
+            defaultEdgeOptions={{ style: { strokeWidth: 1.5, stroke: 'var(--line-control)' } }}>
+            <Background gap={20} size={1.2} color="var(--line-strong)" />
             <Controls showInteractive={false} />
-            <MiniMap pannable zoomable style={{ background: '#0b0f19' }} nodeColor={n => CATEGORY_COLORS[specs[(n.data as FlowNodeData).nodeType]?.category ?? ''] ?? '#64748b'} />
+            <MiniMap pannable zoomable style={{ background: 'var(--surface)' }} nodeColor={n => CATEGORY_COLORS[specs[(n.data as FlowNodeData).nodeType]?.category ?? ''] ?? 'var(--text-3)'} />
           </ReactFlow>
           {!nodes.length && catalog.length > 0 && (
             <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
               <div style={{ color: MUTED, fontSize: 13, textAlign: 'center', lineHeight: 1.7 }}>
-                Drag nodes from the left (or click them) to build a pipeline.<br />Start with <b style={{ color: '#fff' }}>Dataset</b> under Input / output, then connect transforms, analyses and charts.
+                Drag nodes from the left (or click them) to build a pipeline.<br />Start with <b style={{ color: 'var(--text)' }}>Dataset</b> under Input / output, then connect transforms, analyses and charts.
               </div>
             </div>
           )}
@@ -437,17 +442,17 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
 
         {/* Inspector */}
         {selected && selectedSpec && (
-          <div style={{ borderLeft: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            <div style={{ padding: '10px 12px', borderBottom: `1px solid ${BORDER}` }}>
+          <div style={{ borderLeft: '1px solid var(--line-strong)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+            <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--line-strong)' }}>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span>{selectedSpec.icon}</span>
-                <input style={{ ...input, fontWeight: 700 }} value={selected.data.label} onChange={e => updateNode(selected.id, { label: e.target.value }, false)} />
+                <CategoryIcon category={selectedSpec.category} size={15} />
+                <input style={{ ...input, fontWeight: 600 }} value={selected.data.label} onChange={e => updateNode(selected.id, { label: e.target.value }, false)} />
                 <button style={{ ...btn(), padding: 4 }} onClick={() => setSelectedId(null)} aria-label="Close"><X size={13} /></button>
               </div>
-              <div style={{ fontSize: 11, color: MUTED, marginTop: 6 }}>{selectedSpec.category} · {selectedSpec.description}</div>
+              <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>{selectedSpec.category} · {selectedSpec.description}</div>
               <div style={{ display: 'flex', gap: 4, marginTop: 8, flexWrap: 'wrap' }}>
                 {['params', ...(st?.key ? Object.keys(st.outputs ?? {}).map(p => `out:${p}`) : []), ...(st && (st.logs.length || st.queries.length) ? ['log'] : [])].map(t => (
-                  <button key={t} onClick={() => setTab(t)} style={{ ...btn(), padding: '3px 9px', fontSize: 11, ...(tab === t ? { color: '#38bdf8', border: '1px solid #38bdf866' } : {}) }}>
+                  <button key={t} onClick={() => setTab(t)} style={{ ...btn(), padding: '3px 9px', fontSize: 12, ...(tab === t ? { color: 'var(--accent)', border: '1px solid color-mix(in srgb, var(--accent) 40%, transparent)' } : {}) }}>
                     {t === 'params' ? 'Settings' : t === 'log' ? 'Log & SQL' : selectedSpec.outputs.find(p => `out:${p.id}` === t)?.label ?? t.slice(4)}
                   </button>
                 ))}
@@ -455,13 +460,13 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
             </div>
             <div style={{ flex: 1, overflowY: 'auto', padding: 12, display: 'grid', gap: 12, alignContent: 'start' }}>
               {st?.status === 'error' && <div style={errorBox}>{st.error}</div>}
-              {selected.data.stale && <div style={{ fontSize: 11, color: '#fbbf24' }}>Settings or inputs changed since the last run — run again to update the outputs.</div>}
+              {selected.data.stale && <div style={{ fontSize: 12, color: 'var(--warning)' }}>Settings or inputs changed since the last run — run again to update the outputs.</div>}
               {tab === 'params' && (
                 <>
                   {needsColumns && (
-                    <div style={{ fontSize: 11, color: MUTED, display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <div style={{ fontSize: 12, color: MUTED, display: 'flex', gap: 6, alignItems: 'center' }}>
                       {schema?.loading ? <><Loader2 size={11} className="spin" /> Reading input columns…</>
-                        : schema?.error ? <span style={{ color: '#fca5a5' }}>Upstream: {schema.error}</span>
+                        : schema?.error ? <span style={{ color: 'var(--danger)' }}>Upstream: {schema.error}</span>
                           : !edges.some(e => e.target === selected.id) && selectedSpec.inputs.length ? 'Connect an input to choose columns.' : null}
                     </div>
                   )}
@@ -479,8 +484,8 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates }: EditorProps) 
               )}
               {tab === 'log' && st && (
                 <div style={{ display: 'grid', gap: 8 }}>
-                  {st.logs.map((l, i) => <pre key={i} style={{ margin: 0, fontSize: 11, whiteSpace: 'pre-wrap', color: '#cbd5e1' }}>{l}</pre>)}
-                  {st.queries.map((q, i) => <pre key={`q${i}`} style={{ margin: 0, fontSize: 11, whiteSpace: 'pre-wrap', color: '#93c5fd', background: 'rgba(255,255,255,0.03)', padding: 8, borderRadius: 6 }}>{q}</pre>)}
+                  {st.logs.map((l, i) => <pre key={i} style={{ margin: 0, fontSize: 12, whiteSpace: 'pre-wrap', color: 'var(--text-2)' }}>{l}</pre>)}
+                  {st.queries.map((q, i) => <pre key={`q${i}`} style={{ margin: 0, fontSize: 12, whiteSpace: 'pre-wrap', color: 'var(--text)', background: 'var(--surface-2)', border: '1px solid var(--line)', padding: 8, borderRadius: 'var(--radius-control)' }}>{q}</pre>)}
                 </div>
               )}
             </div>

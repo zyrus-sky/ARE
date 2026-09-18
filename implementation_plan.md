@@ -522,3 +522,42 @@ sources and the scripted simulation flow. The Superset panel is shown only when 
 - **Social media:** fit a self-exciting (Hawkes) process or cascade model to post and reshare timestamps, then simulate interventions (for example "reshares −20%"), including agent-based spread on an inferred network.
 - **Satellite:** fit a per-region harmonic NDVI model to a STAC time series, then simulate drought or deforestation scenarios as rasters. A land-cover transition (CA-Markov) model is fitted from two classified maps and projected forward. This depends on the earth-observation pack (§13).
 - **Calibrate:** tune any simulation's parameters to match observed data (approximate Bayesian computation or Bayesian optimisation).
+
+## 15. Interface redesign (started 2026-10-04)
+
+**Why:** the interface showed the patterns critics list as signs of AI-generated UI. It used navy with Tailwind -400
+accents and violet tags, blur glass, a gradient primary button, emoji icons, and a centred greeting hero over identical
+cards. Its text was low-contrast and low-density. The research, the decisions and every value are in `docs/DESIGN.md`.
+
+**Plan (frontend only, `apps/desktop/src`):**
+1. **Foundation:**
+   - colour, type, shape and motion tokens for a light theme (default) and a dark theme in `index.css`;
+   - IBM Plex Sans, Serif and Mono instead of Plus Jakarta Sans and Inter;
+   - the shared style helpers (`data-sources/styles.ts`) rebuilt on the tokens;
+   - a codemod replacing the hard-coded colours (about 700 literals) with tokens;
+   - the theme follows the system, with a manual switch.
+2. **Shell:** a labelled, collapsible sidebar; page headers; a status bar (container engine, model backend, running
+   jobs, theme).
+3. **Screens:** Home as a workbench (Ask bar, recent work list, suggestions and templates as lists), Canvas (nodes,
+   palette, inspector), Packs, Library and Blocks, Data, dialogs.
+4. **Icons:** lucide glyphs instead of emoji for node families and packs; no sparkle icons.
+5. **Command palette** (Ctrl/⌘ K): pages, datasets, pipelines, templates, and Ask.
+6. **Charts:** the Okabe-Ito categorical palette and viridis for sequential scales.
+7. **React Bits:** only information-bearing components (an animated activity list, a job step indicator), restyled to
+   the tokens.
+
+**Checks:** typecheck and lint; a web-check of every page in both themes (text, console errors, screenshots); and
+contrast of the token pairs, already checked.
+
+**Status (2026-10-05):** steps 1–6 done, and step 7 for the activity list; the job step indicator is not done.
+- Every page uses `PageHeader`.
+- Every modal uses `ui/Dialog`.
+- Back buttons and emoji are gone, as is the globe's glow halo.
+- Two dead controls were removed: the grid assistant's "Run in Sandbox" and the plugin page's "Pull Model".
+- The profile no longer promises a Clerk/Supabase sync that doesn't exist.
+- A one-point line or area chart now draws as a bar.
+- `/api/plugins/list` reports the folder name as each plugin's `id`.
+- Typecheck is clean; lint has 0 errors.
+- web-check covered all 10 pages in light and dark: no failed requests. The console shows only library warnings (React
+  Flow on the hidden canvas, three.js texture parameters).
+- IBM Plex still loads from Google Fonts. Bundling it locally (`@fontsource`) needs an install.

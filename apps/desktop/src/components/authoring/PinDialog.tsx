@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import type { DashboardSpec } from '../../../../../packages/types/src/dataset';
 import { dashboards } from '../../lib/api';
 import { btn, errorBox, input } from '../data-sources/styles';
+import { Dialog } from '../ui/Dialog';
 
 interface Props {
   sheetId: string;
@@ -43,32 +44,25 @@ export function PinDialog({ sheetId, title, onDone, onClose }: Props) {
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-      onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={{ width: 380, background: '#0b0f19', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, padding: 16, color: '#fff' }}>
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
-          <div style={{ fontSize: 14, fontWeight: 800 }}>Pin “{title}” to a dashboard</div>
-          <button style={{ ...btn(), marginLeft: 'auto', padding: 4 }} onClick={onClose} aria-label="Close"><X size={13} /></button>
-        </div>
-        {!list && !error && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}><Loader2 size={12} className="spin" /> Loading dashboards…</div>}
-        <div style={{ display: 'grid', gap: 6 }}>
-          {list?.map(d => (
-            <label key={d.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, cursor: 'pointer' }}>
-              <input type="radio" checked={target === d.id} onChange={() => setTarget(d.id!)} /> {d.name}
-              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>{d.widgets.length} widgets</span>
-            </label>
-          ))}
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, cursor: 'pointer' }}>
-            <input type="radio" checked={target === 'new'} onChange={() => setTarget('new')} /> New dashboard
+    <Dialog title={`Pin “${title}” to a dashboard`} onClose={onClose} width={380}
+      footer={<>
+        <button style={btn()} onClick={onClose}>Cancel</button>
+        <button style={btn('primary', busy)} disabled={busy} onClick={pin}>{busy && <Loader2 size={12} className="spin" />} Pin</button>
+      </>}>
+      {!list && !error && <div style={{ fontSize: 12, color: 'var(--text-3)' }}><Loader2 size={12} className="spin" /> Loading dashboards…</div>}
+      <div style={{ display: 'grid', gap: 6 }}>
+        {list?.map(d => (
+          <label key={d.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, cursor: 'pointer' }}>
+            <input type="radio" checked={target === d.id} onChange={() => setTarget(d.id!)} /> {d.name}
+            <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{d.widgets.length} widgets</span>
           </label>
-          {target === 'new' && <input style={input} value={newName} onChange={e => setNewName(e.target.value)} placeholder="Dashboard name" />}
-        </div>
-        {error && <div style={{ ...errorBox, marginTop: 10 }}>{error}</div>}
-        <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'flex-end' }}>
-          <button style={btn()} onClick={onClose}>Cancel</button>
-          <button style={btn('primary', busy)} disabled={busy} onClick={pin}>{busy && <Loader2 size={12} className="spin" />} Pin</button>
-        </div>
+        ))}
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, cursor: 'pointer' }}>
+          <input type="radio" checked={target === 'new'} onChange={() => setTarget('new')} /> New dashboard
+        </label>
+        {target === 'new' && <input style={input} value={newName} onChange={e => setNewName(e.target.value)} placeholder="Dashboard name" />}
       </div>
-    </div>
+      {error && <div style={{ ...errorBox, marginTop: 10 }}>{error}</div>}
+    </Dialog>
   );
 }

@@ -16,7 +16,7 @@ interface Props {
   onOpenSheet?: (sheetId: string) => void;
 }
 
-const iconBtn: React.CSSProperties = { display: 'inline-flex', padding: 4, borderRadius: 5, border: 'none', background: 'transparent', color: 'rgba(255,255,255,0.55)', cursor: 'pointer' };
+const iconBtn: React.CSSProperties = { display: 'inline-flex', padding: 4, borderRadius: 'var(--radius-control)', border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer' };
 
 export function WidgetCard({ widget, sheet, filters, refreshKey, editing, onChange, onRemove, onMove, onOpenSheet }: Props) {
   const [result, setResult] = useState<SheetResult | null>(null);
@@ -51,32 +51,32 @@ export function WidgetCard({ widget, sheet, filters, refreshKey, editing, onChan
   const title = widget.title || sheet?.name || (widget.kind === 'text' ? 'Note' : 'Sheet');
   return (
     <div className="dash-widget" style={{ gridColumn: `${widget.x + 1} / span ${widget.w}`, gridRow: `${widget.y + 1} / span ${widget.h}`, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0,
-      background: 'rgba(255,255,255,0.025)', border: `1px solid ${editing ? 'rgba(56,189,248,0.35)' : 'rgba(255,255,255,0.07)'}`, borderRadius: 10, overflow: 'hidden' }}>
+      background: 'var(--surface)', border: `1px solid ${editing ? 'color-mix(in srgb, var(--accent) 40%, transparent)' : 'var(--line)'}`, borderRadius: 'var(--radius-panel)', overflow: 'hidden' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 8px 4px 12px' }}>
         {editing ? (
           <input value={widget.title ?? ''} placeholder={title} onChange={e => onChange({ ...widget, title: e.target.value })}
-            style={{ flex: 1, minWidth: 0, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 5, color: '#fff', fontSize: 12, padding: '3px 6px' }} />
+            style={{ flex: 1, minWidth: 0, background: 'var(--surface-2)', border: '1px solid var(--line-strong)', borderRadius: 'var(--radius-control)', color: 'var(--text)', fontSize: 12, padding: '3px 6px' }} />
         ) : (
-          <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 700, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
+          <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
         )}
-        {loading && <Loader2 size={12} className="spin" color="rgba(255,255,255,0.5)" />}
+        {loading && <Loader2 size={12} className="spin" color="var(--text-3)" />}
         {editing ? (
           <span className="no-print" style={{ display: 'flex' }}>
-            <button style={iconBtn} title="Move left" disabled={widget.x === 0} onClick={() => onChange({ ...widget, x: Math.max(0, widget.x - 1) })}><ArrowLeft size={12} /></button>
-            <button style={iconBtn} title="Move right" disabled={widget.x + widget.w >= 12} onClick={() => onChange({ ...widget, x: Math.min(12 - widget.w, widget.x + 1) })}><ArrowRight size={12} /></button>
-            <button style={iconBtn} title="Move up" onClick={() => onMove('up')}><ArrowUp size={12} /></button>
-            <button style={iconBtn} title="Move down" onClick={() => onMove('down')}><ArrowDown size={12} /></button>
-            <button style={iconBtn} title="Narrower" disabled={widget.w <= 2} onClick={() => onChange({ ...widget, w: widget.w - 1 })}><Minimize2 size={12} /></button>
-            <button style={iconBtn} title="Wider" disabled={widget.x + widget.w >= 12} onClick={() => onChange({ ...widget, w: widget.w + 1 })}><Maximize2 size={12} /></button>
-            <button style={iconBtn} title="Shorter" disabled={widget.h <= 2} onClick={() => onChange({ ...widget, h: widget.h - 1 })}>−</button>
-            <button style={iconBtn} title="Taller" disabled={widget.h >= 12} onClick={() => onChange({ ...widget, h: widget.h + 1 })}>+</button>
-            <button style={{ ...iconBtn, color: '#f87171' }} title="Remove from dashboard" onClick={onRemove}><X size={13} /></button>
+            <button style={iconBtn} title="Move left" aria-label="Move left" disabled={widget.x === 0} onClick={() => onChange({ ...widget, x: Math.max(0, widget.x - 1) })}><ArrowLeft size={12} /></button>
+            <button style={iconBtn} title="Move right" aria-label="Move right" disabled={widget.x + widget.w >= 12} onClick={() => onChange({ ...widget, x: Math.min(12 - widget.w, widget.x + 1) })}><ArrowRight size={12} /></button>
+            <button style={iconBtn} title="Move up" aria-label="Move up" onClick={() => onMove('up')}><ArrowUp size={12} /></button>
+            <button style={iconBtn} title="Move down" aria-label="Move down" onClick={() => onMove('down')}><ArrowDown size={12} /></button>
+            <button style={iconBtn} title="Narrower" aria-label="Narrower" disabled={widget.w <= 2} onClick={() => onChange({ ...widget, w: widget.w - 1 })}><Minimize2 size={12} /></button>
+            <button style={iconBtn} title="Wider" aria-label="Wider" disabled={widget.x + widget.w >= 12} onClick={() => onChange({ ...widget, w: widget.w + 1 })}><Maximize2 size={12} /></button>
+            <button style={iconBtn} title="Shorter" aria-label="Shorter" disabled={widget.h <= 2} onClick={() => onChange({ ...widget, h: widget.h - 1 })}>−</button>
+            <button style={iconBtn} title="Taller" aria-label="Taller" disabled={widget.h >= 12} onClick={() => onChange({ ...widget, h: widget.h + 1 })}>+</button>
+            <button style={{ ...iconBtn, color: 'var(--danger)' }} title="Remove from dashboard" aria-label="Remove from dashboard" onClick={onRemove}><X size={13} /></button>
           </span>
         ) : (
           <span className="no-print" style={{ display: 'flex' }}>
-            {widget.kind === 'sheet' && <button style={iconBtn} title="Refresh" onClick={load}><RefreshCw size={12} /></button>}
-            {widget.kind === 'sheet' && <button style={iconBtn} title="Download data (CSV)" disabled={!result} onClick={exportCsv}><Download size={12} /></button>}
-            {widget.kind === 'sheet' && widget.sheet_id && onOpenSheet && <button style={iconBtn} title="Edit in Authoring" onClick={() => onOpenSheet(widget.sheet_id!)}><ExternalLink size={12} /></button>}
+            {widget.kind === 'sheet' && <button style={iconBtn} title="Refresh" aria-label="Refresh" onClick={load}><RefreshCw size={12} /></button>}
+            {widget.kind === 'sheet' && <button style={iconBtn} title="Download data (CSV)" aria-label="Download data (CSV)" disabled={!result} onClick={exportCsv}><Download size={12} /></button>}
+            {widget.kind === 'sheet' && widget.sheet_id && onOpenSheet && <button style={iconBtn} title="Edit in Authoring" aria-label="Edit in Authoring" onClick={() => onOpenSheet(widget.sheet_id!)}><ExternalLink size={12} /></button>}
           </span>
         )}
       </div>
@@ -84,10 +84,10 @@ export function WidgetCard({ widget, sheet, filters, refreshKey, editing, onChan
         {widget.kind === 'text' ? (
           editing ? (
             <textarea value={widget.text ?? ''} onChange={e => onChange({ ...widget, text: e.target.value })} placeholder="# Heading, - bullet, **bold**"
-              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 6, color: '#fff', fontSize: 12, padding: 8 }} />
+              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--radius-control)', color: 'var(--text)', fontSize: 12, padding: 8 }} />
           ) : <TextBlock text={widget.text ?? ''} />
         ) : error ? (
-          <div style={{ fontSize: 12, color: '#fca5a5', padding: 8 }}>{error}</div>
+          <div style={{ fontSize: 12, color: 'var(--danger)', padding: 8 }}>{error}</div>
         ) : result ? (
           <ChartView sheet={result} palette={sheet?.palette} compact />
         ) : null}
@@ -101,11 +101,11 @@ function TextBlock({ text }: { text: string }) {
   const inline = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith('**') && part.endsWith('**') ? <b key={i}>{part.slice(2, -2)}</b> : <span key={i}>{part}</span>);
   return (
-    <div style={{ height: '100%', overflow: 'auto', fontSize: 12.5, color: 'rgba(255,255,255,0.85)', lineHeight: 1.55, padding: '2px 4px' }}>
+    <div style={{ height: '100%', overflow: 'auto', fontSize: 12.5, color: 'var(--text)', lineHeight: 1.55, padding: '2px 4px' }}>
       {text.split('\n').map((line, i) => {
-        if (line.startsWith('### ')) return <div key={i} style={{ fontWeight: 700, fontSize: 13, marginTop: 4 }}>{inline(line.slice(4))}</div>;
-        if (line.startsWith('## ')) return <div key={i} style={{ fontWeight: 800, fontSize: 14, marginTop: 4 }}>{inline(line.slice(3))}</div>;
-        if (line.startsWith('# ')) return <div key={i} style={{ fontWeight: 800, fontSize: 16, marginTop: 4 }}>{inline(line.slice(2))}</div>;
+        if (line.startsWith('### ')) return <div key={i} style={{ fontWeight: 600, fontSize: 13, marginTop: 4 }}>{inline(line.slice(4))}</div>;
+        if (line.startsWith('## ')) return <div key={i} className="serif" style={{ fontWeight: 600, fontSize: 14.5, marginTop: 4 }}>{inline(line.slice(3))}</div>;
+        if (line.startsWith('# ')) return <div key={i} className="serif" style={{ fontWeight: 600, fontSize: 17, marginTop: 4 }}>{inline(line.slice(2))}</div>;
         if (/^[-*] /.test(line)) return <div key={i} style={{ paddingLeft: 12 }}>• {inline(line.slice(2))}</div>;
         return line.trim() ? <div key={i}>{inline(line)}</div> : <div key={i} style={{ height: 6 }} />;
       })}

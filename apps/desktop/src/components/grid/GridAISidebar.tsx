@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { CornerDownLeft, Loader2, X } from 'lucide-react';
 import type { FormulaGenResponse } from '../../types/pipeline';
 import './GridAISidebar.css';
 
@@ -15,8 +16,8 @@ interface GridAISidebarProps {
  *   1. User types a plain-English instruction (e.g. "sum Revenue where Region = North")
  *   2. POST /api/agent/formula_gen → {formula, transform_code, explanation, requires_sandbox}
  *   3. Preview card shows formula or code + explanation
- *   4a. "Apply Formula" — injects formula into active Univer cell (client-side, no sandbox)
- *   4b. "Run in Sandbox" — shown only when requires_sandbox=true; routes through diff gate
+ *   4a. "Apply to cell" — injects formula into active Univer cell (client-side, no sandbox)
+ *   4b. requires_sandbox=true: the change needs code, not a formula; the panel shows the code and points to the Canvas
  *
  * Pillar C — Smart Data Grid
  */
@@ -61,18 +62,15 @@ export function GridAISidebar({ schema, selectedRange, onApplyFormula }: GridAIS
   return (
     <aside className="grid-ai-sidebar">
       {/* Header */}
-      <div className="gas-header">
-        <span className="gas-icon">🤖</span>
-        <div>
-          <div className="gas-title">AI Formula Assistant</div>
-          <div className="gas-subtitle">Powered by ARE Orchestrator</div>
-        </div>
+      <div>
+        <div className="gas-title">Formula help</div>
+        <div className="gas-subtitle">Describe a calculation; the model writes the spreadsheet formula for the selected cell{selectedRange ? ` (${selectedRange})` : ''}.</div>
       </div>
 
       {/* Schema quick view */}
       {schema.length > 0 && (
-        <div className="gas-schema">
-          <div className="gas-section-label">COLUMNS</div>
+        <div>
+          <div className="gas-section-label">Columns</div>
           <div className="gas-schema-list">
             {schema.map(c => (
               <span key={c.name} className="gas-schema-tag">
@@ -85,8 +83,8 @@ export function GridAISidebar({ schema, selectedRange, onApplyFormula }: GridAIS
       )}
 
       {/* Instruction input */}
-      <div className="gas-input-area">
-        <div className="gas-section-label">INSTRUCTION</div>
+      <div>
+        <label className="gas-section-label" htmlFor="grid-ai-instruction" style={{ display: 'block' }}>Instruction</label>
         <input
           ref={inputRef}
           id="grid-ai-instruction"
@@ -98,11 +96,11 @@ export function GridAISidebar({ schema, selectedRange, onApplyFormula }: GridAIS
         />
         <button
           id="grid-ai-submit"
-          className={`gas-submit ${isLoading ? 'gas-submit--loading' : ''}`}
+          className="gas-submit"
           onClick={handleSubmit}
           disabled={isLoading || !instruction.trim()}
         >
-          {isLoading ? '⏳ Generating…' : '✨ Generate'}
+          {isLoading && <Loader2 size={13} className="spin" />} {isLoading ? 'Writing…' : 'Write formula'}
         </button>
       </div>
 
@@ -110,7 +108,7 @@ export function GridAISidebar({ schema, selectedRange, onApplyFormula }: GridAIS
       {result && (
         <div className={`gas-result ${result.error ? 'gas-result--error' : ''}`}>
           <div className="gas-section-label">
-            {result.formula ? 'FORMULA PREVIEW' : result.transform_code ? 'CODE PREVIEW' : 'RESULT'}
+            {result.formula ? 'Formula' : result.transform_code ? 'Code' : 'Result'}
           </div>
 
           {result.formula && (
@@ -123,24 +121,19 @@ export function GridAISidebar({ schema, selectedRange, onApplyFormula }: GridAIS
             <div className="gas-error-msg">{result.error}</div>
           )}
 
-          <div className="gas-explanation">💡 {result.explanation}</div>
+          <div className="gas-explanation">{result.explanation}</div>
+          {result.requires_sandbox && result.transform_code && (
+            <div className="gas-note">A cell formula cannot do this. Run the code as a Python step on the Canvas, where it runs in the sandbox.</div>
+          )}
 
           <div className="gas-actions">
             {result.formula && (
               <button id="grid-ai-apply" className="gas-btn gas-btn--apply" onClick={handleApply}>
-                ↩ Apply to Cell
+                <CornerDownLeft size={13} /> Apply to cell
               </button>
             )}
-            {result.requires_sandbox && result.transform_code && (
-              <button id="grid-ai-sandbox" className="gas-btn gas-btn--sandbox">
-                🔬 Run in Sandbox
-              </button>
-            )}
-            <button
-              className="gas-btn gas-btn--dismiss"
-              onClick={() => setResult(null)}
-            >
-              ✕
+            <button className="gas-btn" onClick={() => setResult(null)}>
+              <X size={13} /> Dismiss
             </button>
           </div>
         </div>
@@ -149,7 +142,7 @@ export function GridAISidebar({ schema, selectedRange, onApplyFormula }: GridAIS
       {/* History */}
       {history.length > 0 && (
         <div className="gas-history">
-          <div className="gas-section-label">HISTORY</div>
+          <div className="gas-section-label">Earlier</div>
           {history.map((h, i) => (
             <button
               key={i}

@@ -7,8 +7,8 @@ import type { ParamSpec } from './flowApi';
 const OPS = [['eq', '='], ['ne', '≠'], ['lt', '<'], ['le', '≤'], ['gt', '>'], ['ge', '≥'], ['contains', 'contains'], ['in', 'in list'],
   ['not_in', 'not in list'], ['is_null', 'is empty'], ['not_null', 'is not empty']] as const;
 const AGG_FNS = ['count', 'count_distinct', 'sum', 'avg', 'min', 'max', 'median', 'stddev', 'first', 'last', 'list'];
-const small: React.CSSProperties = { ...input, padding: '4px 6px', fontSize: 11.5 };
-const iconBtn: React.CSSProperties = { display: 'inline-flex', padding: 3, border: 'none', background: 'transparent', color: 'rgba(255,255,255,0.5)', cursor: 'pointer' };
+const small: React.CSSProperties = { ...input, padding: '4px 6px', fontSize: 12 };
+const iconBtn: React.CSSProperties = { display: 'inline-flex', padding: 3, border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer' };
 
 interface Props {
   spec: ParamSpec;
@@ -35,9 +35,9 @@ function JsonField({ value, onChange }: { value: unknown; onChange: (v: unknown)
   useEffect(() => { setText(JSON.stringify(value ?? null, null, 1)); }, [value]);
   return (
     <>
-      <textarea style={{ ...input, minHeight: 110, fontFamily: 'ui-monospace, monospace', fontSize: 11.5 }} value={text}
+      <textarea style={{ ...input, height: 'auto', padding: '6px 8px', resize: 'vertical', minHeight: 110, fontFamily: '"IBM Plex Mono", Consolas, monospace', fontSize: 12 }} value={text}
         onChange={e => { setText(e.target.value); try { const v = JSON.parse(e.target.value); setError(null); onChange(v); } catch (err) { setError((err as Error).message); } }} />
-      {error && <div style={{ fontSize: 11, color: '#fca5a5', marginTop: 3 }}>Invalid JSON: {error}</div>}
+      {error && <div style={{ fontSize: 12, color: 'var(--danger)', marginTop: 3 }}>Invalid JSON: {error}</div>}
     </>
   );
 }
@@ -65,7 +65,7 @@ export function ParamField({ spec, value, columns, datasets, onChange }: Props) 
     case 'text':
     case 'code':
     case 'expression':
-      body = <textarea style={{ ...input, minHeight: spec.type === 'text' ? 70 : 56, fontFamily: spec.type === 'text' ? undefined : 'ui-monospace, monospace', fontSize: 12 }}
+      body = <textarea style={{ ...input, height: 'auto', padding: '6px 8px', resize: 'vertical', minHeight: spec.type === 'text' ? 70 : 56, fontFamily: spec.type === 'text' ? undefined : '"IBM Plex Mono", Consolas, monospace', fontSize: 12 }}
         value={String(v ?? '')} onChange={e => onChange(e.target.value)} spellCheck={spec.type === 'text'} />;
       break;
     case 'dataset':
@@ -84,13 +84,13 @@ export function ParamField({ spec, value, columns, datasets, onChange }: Props) 
       body = !columns ? (
         <input style={input} value={sel.join(', ')} onChange={e => onChange(e.target.value.split(',').map(s => s.trim()).filter(Boolean))} placeholder="comma-separated (run upstream to list columns)" />
       ) : (
-        <div style={{ maxHeight: 150, overflowY: 'auto', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 6, padding: 4 }}>
-          {sel.filter(s => !columns.some(c => c.name === s)).map(s => <div key={s} style={{ fontSize: 11, color: '#fca5a5', padding: '2px 4px' }}>{s} (missing)</div>)}
+        <div style={{ maxHeight: 150, overflowY: 'auto', border: '1px solid var(--line)', borderRadius: 'var(--radius-control)', padding: 4 }}>
+          {sel.filter(s => !columns.some(c => c.name === s)).map(s => <div key={s} style={{ fontSize: 12, color: 'var(--danger)', padding: '2px 4px' }}>{s} (missing)</div>)}
           {columns.map(c => (
-            <label key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, padding: '2px 4px', cursor: 'pointer' }}>
+            <label key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '2px 4px', cursor: 'pointer' }}>
               <input type="checkbox" checked={sel.includes(c.name)}
                 onChange={() => onChange(sel.includes(c.name) ? sel.filter(x => x !== c.name) : [...sel, c.name])} />
-              <span style={{ flex: 1 }}>{c.name}</span><span style={{ color: 'rgba(255,255,255,0.35)', fontSize: 10 }}>{c.type.toLowerCase()}</span>
+              <span style={{ flex: 1 }}>{c.name}</span><span style={{ color: 'var(--text-3)', fontSize: 11 }}>{c.type.toLowerCase()}</span>
             </label>
           ))}
         </div>
@@ -183,5 +183,5 @@ export function ParamField({ spec, value, columns, datasets, onChange }: Props) 
 }
 
 function Help({ text }: { text: string }) {
-  return <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.4)', marginTop: 3, lineHeight: 1.4 }}>{text}</div>;
+  return <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 3, lineHeight: 1.4 }}>{text}</div>;
 }

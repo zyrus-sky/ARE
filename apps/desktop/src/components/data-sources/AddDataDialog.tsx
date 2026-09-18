@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
-import { Database, FileUp, FolderOpen, Globe2, Link2, Loader2, Upload, X } from 'lucide-react';
+import { FileUp, Globe2, Loader2 } from 'lucide-react';
 import type { DatasetInfo } from '../../../../../packages/types/src/dataset';
 import { datasets as api, type ImportRequest } from '../../lib/api';
-import { ACCENT, BORDER, MUTED, btn, errorBox, input, label } from './styles';
+import { Dialog } from '../ui/Dialog';
+import { Segmented } from '../ui/Segmented';
+import { ACCENT, MUTED, btn, errorBox, input, label } from './styles';
 
 type Tab = 'upload' | 'local' | 'url' | 'database';
 const ACCEPT = '.csv,.tsv,.tab,.txt,.xlsx,.xlsm,.parquet,.pq,.json,.jsonl,.ndjson,.geojson';
@@ -100,26 +102,19 @@ export function AddDataDialog({ onClose, onImported }: Props) {
     return run(() => api.importSource(req));
   };
 
-  const TABS: { id: Tab; label: string; icon: typeof Upload }[] = [
-    { id: 'upload', label: 'Upload', icon: Upload }, { id: 'local', label: 'Local file / folder', icon: FolderOpen },
-    { id: 'url', label: 'URL', icon: Link2 }, { id: 'database', label: 'Database', icon: Database },
-  ];
+  const TABS: [Tab, string][] = [['upload', 'Upload'], ['local', 'Local file or folder'], ['url', 'URL'], ['database', 'Database']];
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-      onMouseDown={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
-      <div style={{ width: 560, maxWidth: '92vw', maxHeight: '88vh', overflow: 'auto', background: '#0b0f19', border: `1px solid ${BORDER}`, borderRadius: 12, padding: 20, color: '#fff' }}>
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 14 }}>
-          <div style={{ fontSize: 15, fontWeight: 800 }}>Add data</div>
-          <button onClick={onClose} disabled={busy} style={{ ...btn(), marginLeft: 'auto', padding: 5 }} aria-label="Close"><X size={14} /></button>
-        </div>
-        <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
-          {TABS.map(t => (
-            <button key={t.id} onClick={() => { setTab(t.id); setError(null); }}
-              style={{ ...btn(), ...(tab === t.id ? { background: `${ACCENT}22`, color: ACCENT, border: `1px solid ${ACCENT}66` } : {}) }}>
-              <t.icon size={13} /> {t.label}
-            </button>
-          ))}
+    <Dialog title="Add data" onClose={onClose} busy={busy} width={580}
+      footer={<>
+        {progress !== null && <span className="num" style={{ fontSize: 12, color: MUTED, marginRight: 'auto' }}>Uploading {Math.round(progress * 100)}%</span>}
+        <button onClick={onClose} disabled={busy} style={btn()}>Cancel</button>
+        <button onClick={submit} disabled={busy} style={btn('primary', busy)}>
+          {busy && <Loader2 size={13} className="spin" />} Import
+        </button>
+      </>}>
+        <div style={{ marginBottom: 16 }}>
+          <Segmented label="Source" value={tab} options={TABS} onChange={t => { setTab(t); setError(null); }} />
         </div>
 
         {tab === 'upload' && (
@@ -128,10 +123,11 @@ export function AddDataDialog({ onClose, onImported }: Props) {
             onDragLeave={() => setDragOver(false)}
             onDrop={e => { e.preventDefault(); setDragOver(false); setFiles(Array.from(e.dataTransfer.files)); }}
             onClick={() => fileRef.current?.click()}
-            style={{ border: `1.5px dashed ${dragOver ? ACCENT : 'rgba(255,255,255,0.15)'}`, borderRadius: 10, padding: 24, textAlign: 'center', cursor: 'pointer', background: dragOver ? `${ACCENT}0f` : 'transparent' }}>
-            <FileUp size={26} color={ACCENT} />
+            role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileRef.current?.click(); } }}
+            style={{ border: `1px dashed ${dragOver ? ACCENT : 'var(--line-control)'}`, borderRadius: 'var(--radius-panel)', padding: 24, textAlign: 'center', cursor: 'pointer', background: dragOver ? 'var(--accent-soft)' : 'var(--surface-2)' }}>
+            <FileUp size={22} color="var(--text-3)" strokeWidth={1.75} style={{ margin: "0 auto" }} />
             <div style={{ fontSize: 13, marginTop: 8 }}>{files.length ? files.map(f => f.name).join(', ') : 'Drop files here or click to choose'}</div>
-            <div style={{ fontSize: 11, color: MUTED, marginTop: 4 }}>CSV, TSV, Excel, Parquet, JSON, JSONL, GeoJSON — several at once</div>
+            <div style={{ fontSize: 12, color: MUTED, marginTop: 4 }}>CSV, TSV, Excel, Parquet, JSON, JSONL, GeoJSON — several at once</div>
             <input ref={fileRef} type="file" multiple accept={ACCEPT} style={{ display: 'none' }} onChange={e => setFiles(Array.from(e.target.files ?? []))} />
           </div>
         )}
@@ -157,7 +153,7 @@ export function AddDataDialog({ onClose, onImported }: Props) {
                 </select>
               </div>
             )}
-            <div style={{ fontSize: 11, color: MUTED }}>The file is copied into ARE's store; <b>Refresh</b> re-reads it from this path later.</div>
+            <div style={{ fontSize: 12, color: MUTED }}>The file is copied into ARE's store; <b>Refresh</b> re-reads it from this path later.</div>
           </div>
         )}
 
@@ -165,7 +161,7 @@ export function AddDataDialog({ onClose, onImported }: Props) {
           <div>
             <span style={label}>URL of a CSV, Excel, Parquet, JSON or GeoJSON file</span>
             <input style={input} value={url} onChange={e => setUrl(e.target.value)} placeholder="https://example.org/data.csv" />
-            <div style={{ fontSize: 11, color: MUTED, marginTop: 6, display: 'flex', gap: 5, alignItems: 'center' }}><Globe2 size={11} /> Downloaded once; Refresh downloads it again.</div>
+            <div style={{ fontSize: 12, color: MUTED, marginTop: 6, display: 'flex', gap: 5, alignItems: 'center' }}><Globe2 size={11} /> Downloaded once; Refresh downloads it again.</div>
           </div>
         )}
 
@@ -182,7 +178,7 @@ export function AddDataDialog({ onClose, onImported }: Props) {
               <input type="checkbox" checked={useQuery} onChange={e => setUseQuery(e.target.checked)} /> Import the result of a SELECT query instead
             </label>
             {useQuery ? (
-              <textarea style={{ ...input, minHeight: 80, fontFamily: 'monospace' }} value={sql} onChange={e => setSql(e.target.value)} placeholder="SELECT * FROM orders WHERE year = 2024" />
+              <textarea style={{ ...input, minHeight: 80, fontFamily: '"IBM Plex Mono", Consolas, monospace', fontSize: 12.5, height: 'auto', padding: '6px 8px', resize: 'vertical' }} value={sql} onChange={e => setSql(e.target.value)} placeholder="SELECT * FROM orders WHERE year = 2024" />
             ) : tables.length > 0 && (
               <div>
                 <span style={label}>Table</span>
@@ -191,7 +187,7 @@ export function AddDataDialog({ onClose, onImported }: Props) {
                 </select>
               </div>
             )}
-            <div style={{ fontSize: 11, color: MUTED }}>Databases are opened read-only. Passwords are not stored: refreshing asks for the connection again.</div>
+            <div style={{ fontSize: 12, color: MUTED }}>Databases are opened read-only. Passwords are not stored: refreshing asks for the connection again.</div>
           </div>
         )}
 
@@ -208,18 +204,10 @@ export function AddDataDialog({ onClose, onImported }: Props) {
 
         {error && <div style={{ ...errorBox, marginTop: 12 }}>{error}</div>}
         {warnings.length > 0 && (
-          <div style={{ ...errorBox, marginTop: 12, color: '#fcd34d', border: '1px solid rgba(252,211,77,0.3)', background: 'rgba(252,211,77,0.06)' }}>
+          <div style={{ ...errorBox, marginTop: 12, color: 'var(--warning)', border: '1px solid color-mix(in srgb, var(--warning) 40%, transparent)', background: 'var(--warning-soft)' }}>
             Some items were skipped:<ul style={{ margin: '4px 0 0 16px', padding: 0 }}>{warnings.map(w => <li key={w}>{w}</li>)}</ul>
           </div>
         )}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 16 }}>
-          {progress !== null && <span style={{ fontSize: 11, color: MUTED }}>Uploading {Math.round(progress * 100)}%</span>}
-          <button onClick={onClose} disabled={busy} style={{ ...btn(), marginLeft: 'auto' }}>Cancel</button>
-          <button onClick={submit} disabled={busy} style={btn('primary', busy)}>
-            {busy && <Loader2 size={13} className="spin" />} Import
-          </button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

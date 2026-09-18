@@ -5,11 +5,12 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { ArrowLeft, BarChart3, ChevronLeft, ChevronRight, Globe, Grid3x3, Loader2, Pin, Plus, X } from 'lucide-react';
+import { BarChart3, ChevronLeft, ChevronRight, Grid3x3, Loader2, Pin, Plus, X } from 'lucide-react';
 import type { DatasetInfo, QueryResult, SheetSpec } from '../../../../../packages/types/src/dataset';
 import { datasets as datasetsApi, queries, sheets as sheetsApi } from '../../lib/api';
 import { useDatasetStore } from '../../stores/DatasetStore';
 import { AddDataDialog } from '../data-sources/AddDataDialog';
+import { PageHeader } from '../shell/PageHeader';
 import { PinDialog } from '../authoring/PinDialog';
 import { PALETTES, formatNumber } from '../viz/ChartView';
 import { BORDER, MUTED, btn, errorBox, input } from '../data-sources/styles';
@@ -37,7 +38,8 @@ interface GlobeVisualizationProps {
 }
 
 const LIMITS = [1000, 5000, 20000];
-const COLD = new THREE.Color('#38bdf8'), HOT = new THREE.Color('#f43f5e');
+// three.js needs literal colours: Okabe-Ito sky blue (low) to vermilion (high), readable on the night globe
+const COLD = new THREE.Color('#56B4E9'), HOT = new THREE.Color('#D55E00');
 const GLOBE_RADIUS = 75;
 
 function latLonToVec3(lat: number, lon: number, r: number): THREE.Vector3 {
@@ -71,7 +73,7 @@ function toPoints(rows: Record<string, unknown>[], lat: string, lon: string, hei
   });
 }
 
-export function GlobeVisualization({ onOpenAuthoring, onBackHome, onPinToDashboard, onOpenInGrid, initialDatasetId, externalPoints, externalLabel, onExternalPointsConsumed }: GlobeVisualizationProps) {
+export function GlobeVisualization({ onOpenAuthoring, onPinToDashboard, onOpenInGrid, initialDatasetId, externalPoints, externalLabel, onExternalPointsConsumed }: GlobeVisualizationProps) {
   const { datasets, loaded, refresh, upsert } = useDatasetStore();
   const geoSets = useMemo(() => datasets.filter(d => d.geo), [datasets]);
   const [datasetId, setDatasetId] = useState<string>(initialDatasetId ?? '');
@@ -175,8 +177,8 @@ export function GlobeVisualization({ onOpenAuthoring, onBackHome, onPinToDashboa
       const c = document.createElement('canvas');
       c.width = 1024; c.height = 512;
       const cx = c.getContext('2d')!;
-      cx.fillStyle = '#07090e'; cx.fillRect(0, 0, 1024, 512);
-      cx.strokeStyle = 'rgba(56,189,248,0.08)'; cx.lineWidth = 0.6;
+      cx.fillStyle = 'var(--bg)'; cx.fillRect(0, 0, 1024, 512);
+      cx.strokeStyle = 'var(--accent)'; cx.lineWidth = 0.6;
       for (let lat = -90; lat <= 90; lat += 15) { const y = ((90 - lat) / 180) * 512; cx.beginPath(); cx.moveTo(0, y); cx.lineTo(1024, y); cx.stroke(); }
       for (let lon = -180; lon <= 180; lon += 20) { const x = ((lon + 180) / 360) * 1024; cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, 512); cx.stroke(); }
       return new THREE.CanvasTexture(c);
@@ -192,7 +194,6 @@ export function GlobeVisualization({ onOpenAuthoring, onBackHome, onPinToDashboa
     loader.load(`${CDN}/earth-blue-marble.jpg`, earth => {
       loader.load(`${CDN}/earth-topology.png`, bump => loader.load(`${CDN}/earth-water.png`, spec => buildEarth(earth, bump, spec), undefined, () => buildEarth(earth, bump)), undefined, () => buildEarth(earth));
     });
-    globeGroup.add(new THREE.Mesh(new THREE.SphereGeometry(GLOBE_RADIUS * 1.025, 32, 32), new THREE.MeshBasicMaterial({ color: '#1a3f6b', transparent: true, opacity: 0.15, side: THREE.BackSide })));
     scene.add(new THREE.AmbientLight(0xffffff, 0.45));
     const sun = new THREE.DirectionalLight(0xfff4e0, 1.4);
     sun.position.set(300, 200, 300);
@@ -280,96 +281,96 @@ export function GlobeVisualization({ onOpenAuthoring, onBackHome, onPinToDashboa
   const fieldOptions = (role?: 'measure') => (info?.columns ?? []).filter(c => (!role || c.role === role) && c.name !== info?.geo?.lat && c.name !== info?.geo?.lon);
 
   return (
-    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: '#04060c', color: '#fff', overflow: 'hidden' }}>
-      <div style={{ padding: '10px 16px', borderBottom: `1px solid ${BORDER}`, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <button onClick={onBackHome} style={{ ...btn(), padding: 5 }} aria-label="Back"><ArrowLeft size={14} /></button>
-        <Globe size={16} color="#34d399" />
-        <div style={{ fontSize: 14, fontWeight: 800 }}>Globe</div>
-        <select style={{ ...input, width: 240 }} value={external ? '__external' : datasetId} onChange={e => { setExternal(null); setDatasetId(e.target.value); }}>
-          {external && <option value="__external">{external.label} (from canvas)</option>}
-          {!geoSets.length && <option value="">No dataset with coordinates</option>}
-          {geoSets.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-        {!external && info && (
-          <>
-            <label style={{ fontSize: 11, color: MUTED }}>Height
-              <select style={{ ...input, width: 140, marginLeft: 4 }} value={heightField} onChange={e => setHeightField(e.target.value)}>
-                <option value="">(same for all)</option>
-                {fieldOptions('measure').map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
-              </select>
-            </label>
-            <label style={{ fontSize: 11, color: MUTED }}>Colour
-              <select style={{ ...input, width: 140, marginLeft: 4 }} value={colorField} onChange={e => setColorField(e.target.value)}>
-                <option value="">(single colour)</option>
-                {fieldOptions().map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
-              </select>
-            </label>
-            <label style={{ fontSize: 11, color: MUTED }}>Label
-              <select style={{ ...input, width: 130, marginLeft: 4 }} value={labelField} onChange={e => setLabelField(e.target.value)}>
-                <option value="">(coordinates)</option>
-                {fieldOptions().map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
-              </select>
-            </label>
-            <select style={{ ...input, width: 110 }} value={limit} onChange={e => setLimit(Number(e.target.value))} title="Maximum points">
-              {LIMITS.map(l => <option key={l} value={l}>max {l.toLocaleString()}</option>)}
-            </select>
-          </>
-        )}
-        <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
-          {status && <span style={{ fontSize: 11, color: '#34d399' }}>{status}</span>}
+    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg)', color: 'var(--text)', overflow: 'hidden' }}>
+      <PageHeader title="Globe"
+        context={external ? `${external.label} (from the canvas)` : info ? `${info.name} · ${points.length.toLocaleString()} points` : 'Datasets with latitude and longitude columns'}
+        actions={<>
+          {status && <span style={{ fontSize: 12.5, color: 'var(--success)' }}>{status}</span>}
           {loading && <Loader2 size={14} className="spin" />}
           <button style={btn()} onClick={() => setAdding(true)} title="Import a file with latitude/longitude columns"><Plus size={13} /> Add data</button>
           {!external && info && <button style={btn()} onClick={pin}><Pin size={13} /> Pin to dashboard</button>}
           {!external && info && onOpenInGrid && <button style={btn()} onClick={() => onOpenInGrid(info.id, info.name)}><Grid3x3 size={13} /> Grid</button>}
           <button style={btn()} onClick={onOpenAuthoring}><BarChart3 size={13} /> Authoring</button>
-          <button style={{ ...btn(), padding: 5 }} onClick={() => setSidebarOpen(o => !o)} aria-label="Toggle list">{sidebarOpen ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}</button>
-        </span>
-      </div>
+          <button style={{ ...btn(), width: 28, padding: 0 }} onClick={() => setSidebarOpen(o => !o)} aria-label={sidebarOpen ? 'Hide the point list' : 'Show the point list'} title={sidebarOpen ? 'Hide the point list' : 'Show the point list'}>{sidebarOpen ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}</button>
+        </>}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '0 20px 10px' }}>
+          <select aria-label="Dataset" style={{ ...input, width: 240 }} value={external ? '__external' : datasetId} onChange={e => { setExternal(null); setDatasetId(e.target.value); }}>
+            {external && <option value="__external">{external.label} (from canvas)</option>}
+            {!geoSets.length && <option value="">No dataset with coordinates</option>}
+            {geoSets.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+          {!external && info && (
+            <>
+              <label style={{ fontSize: 12.5, color: 'var(--text-2)', display: 'flex', alignItems: 'center' }}>Height
+                <select style={{ ...input, width: 140, marginLeft: 4 }} value={heightField} onChange={e => setHeightField(e.target.value)}>
+                  <option value="">(same for all)</option>
+                  {fieldOptions('measure').map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+                </select>
+              </label>
+              <label style={{ fontSize: 12.5, color: 'var(--text-2)', display: 'flex', alignItems: 'center' }}>Colour
+                <select style={{ ...input, width: 140, marginLeft: 4 }} value={colorField} onChange={e => setColorField(e.target.value)}>
+                  <option value="">(single colour)</option>
+                  {fieldOptions().map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+                </select>
+              </label>
+              <label style={{ fontSize: 12.5, color: 'var(--text-2)', display: 'flex', alignItems: 'center' }}>Label
+                <select style={{ ...input, width: 130, marginLeft: 4 }} value={labelField} onChange={e => setLabelField(e.target.value)}>
+                  <option value="">(coordinates)</option>
+                  {fieldOptions().map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+                </select>
+              </label>
+              <select style={{ ...input, width: 110 }} value={limit} onChange={e => setLimit(Number(e.target.value))} title="Maximum points">
+                {LIMITS.map(l => <option key={l} value={l}>max {l.toLocaleString()}</option>)}
+              </select>
+            </>
+          )}
+        </div>
+      </PageHeader>
       {error && <div style={{ ...errorBox, margin: '8px 16px 0' }}>{error}</div>}
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
         <div style={{ flex: 1, position: 'relative' }}>
           <div ref={mountRef} style={{ position: 'absolute', inset: 0 }} />
           {loaded && !geoSets.length && !external && (
             <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
-              <div style={{ background: 'rgba(7,9,14,0.85)', border: `1px solid ${BORDER}`, borderRadius: 10, padding: 16, fontSize: 13, color: MUTED, maxWidth: 360, textAlign: 'center' }}>
-                No dataset with latitude/longitude columns yet. Use <b style={{ color: '#fff' }}>Add data</b> to import one.
+              <div style={{ background: 'var(--surface)', border: `1px solid ${BORDER}`, borderRadius: 'var(--radius-panel)', padding: 16, fontSize: 13, color: MUTED, maxWidth: 360, textAlign: 'center' }}>
+                No dataset with latitude/longitude columns yet. Use <b style={{ color: 'var(--text)' }}>Add data</b> to import one.
               </div>
             </div>
           )}
           {result && !external && (
-            <div style={{ position: 'absolute', left: 12, bottom: 10, fontSize: 11, color: MUTED }}>
+            <div style={{ position: 'absolute', left: 12, bottom: 10, fontSize: 12, color: MUTED }}>
               {points.length.toLocaleString()} points{result.total != null && result.total > points.length ? ` of ${result.total.toLocaleString()} (highest ${heightField || 'first'} shown)` : ''} · drag to rotate, scroll to zoom, click a bar
             </div>
           )}
         </div>
         {sidebarOpen && (
-          <div style={{ width: 300, flexShrink: 0, borderLeft: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column', background: 'rgba(7,9,14,0.9)' }}>
+          <div style={{ width: 300, flexShrink: 0, borderLeft: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column', background: 'var(--surface)' }}>
             <div style={{ padding: 10, borderBottom: `1px solid ${BORDER}` }}>
               <input style={input} value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${labelField || 'points'}…`} />
             </div>
             <div style={{ flex: 1, overflowY: 'auto', padding: 6 }}>
               {shownList.map((p, i) => (
                 <button key={i} onClick={() => setSelected(selected === p ? null : p)}
-                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', marginBottom: 3, borderRadius: 7, cursor: 'pointer', border: 'none',
-                    background: selected === p ? `${p.color}22` : 'rgba(255,255,255,0.03)', outline: selected === p ? `1px solid ${p.color}66` : 'none' }}>
+                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', marginBottom: 3, borderRadius: 'var(--radius-panel)', cursor: 'pointer', border: 'none',
+                    background: selected === p ? `color-mix(in srgb, ${p.color} 13%, transparent)` : 'var(--surface)', outline: selected === p ? `1px solid color-mix(in srgb, ${p.color} 40%, transparent)` : 'none' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: 4, background: p.color, flexShrink: 0 }} />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name || '(unnamed)'}</span>
+                    <span style={{ width: 8, height: 8, borderRadius: 'var(--radius-control)', background: p.color, flexShrink: 0 }} />
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name || '(unnamed)'}</span>
                   </div>
-                  {heightField && !external && <div style={{ fontSize: 11, color: MUTED, paddingLeft: 15 }}>{heightField}: {formatNumber(p.row[heightField])}</div>}
+                  {heightField && !external && <div style={{ fontSize: 12, color: MUTED, paddingLeft: 15 }}>{heightField}: {formatNumber(p.row[heightField])}</div>}
                 </button>
               ))}
-              {points.length > shownList.length && <div style={{ fontSize: 11, color: MUTED, padding: 8 }}>Showing the first {shownList.length} — search to narrow down.</div>}
+              {points.length > shownList.length && <div style={{ fontSize: 12, color: MUTED, padding: 8 }}>Showing the first {shownList.length} — search to narrow down.</div>}
             </div>
             {selected && (
               <div style={{ borderTop: `1px solid ${BORDER}`, padding: 12, maxHeight: '45%', overflowY: 'auto' }}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
-                  <div style={{ fontSize: 13, fontWeight: 800, flex: 1 }}>{selected.name}</div>
+                  <div style={{ fontSize: 13, fontWeight: 600, flex: 1 }}>{selected.name}</div>
                   <button style={{ ...btn(), padding: 3 }} onClick={() => setSelected(null)} aria-label="Close"><X size={12} /></button>
                 </div>
                 {Object.entries(selected.row).map(([k, v]) => (
-                  <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11, padding: '3px 0', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                    <span style={{ color: MUTED }}>{k}</span><span style={{ color: '#e2e8f0', textAlign: 'right' }}>{formatNumber(v)}</span>
+                  <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, padding: '3px 0', borderBottom: '1px solid var(--line)' }}>
+                    <span style={{ color: MUTED }}>{k}</span><span style={{ color: 'var(--text)', textAlign: 'right' }}>{formatNumber(v)}</span>
                   </div>
                 ))}
               </div>

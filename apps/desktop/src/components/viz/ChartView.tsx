@@ -13,13 +13,15 @@ import type { SheetResult } from '../../../../../packages/types/src/dataset';
 
 export const PALETTES: Record<string, string[]> = {
   tableau10: ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'],
-  vivid: ['#38bdf8', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#fb7185', '#22d3ee', '#a3e635', '#f97316', '#e879f9'],
-  ocean: ['#0ea5e9', '#06b6d4', '#14b8a6', '#3b82f6', '#6366f1', '#8b5cf6', '#0284c7', '#0891b2', '#0d9488', '#1d4ed8'],
-  warm: ['#f97316', '#ef4444', '#f59e0b', '#ec4899', '#e11d48', '#d97706', '#be123c', '#fb923c', '#facc15', '#f43f5e'],
+  // default: Okabe-Ito, distinguishable with colour-vision deficiencies (docs/DESIGN.md), then darker variants
+  vivid: ['#0072B2', '#E69F00', '#009E73', '#D55E00', '#CC79A7', '#56B4E9', '#8C8C8C', '#004F7C', '#A16F00', '#006E50'],
+  // viridis steps: perceptually uniform, for ordered categories
+  ocean: ['#440154', '#482878', '#3E4A89', '#31688E', '#26828E', '#1F9E89', '#35B779', '#6DCD59', '#B4DE2C', '#FDE725'],
+  warm: ['#D55E00', '#E69F00', '#CC79A7', '#A63603', '#F0A35E', '#8C510A', '#BF812D', '#DFC27D', '#B2182B', '#EF8A62'],
 };
 const MAX_SERIES = 20;
-const AXIS = { fontSize: 11, fill: 'rgba(255,255,255,0.6)' };
-const GRID = 'rgba(255,255,255,0.07)';
+const AXIS = { fontSize: 12, fill: 'var(--text-2)' };
+const GRID = 'var(--line)';
 
 type Row = Record<string, unknown>;
 
@@ -91,8 +93,8 @@ export function ChartView({ sheet, palette, height = '100%', compact = false }: 
       <div style={{ height, display: 'flex', alignItems: 'center', justifyContent: 'space-evenly', flexWrap: 'wrap', gap: 16 }}>
         {cols.map(c => (
           <div key={c} style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: compact ? 28 : 44, fontWeight: 800, color: '#fff' }}>{formatNumber(row[c])}</div>
-            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', marginTop: 4 }}>{c}</div>
+            <div className="num" style={{ fontSize: compact ? 26 : 36, fontWeight: 600, color: 'var(--text)' }}>{formatNumber(row[c])}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>{c}</div>
           </div>
         ))}
       </div>
@@ -115,7 +117,7 @@ export function ChartView({ sheet, palette, height = '100%', compact = false }: 
             {data.map((_, i) => <Cell key={i} fill={colors[i % colors.length]} stroke="none" />)}
           </Pie>
           <Tooltip formatter={v => formatNumber(Number(v))} contentStyle={tooltipStyle} />
-          {!compact && <Legend wrapperStyle={{ fontSize: 11 }} />}
+          {!compact && <Legend wrapperStyle={{ fontSize: 12 }} />}
         </PieChart>
       </ResponsiveContainer>
     );
@@ -139,7 +141,7 @@ export function ChartView({ sheet, palette, height = '100%', compact = false }: 
           <YAxis type="number" dataKey={yKey} name={yKey} tick={AXIS} tickFormatter={formatNumber} width={56} />
           {enc.size && <ZAxis type="number" dataKey={enc.size} range={[20, 400]} name={enc.size} />}
           <Tooltip contentStyle={tooltipStyle} formatter={v => formatNumber(Number(v))} />
-          {colorDim && !compact && <Legend wrapperStyle={{ fontSize: 11 }} />}
+          {colorDim && !compact && <Legend wrapperStyle={{ fontSize: 12 }} />}
           {[...groups.entries()].slice(0, MAX_SERIES).map(([g, data], i) => (
             <Scatter key={g} name={g} data={data} fill={colors[i % colors.length]} fillOpacity={0.75} />
           ))}
@@ -150,6 +152,8 @@ export function ChartView({ sheet, palette, height = '100%', compact = false }: 
 
   if (!cartesian) return <ResultTable sheet={sheet} height={height} />;
   const { horizontal, data, series, stacked } = cartesian;
+  // A line or area through one point draws nothing: show the single value as a bar
+  const shape = (mark === 'line' || mark === 'area') && data.length < 2 ? 'bar' : mark;
   const catAxis = horizontal
     ? <YAxis type="category" dataKey="__x" tick={AXIS} width={110} interval={0} />
     : <XAxis dataKey="__x" tick={AXIS} interval="preserveStartEnd" minTickGap={8} />;
@@ -157,17 +161,17 @@ export function ChartView({ sheet, palette, height = '100%', compact = false }: 
     ? <XAxis type="number" tick={AXIS} tickFormatter={formatNumber} />
     : <YAxis tick={AXIS} tickFormatter={formatNumber} width={56} />;
   const common = { data, margin: { top: 10, right: 16, bottom: 4, left: 4 } };
-  const legend = series.length > 1 && !compact ? <Legend wrapperStyle={{ fontSize: 11 }} /> : null;
+  const legend = series.length > 1 && !compact ? <Legend wrapperStyle={{ fontSize: 12 }} /> : null;
   const tip = <Tooltip contentStyle={tooltipStyle} formatter={v => formatNumber(Number(v))} />;
 
   return (
     <ResponsiveContainer width="100%" height={height as number}>
-      {mark === 'line' ? (
+      {shape === 'line' ? (
         <LineChart {...common}>
           <CartesianGrid stroke={GRID} />{catAxis}{valAxis}{tip}{legend}
           {series.map((s, i) => <Line key={s} type="monotone" dataKey={s} stroke={colors[i % colors.length]} strokeWidth={2} dot={data.length < 60} connectNulls />)}
         </LineChart>
-      ) : mark === 'area' ? (
+      ) : shape === 'area' ? (
         <AreaChart {...common}>
           <CartesianGrid stroke={GRID} />{catAxis}{valAxis}{tip}{legend}
           {series.map((s, i) => <Area key={s} type="monotone" dataKey={s} stackId={stacked ? 'a' : undefined} stroke={colors[i % colors.length]} fill={colors[i % colors.length]} fillOpacity={0.3} />)}
@@ -182,23 +186,23 @@ export function ChartView({ sheet, palette, height = '100%', compact = false }: 
   );
 }
 
-const tooltipStyle: React.CSSProperties = { background: '#0d1220', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8, fontSize: 12, color: '#fff' };
+const tooltipStyle: React.CSSProperties = { background: 'var(--surface)', border: '1px solid var(--line-strong)', borderRadius: 'var(--radius-control)', fontSize: 12, color: 'var(--text)', boxShadow: 'var(--shadow-float)' };
 
 function Empty({ text }: { text: string }) {
-  return <div style={{ height: '100%', minHeight: 80, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.4)', fontSize: 12 }}>{text}</div>;
+  return <div style={{ height: '100%', minHeight: 80, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-3)', fontSize: 12 }}>{text}</div>;
 }
 
 export function ResultTable({ sheet, height = '100%' }: { sheet: SheetResult; height?: number | string }) {
   const { columns, rows } = sheet.result;
   return (
     <div style={{ height, overflow: 'auto' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
         <thead>
-          <tr>{columns.map(c => <th key={c.name} style={{ position: 'sticky', top: 0, background: '#0d1220', textAlign: c.role === 'measure' ? 'right' : 'left', padding: '6px 8px', color: 'rgba(255,255,255,0.7)', borderBottom: '1px solid rgba(255,255,255,0.08)', whiteSpace: 'nowrap' }}>{c.name}</th>)}</tr>
+          <tr>{columns.map(c => <th key={c.name} style={{ position: 'sticky', top: 0, background: 'var(--surface)', textAlign: c.role === 'measure' ? 'right' : 'left', padding: '6px 8px', color: 'var(--text-2)', borderBottom: '1px solid var(--line)', whiteSpace: 'nowrap' }}>{c.name}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i}>{columns.map(c => <td key={c.name} style={{ padding: '5px 8px', borderBottom: '1px solid rgba(255,255,255,0.04)', textAlign: c.role === 'measure' ? 'right' : 'left', color: 'rgba(255,255,255,0.85)', whiteSpace: 'nowrap' }}>{label(r[c.name])}</td>)}</tr>
+            <tr key={i}>{columns.map(c => <td key={c.name} style={{ padding: '5px 8px', borderBottom: '1px solid var(--line)', textAlign: c.role === 'measure' ? 'right' : 'left', color: 'var(--text)', whiteSpace: 'nowrap' }}>{label(r[c.name])}</td>)}</tr>
           ))}
         </tbody>
       </table>
@@ -221,10 +225,10 @@ function PointMap({ sheet, colors, height }: { sheet: SheetResult; colors: strin
   const bounds: [[number, number], [number, number]] | undefined = pts.length
     ? [[Math.min(...lats), Math.min(...lons)], [Math.max(...lats), Math.max(...lons)]] : undefined;
   return (
-    <div style={{ height, minHeight: 200, borderRadius: 8, overflow: 'hidden' }}>
+    <div style={{ height, minHeight: 200, borderRadius: 'var(--radius-panel)', overflow: 'hidden' }}>
       <MapContainer bounds={bounds} boundsOptions={{ padding: [30, 30], maxZoom: 9 }} center={bounds ? undefined : [20, 0]} zoom={bounds ? undefined : 2}
-        style={{ width: '100%', height: '100%', background: '#0b0f19' }} worldCopyJump>
-        <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" attribution="© OpenStreetMap, © CARTO" />
+        style={{ width: '100%', height: '100%', background: 'var(--surface)' }} worldCopyJump>
+        <TileLayer url={`https://{s}.basemaps.cartocdn.com/${document.documentElement.dataset.theme === 'dark' ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`} attribution="© OpenStreetMap, © CARTO" />
         {pts.map((p, i) => {
           const c = enc.color ? colors[colorVals.indexOf(label(p[enc.color])) % colors.length] : colors[0];
           return (

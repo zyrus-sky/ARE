@@ -46,7 +46,7 @@ export function canvasGraphFor(m: BlockManifest): IncomingPipeline {
 
 export function TrustBadge({ level }: { level?: string | null }) {
   const t = TRUST_STYLE[level ?? 'unverified'] ?? TRUST_STYLE.unverified;
-  return <span title={t.hint} style={{ fontSize: 10.5, fontWeight: 700, color: t.color, border: `1px solid ${t.color}66`, background: `${t.color}14`, borderRadius: 5, padding: '1px 7px' }}>{t.label}</span>;
+  return <span title={t.hint} style={{ fontSize: 11, fontWeight: 600, color: t.color, border: `1px solid color-mix(in srgb, ${t.color} 40%, transparent)`, background: `color-mix(in srgb, ${t.color} 8%, transparent)`, borderRadius: 'var(--radius-control)', padding: '1px 7px' }}>{t.label}</span>;
 }
 
 export function useWraps(filter: (j: WrapJob) => boolean) {
@@ -70,15 +70,15 @@ function Levels({ v }: { v: BlockVerification | null | undefined }) {
       {v.levels.map(l => (
         <div key={l.level}>
         <div style={{ display: 'flex', gap: 6, fontSize: 12, alignItems: 'flex-start' }}>
-          {l.status === 'pass' || l.status === 'ran' ? <CheckCircle size={12} color="#34d399" style={{ marginTop: 2 }} />
-            : l.status === 'fail' ? <XCircle size={12} color="#f87171" style={{ marginTop: 2 }} /> : <Circle size={12} color="#94a3b8" style={{ marginTop: 2 }} />}
-          <span style={{ fontWeight: 700, minWidth: 22 }}>{l.level}</span>
-          <span style={{ color: 'rgba(255,255,255,0.75)' }}>{l.level === 'L0' ? 'synthetic input' : 'repository example'}: {l.status}</span>
-          <span style={{ color: 'rgba(255,255,255,0.45)', flex: 1, wordBreak: 'break-word' }}>{l.detail}</span>
-          {l.seconds > 0 && <span style={{ color: 'rgba(255,255,255,0.4)' }}>{l.seconds} s</span>}
+          {l.status === 'pass' || l.status === 'ran' ? <CheckCircle size={12} color="var(--success)" style={{ marginTop: 2 }} />
+            : l.status === 'fail' ? <XCircle size={12} color="var(--danger)" style={{ marginTop: 2 }} /> : <Circle size={12} color="var(--text-3)" style={{ marginTop: 2 }} />}
+          <span style={{ fontWeight: 600, minWidth: 22 }}>{l.level}</span>
+          <span style={{ color: 'var(--text-2)' }}>{l.level === 'L0' ? 'synthetic input' : 'repository example'}: {l.status}</span>
+          <span style={{ color: 'var(--text-3)', flex: 1, wordBreak: 'break-word' }}>{l.detail}</span>
+          {l.seconds > 0 && <span style={{ color: 'var(--text-3)' }}>{l.seconds} s</span>}
         </div>
         {l.measured && Object.keys(l.measured).length > 0 && (
-          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', paddingLeft: 40 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-3)', paddingLeft: 40 }}>
             {'precision' in l.measured ? "Against the authors' annotated boxes" : "Dice against the authors' ground truth"}:{' '}
             {Object.entries(l.measured).map(([f, d]) => `${f} ${d === null ? 'no match' : Number.isInteger(d) ? d : d.toFixed(3)}`).join(' · ')}
           </div>
@@ -109,8 +109,8 @@ export function WrapSection({ buildId, onOpenInCanvas }: { buildId: string; onOp
   return (
     <div style={card}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <Code2 size={15} color="#f59e0b" />
-        <div style={{ fontSize: 13, fontWeight: 700 }}>Paper block</div>
+        <Code2 size={15} color="var(--warning)" />
+        <div style={{ fontSize: 13, fontWeight: 600 }}>Paper block</div>
         {latest?.trust && <TrustBadge level={latest.trust} />}
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
           {latest?.status === 'done' && latest.block_id && onOpenInCanvas && <button style={btn()} onClick={openCanvas}><GitBranch size={12} /> Open on Canvas</button>}
@@ -122,7 +122,7 @@ export function WrapSection({ buildId, onOpenInCanvas }: { buildId: string; onOp
       {!latest && <p style={muted}>Writes an adapter that runs the paper's code on your data, checks it on a synthetic input and on the repository's own example in the sandbox, then adds it to the Canvas as a node.</p>}
       {latest && (
         <>
-          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)', marginTop: 6 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 6 }}>
             {ACTIVE(latest) ? `${STAGE_TEXT[latest.stage]}…` : latest.status === 'done' ? `Registered as ${latest.block_id}` : 'Wrapping failed'}
             {latest.attempts > 1 && ` · ${latest.attempts} attempts`}{latest.backend && ` · adapter by ${latest.backend}`}
           </div>
@@ -166,11 +166,11 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
       <div style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
         {blocks.map(b => (
           <button key={b.manifest.id} onClick={() => setSelected(b.manifest.id)}
-            style={{ ...listItem, border: `1px solid ${selected === b.manifest.id ? '#f59e0b88' : 'rgba(255,255,255,0.07)'}` }}>
+            style={{ ...listItem, border: `1px solid ${selected === b.manifest.id ? 'color-mix(in srgb, var(--warning) 53%, transparent)' : 'var(--line)'}` }}>
             <div style={{ fontWeight: 600, fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.manifest.name}</div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4 }}>
               <TrustBadge level={b.manifest.trust.level} />
-              <span style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.45)' }}>{b.manifest.inputs.map(p => p.type).join(', ')} → {b.manifest.outputs.map(p => p.type).join(', ')}</span>
+              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{b.manifest.inputs.map(p => p.type).join(', ')} → {b.manifest.outputs.map(p => p.type).join(', ')}</span>
             </div>
           </button>
         ))}
@@ -178,9 +178,9 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
       {m && detail && (
         <div style={{ ...card, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <div style={{ fontSize: 14, fontWeight: 700 }}>{m.name}</div>
+            <div style={{ fontSize: 14, fontWeight: 600 }}>{m.name}</div>
             <TrustBadge level={m.trust.level} />
-            <code style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.45)' }}>{m.id} · {m.version}</code>
+            <code style={{ fontSize: 11, color: 'var(--text-3)' }}>{m.id} · {m.version}</code>
             <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
               {onOpenInCanvas && <button style={btn()} onClick={() => onOpenInCanvas(canvasGraphFor(m))}><GitBranch size={12} /> Open on Canvas</button>}
               <button style={btn('ghost', !!verifying)} disabled={!!verifying}
@@ -193,23 +193,23 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
               }}><Trash2 size={12} /></button>
             </span>
           </div>
-          {m.trust.summary && <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.7)', margin: '8px 0 0' }}>{m.trust.summary}</p>}
-          <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.5)', marginTop: 6 }}>
-            {m.source.repo && <>Code <a href={m.source.repo.url} target="_blank" rel="noreferrer" style={{ color: '#7dd3fc' }}>{m.source.repo.url.replace('https://github.com/', '')}</a> @ {m.source.repo.commit.slice(0, 7)} · </>}
+          {m.trust.summary && <p style={{ fontSize: 12.5, color: 'var(--text-2)', margin: '8px 0 0' }}>{m.trust.summary}</p>}
+          <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 6 }}>
+            {m.source.repo && <>Code <a href={m.source.repo.url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>{m.source.repo.url.replace('https://github.com/', '')}</a> @ {m.source.repo.commit.slice(0, 7)} · </>}
             licence {m.license.code ?? 'unknown'} · image <code>{m.runtime.image}</code>
           </div>
           <div style={sectionLabel}>Ports</div>
           {[...m.inputs.map(p => ({ ...p, dir: 'in' })), ...m.outputs.map(p => ({ ...p, dir: 'out' }))].map(p => (
             <div key={`${p.dir}${p.name}`} style={{ fontSize: 12, display: 'flex', gap: 8 }}>
-              <span style={{ color: 'rgba(255,255,255,0.4)', minWidth: 26 }}>{p.dir}</span><code>{p.name}</code>
-              <span style={{ color: '#fb923c' }}>{p.type}</span><span style={{ color: 'rgba(255,255,255,0.55)' }}>{p.doc}</span>
+              <span style={{ color: 'var(--text-3)', minWidth: 26 }}>{p.dir}</span><code>{p.name}</code>
+              <span style={{ color: 'var(--warning)' }}>{p.type}</span><span style={{ color: 'var(--text-3)' }}>{p.doc}</span>
             </div>
           ))}
           {m.params.length > 0 && <div style={sectionLabel}>Parameters</div>}
           {m.params.map(p => (
             <div key={p.name} style={{ fontSize: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <code>{p.name}</code><span style={{ color: 'rgba(255,255,255,0.45)' }}>{p.type} = {String(p.default)}{p.range ? ` (${p.range[0]}–${p.range[1]})` : ''}{p.choices ? ` [${p.choices.join(', ')}]` : ''}</span>
-              <span style={{ color: 'rgba(255,255,255,0.6)' }}>{p.doc}</span>{p.evidence && <span style={{ color: '#a3e635' }}>{p.evidence}</span>}
+              <code>{p.name}</code><span style={{ color: 'var(--text-3)' }}>{p.type} = {String(p.default)}{p.range ? ` (${p.range[0]}–${p.range[1]})` : ''}{p.choices ? ` [${p.choices.join(', ')}]` : ''}</span>
+              <span style={{ color: 'var(--text-2)' }}>{p.doc}</span>{p.evidence && <span style={{ color: 'var(--success)' }}>{p.evidence}</span>}
             </div>
           ))}
           <div style={sectionLabel}>Verification</div>
@@ -217,14 +217,14 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
           {verifying && <div style={muted}><Loader2 size={12} className="spin" /> {STAGE_TEXT[verifies[0].stage]}…</div>}
           <div style={sectionLabel}>Adapter (are_block.py)</div>
           <textarea value={code} onChange={e => setCode(e.target.value)} spellCheck={false}
-            style={{ width: '100%', boxSizing: 'border-box', minHeight: 260, fontFamily: 'ui-monospace, monospace', fontSize: 11.5, lineHeight: 1.45, color: '#e2e8f0', background: '#05070c', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: 10 }} />
+            style={{ width: '100%', boxSizing: 'border-box', minHeight: 260, fontFamily: '"IBM Plex Mono", Consolas, monospace', fontSize: 12, lineHeight: 1.45, color: 'var(--text)', background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 'var(--radius-panel)', padding: 10 }} />
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>
             <button style={btn('primary', !dirty)} disabled={!dirty} onClick={async () => {
               try { await blocksApi.editAdapter(m.id, code); setStatus('Saved. The block is marked "modified" until you verify it again.'); loadDetail(m.id); load(); }
               catch (e) { setError((e as Error).message); }
             }}>Save adapter</button>
             {dirty && <button style={btn()} onClick={() => setCode(detail.adapter)}>Discard</button>}
-            {status && <span style={{ fontSize: 11.5, color: '#fbbf24' }}>{status}</span>}
+            {status && <span style={{ fontSize: 12, color: 'var(--warning)' }}>{status}</span>}
           </div>
           {error && <div style={{ ...errorBox, marginTop: 8 }}>{error}</div>}
         </div>
@@ -233,9 +233,9 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
   );
 }
 
-const card: React.CSSProperties = { background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 12, padding: 16 };
-const muted: React.CSSProperties = { fontSize: 12, color: 'rgba(255,255,255,0.5)', lineHeight: 1.5 };
-const sectionLabel: React.CSSProperties = { fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'rgba(255,255,255,0.4)', margin: '14px 0 6px' };
-const linkBtn: React.CSSProperties = { background: 'none', border: 'none', color: 'rgba(255,255,255,0.55)', cursor: 'pointer', fontSize: 11.5, padding: 0, display: 'inline-flex', alignItems: 'center', gap: 4 };
-const pre: React.CSSProperties = { fontSize: 11, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 260, overflow: 'auto', background: '#05070c', padding: 8, borderRadius: 6, color: 'rgba(255,255,255,0.7)' };
-const listItem: React.CSSProperties = { textAlign: 'left', padding: '9px 10px', borderRadius: 9, background: 'rgba(255,255,255,0.03)', color: 'inherit', cursor: 'pointer' };
+const card: React.CSSProperties = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--radius-panel)', padding: 16 };
+const muted: React.CSSProperties = { fontSize: 12, color: 'var(--text-3)', lineHeight: 1.5 };
+const sectionLabel: React.CSSProperties = { fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-3)', margin: '14px 0 6px' };
+const linkBtn: React.CSSProperties = { background: 'none', border: 'none', color: 'var(--text-3)', cursor: 'pointer', fontSize: 12, padding: 0, display: 'inline-flex', alignItems: 'center', gap: 4 };
+const pre: React.CSSProperties = { fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 260, overflow: 'auto', background: 'var(--bg)', padding: 8, borderRadius: 'var(--radius-control)', color: 'var(--text-2)' };
+const listItem: React.CSSProperties = { textAlign: 'left', padding: '9px 10px', borderRadius: 'var(--radius-panel)', background: 'var(--surface)', color: 'inherit', cursor: 'pointer' };

@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppNavRail, type AppPage } from './components/nav/AppNavRail';
 import { HomePage } from './components/home/HomePage';
-import type { RecentItem } from './components/home/homeApi';
+import { askApi, type RecentItem } from './components/home/homeApi';
 import { GlobeVisualization } from './components/bi-studio/GlobeVisualization';
 import { BIAuthoringCanvas } from './components/bi-studio/BIAuthoringCanvas';
 import { DataGridPanel } from './components/grid/DataGridPanel';
@@ -13,6 +13,9 @@ import { LibraryPage } from './components/library/LibraryPage';
 import { UserProfilePanel } from './components/user/UserProfilePanel';
 import { PacksPage } from './components/packs/PacksPage';
 import { TemplatesDialog } from './components/packs/TemplatesDialog';
+import { ActivityDrawer } from './components/home/ActivityDrawer';
+import { CommandPalette } from './components/shell/CommandPalette';
+import { StatusBar } from './components/shell/StatusBar';
 import './index.css';
 
 /**
@@ -30,6 +33,15 @@ function App() {
   const [canvasMounted, setCanvasMounted] = useState(false);
   const [askSessionId, setAskSessionId] = useState<string | null>(null);
   const [templates, setTemplates] = useState<{ id?: string } | null>(null);   // the Templates dialog, open on a template
+  const [palette, setPalette] = useState(false);
+  const [activity, setActivity] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(v => !v); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   // Which item a page opens on when it is reached from Home (cleared when the rail is used)
   const [focus, setFocus] = useState<{ dataset?: string; dashboard?: string; paper?: string }>({});
   if (activePage === 'canvas' && !canvasMounted) setCanvasMounted(true);   // adjust state during render, no extra effect pass
@@ -47,6 +59,10 @@ function App() {
   const openInCanvas = useCallback((p: IncomingPipeline) => {
     setIncomingPipeline(p); setActivePage('canvas');
   }, []);
+  const askFromPalette = useCallback((question: string) => {
+    navigate('bi_home');
+    askApi.ask({ question, dataset_ids: [] }).then(s => setAskSessionId(s.id)).catch(() => undefined);
+  }, [navigate]);
   const openItem = useCallback((item: RecentItem) => {
     switch (item.kind) {
       case 'dataset': setFocus({ dataset: item.id }); setActivePage('data_sources'); break;
@@ -60,8 +76,9 @@ function App() {
   }, [openInCanvas, openSheet]);
 
   return (
-    <div style={{ display: 'flex', width: '100vw', height: '100vh', overflow: 'hidden', background: '#080810' }}>
-      <AppNavRail activePage={activePage} onNavigate={navigate} />
+    <div style={{ display: 'flex', flexDirection: 'column', width: '100vw', height: '100vh', overflow: 'hidden', background: 'var(--bg)' }}>
+    <div style={{ display: 'flex', flex: 1, minHeight: 0, position: 'relative' }}>
+      <AppNavRail activePage={activePage} onNavigate={navigate} onOpenPalette={() => setPalette(true)} />
       <div style={{ flex: 1, height: '100%', position: 'relative', overflow: 'hidden', minWidth: 0 }}>
         {activePage === 'bi_home' && (
           <HomePage sessionId={askSessionId} onSessionChange={setAskSessionId} onNavigate={navigate} onOpenItem={openItem} onOpenInCanvas={openInCanvas}
@@ -76,7 +93,7 @@ function App() {
             onSaveToCanvas={meta => openInCanvas({ name: `${meta.title} pipeline`, sheet: meta })} />
         )}
         {activePage === 'library' && <LibraryPage onNavigate={navigate} initialJobId={focus.paper} onOpenInCanvas={openInCanvas} />}
-        {activePage === 'plugins' && <PluginManager onNavigate={navigate} />}
+        {activePage === 'plugins' && <PluginManager />}
         {activePage === 'packs' && <PacksPage onUseTemplate={id => setTemplates({ id })} />}
         {activePage === 'grid' && (
           <div style={{ width: '100%', height: '100%', position: 'relative' }}>
@@ -84,24 +101,29 @@ function App() {
           </div>
         )}
         {activePage === 'dashboard' && (
-          <div style={{ width: '100%', height: '100%', background: '#07090e', overflow: 'hidden' }}>
+          <div style={{ width: '100%', height: '100%', background: 'var(--bg)', overflow: 'hidden' }}>
             <AnalysisDashboard onOpenSheet={openSheet} initialDashboardId={focus.dashboard} />
           </div>
         )}
         {activePage === 'data_sources' && (
-          <div style={{ width: '100%', height: '100%', background: '#07090e', overflow: 'hidden' }}>
+          <div style={{ width: '100%', height: '100%', background: 'var(--bg)', overflow: 'hidden' }}>
             <DataSourceManager onOpenInGrid={openGrid} onOpenOnGlobe={openOnGlobe} initialDatasetId={focus.dataset} />
           </div>
         )}
         {/* Mounted on first visit, then kept so an unsaved pipeline survives switching pages */}
         {canvasMounted && (
           // visibility (not display:none) keeps the canvas sized, so React Flow never sees a 0×0 container
-          <div style={{ visibility: activePage === 'canvas' ? 'visible' : 'hidden', position: 'absolute', inset: 0 }} aria-hidden={activePage !== 'canvas'}>
+          <div className={activePage === 'canvas' ? undefined : 'offstage'} style={{ position: 'absolute', inset: 0 }} aria-hidden={activePage !== 'canvas'}>
             <FlowEditor incoming={incomingPipeline} onIncomingConsumed={() => setIncomingPipeline(null)} onOpenTemplates={() => setTemplates({})} />
           </div>
         )}
       </div>
+      {activity && <ActivityDrawer onClose={() => setActivity(false)} />}
+    </div>
+      <StatusBar onOpenActivity={() => setActivity(v => !v)} />
       {templates && <TemplatesDialog initialId={templates.id} onClose={() => setTemplates(null)} onOpen={openInCanvas} onOpenPacks={() => navigate('packs')} />}
+      {palette && <CommandPalette onClose={() => setPalette(false)} onNavigate={navigate} onOpenItem={openItem}
+        onOpenTemplate={id => setTemplates({ id })} onAsk={askFromPalette} />}
       <UserProfilePanel />
     </div>
   );

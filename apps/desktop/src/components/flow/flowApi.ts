@@ -82,14 +82,14 @@ export function compatible(out: PortSpec, inp: PortSpec): boolean {
 
 /** Trust levels of paper blocks (implementation_plan.md S5), best first. */
 export const TRUST_STYLE: Record<string, { label: string; color: string; hint: string }> = {
-  reproduced: { label: 'Reproduced', color: '#34d399', hint: "matched the paper's reported metric" },
-  example: { label: 'Example', color: '#22d3ee', hint: "matched the repository's own example output" },
-  tested: { label: 'Tested', color: '#34d399', hint: 'passes golden tests with independently known answers' },
-  smoke: { label: 'Smoke', color: '#a3e635', hint: 'ran on a synthetic input and produced valid output' },
-  failed: { label: 'Tests failing', color: '#f87171', hint: 'its golden tests fail: check the Packs page before relying on it' },
-  untested: { label: 'Untested', color: '#94a3b8', hint: 'golden tests have not run for this version (build its runtime on the Packs page)' },
-  modified: { label: 'Modified', color: '#fbbf24', hint: 'adapter edited since it was last verified' },
-  unverified: { label: 'Unverified', color: '#94a3b8', hint: 'not verified yet' },
+  reproduced: { label: 'Reproduced', color: 'var(--success)', hint: "matched the paper's reported metric" },
+  example: { label: 'Example', color: 'var(--success)', hint: "agrees with the repository's own example output or ground truth" },
+  tested: { label: 'Tested', color: 'var(--success)', hint: 'passes golden tests with independently known answers' },
+  smoke: { label: 'Smoke', color: 'var(--accent)', hint: 'ran on a synthetic input and produced valid output' },
+  failed: { label: 'Tests failing', color: 'var(--danger)', hint: 'its golden tests fail: check the Packs page before relying on it' },
+  untested: { label: 'Untested', color: 'var(--text-3)', hint: 'golden tests have not run for this version (build its runtime on the Packs page)' },
+  modified: { label: 'Modified', color: 'var(--warning)', hint: 'adapter edited since it was last verified' },
+  unverified: { label: 'Unverified', color: 'var(--text-3)', hint: 'not verified yet' },
 };
 
 /** URL of one file of a files output; preview=true returns a browser-viewable PNG. */
@@ -99,6 +99,8 @@ export function outputFileUrl(key: string, port: string, name: string, preview =
 
 /** Category colours, in the order the palette lists categories (the order a pipeline usually flows). */
 export const CATEGORY_COLORS: Record<string, string> = {
-  'Input / output': '#fbbf24', Transform: '#38bdf8', Combine: '#22d3ee', Statistics: '#a78bfa', 'Machine learning': '#f472b6',
-  Text: '#34d399', Simulation: '#fb923c', AI: '#e879f9', 'Paper blocks': '#f59e0b', Visualise: '#60a5fa',
+  // Okabe-Ito data colours (docs/DESIGN.md): shown as a small square marker, never as a tint or a side stripe
+  'Input / output': 'var(--viz-7)', Transform: 'var(--viz-1)', Combine: 'var(--viz-6)', Statistics: 'var(--viz-2)',
+  'Machine learning': 'var(--viz-5)', Text: 'var(--viz-3)', Simulation: 'var(--viz-4)', AI: 'var(--viz-5)',
+  'Paper blocks': 'var(--viz-4)', Visualise: 'var(--viz-3)',
 };

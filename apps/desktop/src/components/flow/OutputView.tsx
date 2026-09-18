@@ -43,7 +43,7 @@ export function OutputView({ cacheKey, port, summary }: { cacheKey: string; port
     const pages = Math.max(1, Math.ceil(total / PAGE));
     return (
       <div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, fontSize: 11, color: 'rgba(255,255,255,0.5)', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, fontSize: 12, color: 'var(--text-3)', flexWrap: 'wrap' }}>
           {total.toLocaleString()} rows × {summary.columns.length} columns
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 4, alignItems: 'center' }}>
             {page + 1}/{pages}
@@ -51,8 +51,8 @@ export function OutputView({ cacheKey, port, summary }: { cacheKey: string; port
             <button style={btn('ghost', page >= pages - 1)} disabled={page >= pages - 1} onClick={() => setPage(p => p + 1)}>›</button>
           </span>
         </div>
-        <div style={{ maxHeight: 320, overflow: 'auto', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 6 }}>
-          {!data ? <div style={{ padding: 10, fontSize: 12, color: 'rgba(255,255,255,0.5)' }}><Loader2 size={12} className="spin" /> Loading…</div> : (
+        <div style={{ maxHeight: 320, overflow: 'auto', border: '1px solid var(--line)', borderRadius: 'var(--radius-control)' }}>
+          {!data ? <div style={{ padding: 10, fontSize: 12, color: 'var(--text-3)' }}><Loader2 size={12} className="spin" /> Loading…</div> : (
             <table style={table}>
               <thead><tr>{data.columns.map(c => <th key={c.name} style={th} title={c.type}>{c.name}</th>)}</tr></thead>
               <tbody>{data.rows.map((r, i) => <tr key={i}>{data.columns.map(c => <td key={c.name} style={{ ...td, textAlign: c.role === 'measure' ? 'right' : 'left' }}>{displayValue(r[c.name])}</td>)}</tr>)}</tbody>
@@ -70,12 +70,12 @@ export function OutputView({ cacheKey, port, summary }: { cacheKey: string; port
               <button style={btn()} onClick={() => setSaving(false)}>Cancel</button>
             </>
           ) : <button style={btn()} onClick={() => setSaving(true)}><Database size={12} /> Save as dataset</button>}
-          {status && <span style={{ fontSize: 11, color: '#34d399' }}>{status}</span>}
+          {status && <span style={{ fontSize: 12, color: 'var(--success)' }}>{status}</span>}
         </div>
       </div>
     );
   }
-  if (value == null) return <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}><Loader2 size={12} className="spin" /> Loading…</div>;
+  if (value == null) return <div style={{ fontSize: 12, color: 'var(--text-3)' }}><Loader2 size={12} className="spin" /> Loading…</div>;
   if (summary.kind === 'chart') {
     const sheet = value as SheetResult & { title?: string };
     return <div style={{ height: 280 }}><ChartView sheet={sheet} /></div>;
@@ -104,7 +104,7 @@ function FilesView({ cacheKey, port, value }: { cacheKey: string; port: string; 
   const [shown, setShown] = useState(24);
   return (
     <div>
-      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+      <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 6 }}>
         {value.count.toLocaleString()} {value.data_type ?? 'file'}{value.count === 1 ? '' : 's'} · {(value.bytes / 1e6).toFixed(value.bytes > 1e7 ? 0 : 2)} MB
         {value.count > value.files.length && ` (first ${value.files.length} listed)`}
       </div>
@@ -112,18 +112,18 @@ function FilesView({ cacheKey, port, value }: { cacheKey: string; port: string; 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 6, maxHeight: 360, overflow: 'auto' }}>
           {images.slice(0, shown).map(f => (
             <a key={f} href={outputFileUrl(cacheKey, port, f, true)} target="_blank" rel="noreferrer" title={f}
-              style={{ display: 'block', background: '#05070c', borderRadius: 6, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.06)' }}>
+              style={{ display: 'block', background: 'var(--bg)', borderRadius: 'var(--radius-control)', overflow: 'hidden', border: '1px solid var(--line)' }}>
               <img src={outputFileUrl(cacheKey, port, f, true)} alt={f} loading="lazy" style={{ width: '100%', height: 96, objectFit: 'contain', display: 'block' }} />
-              <div style={{ fontSize: 10, padding: '2px 5px', color: 'rgba(255,255,255,0.55)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f}</div>
+              <div style={{ fontSize: 11, padding: '2px 5px', color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f}</div>
             </a>
           ))}
         </div>
       )}
       {images.length > shown && <button style={{ ...btn(), marginTop: 6 }} onClick={() => setShown(n => n + 48)}>Show more</button>}
       {others.length > 0 && (
-        <div style={{ marginTop: 8, display: 'grid', gap: 2, maxHeight: 200, overflow: 'auto', fontSize: 11.5 }}>
+        <div style={{ marginTop: 8, display: 'grid', gap: 2, maxHeight: 200, overflow: 'auto', fontSize: 12 }}>
           {others.slice(0, 200).map(f => (
-            <a key={f} href={outputFileUrl(cacheKey, port, f)} style={{ color: '#7dd3fc', textDecoration: 'none' }} download>
+            <a key={f} href={outputFileUrl(cacheKey, port, f)} style={{ color: 'var(--accent)', textDecoration: 'none' }} download>
               <Download size={10} /> {f}
             </a>
           ))}
@@ -158,11 +158,11 @@ export function ReportView({ report }: { report: ReportValue }) {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
-        <div style={{ fontSize: 15, fontWeight: 800, flex: 1 }}>{report.title}</div>
+        <div style={{ fontSize: 15, fontWeight: 600, flex: 1 }}>{report.title}</div>
         <button style={btn()} onClick={download}><Download size={12} /> HTML</button>
       </div>
       {report.blocks.map((b, i) => {
-        if (b.type === 'heading') return <div key={i} style={{ fontSize: 13.5, fontWeight: 800, margin: '12px 0 4px' }}>{b.text}</div>;
+        if (b.type === 'heading') return <div key={i} style={{ fontSize: 13.5, fontWeight: 600, margin: '12px 0 4px' }}>{b.text}</div>;
         if (b.type === 'text') return <div key={i} style={{ fontSize: 12.5, whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{b.text}</div>;
         if (b.type === 'chart' && b.chart) return <div key={i} style={{ height: 240 }}><ChartView sheet={b.chart} compact /></div>;
         if (b.type === 'table') return (

@@ -130,8 +130,7 @@ export function SupersetPanel({
       zIndex: 9000,
       display: 'flex',
       flexDirection: 'column',
-      background: 'rgba(10, 10, 15, 0.96)',
-      backdropFilter: 'blur(12px)',
+      background: 'var(--surface)',
     }}>
       {/* Header */}
       <div style={{
@@ -139,23 +138,23 @@ export function SupersetPanel({
         alignItems: 'center',
         gap: 12,
         padding: '10px 16px',
-        borderBottom: '1px solid rgba(255,255,255,0.08)',
-        background: 'rgba(18,18,26,0.9)',
+        borderBottom: '1px solid var(--line)',
+        background: 'var(--surface)',
         flexShrink: 0,
       }}>
         {/* Logo */}
         <div style={{
           width: 28, height: 28, borderRadius: 0,
-          background: '#ea580c',
+          background: 'var(--accent)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 14, fontWeight: 800, color: 'white',
+          fontSize: 14, fontWeight: 600, color: 'white',
         }}>S</div>
 
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'white' }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: 'white' }}>
             Superset BI — {datasetLabel}
           </div>
-          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)' }}>
+          <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
             Pillar A · Embedded Analytics
           </div>
         </div>
@@ -168,12 +167,12 @@ export function SupersetPanel({
               id={`superset-view-${v}`}
               onClick={() => setActiveView(v)}
               style={{
-                padding: '5px 12px', borderRadius: 0, fontSize: 11, fontWeight: 600,
+                padding: '5px 12px', borderRadius: 0, fontSize: 12, fontWeight: 600,
                 cursor: 'pointer', transition: 'all 120ms ease',
                 display: 'inline-flex', alignItems: 'center', gap: 6,
-                background: activeView === v ? 'rgba(234,88,12,0.18)' : 'transparent',
-                border: activeView === v ? '1px solid rgba(234,88,12,0.6)' : '1px solid rgba(255,255,255,0.08)',
-                color: activeView === v ? '#fb923c' : 'rgba(255,255,255,0.5)',
+                background: activeView === v ? 'var(--accent-soft)' : 'transparent',
+                border: activeView === v ? '1px solid color-mix(in srgb, var(--accent) 40%, transparent)' : '1px solid var(--line)',
+                color: activeView === v ? 'var(--warning)' : 'var(--text-3)',
               }}
             >
               {v === 'explore' && <BarChart2 size={12} strokeWidth={2} />}
@@ -195,9 +194,9 @@ export function SupersetPanel({
               label: `${datasetLabel} — ${activeView}`,
             })}
             style={{
-              padding: '6px 12px', borderRadius: 0, fontSize: 11, fontWeight: 600,
-              background: 'rgba(59,130,246,0.15)', border: '1px solid rgba(59,130,246,0.45)',
-              color: '#60a5fa', cursor: 'pointer',
+              padding: '6px 12px', borderRadius: 0, fontSize: 12, fontWeight: 600,
+              background: 'var(--accent-soft)', border: '1px solid color-mix(in srgb, var(--accent) 40%, transparent)',
+              color: 'var(--accent)', cursor: 'pointer',
               display: 'inline-flex', alignItems: 'center', gap: 6,
             }}
           >
@@ -212,8 +211,8 @@ export function SupersetPanel({
           style={{
             width: 28, height: 28, borderRadius: 0, display: 'flex',
             alignItems: 'center', justifyContent: 'center',
-            background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)',
-            color: 'rgba(255,255,255,0.6)', cursor: 'pointer',
+            background: 'var(--surface-2)', border: '1px solid var(--line-strong)',
+            color: 'var(--text-2)', cursor: 'pointer',
           }}
         >
           <X size={13} strokeWidth={2} />
@@ -228,8 +227,8 @@ export function SupersetPanel({
           alignItems: 'center', justifyContent: 'center',
           pointerEvents: 'none',
         }}>
-          <Loader2 size={24} color="#ea580c" strokeWidth={2.5} style={{ animation: 'spin 1s linear infinite', marginBottom: 12 }} />
-          <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>
+          <Loader2 size={24} color="var(--accent)" strokeWidth={2.5} style={{ animation: 'spin 1s linear infinite', marginBottom: 12 }} />
+          <div style={{ fontSize: 13, color: 'var(--text-3)' }}>
             Connecting to Superset…
           </div>
         </div>
@@ -240,23 +239,23 @@ export function SupersetPanel({
           flex: 1, display: 'flex', flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center', gap: 12,
         }}>
-          <AlertTriangle size={32} color="#f87171" strokeWidth={1.8} />
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#f87171' }}>
+          <AlertTriangle size={32} color="var(--danger)" strokeWidth={1.8} />
+          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--danger)' }}>
             Cannot reach Superset
           </div>
           <div style={{
-            fontSize: 12, color: 'rgba(255,255,255,0.5)',
+            fontSize: 12, color: 'var(--text-3)',
             textAlign: 'center', maxWidth: 400,
           }}>
             {errorMsg}
           </div>
           <div style={{
-            fontSize: 11, color: 'rgba(255,255,255,0.35)',
-            background: 'rgba(255,255,255,0.04)',
+            fontSize: 12, color: 'var(--text-3)',
+            background: 'var(--surface-2)',
             padding: '8px 14px', borderRadius: 0,
-            border: '1px solid rgba(255,255,255,0.08)',
+            border: '1px solid var(--line)',
           }}>
-            Start Superset: <code style={{ color: '#60a5fa' }}>docker compose -f services/superset/docker-compose.yml up -d</code>
+            Start Superset: <code style={{ color: 'var(--accent)' }}>docker compose -f services/superset/docker-compose.yml up -d</code>
           </div>
         </div>
       )}

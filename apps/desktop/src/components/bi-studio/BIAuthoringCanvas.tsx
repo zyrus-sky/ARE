@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, Code2, Copy, Database, Download, Filter as FilterIcon, FunctionSquare, Loader2, Pencil, Pin, Plus, Save,
+  Code2, Copy, Database, Download, Filter as FilterIcon, FunctionSquare, Loader2, Pencil, Pin, Plus, Save,
   Share2, Trash2, X,
 } from 'lucide-react';
 import type {
@@ -19,6 +19,8 @@ import { FilterEditor } from '../authoring/FilterEditor';
 import { PinDialog } from '../authoring/PinDialog';
 import { FIELD_MIME, Shelf, readDrag, toShelfField, type DragField } from '../authoring/Shelf';
 import { BORDER, MUTED, btn, errorBox, input } from '../data-sources/styles';
+import { Dialog } from '../ui/Dialog';
+import { PageHeader } from '../shell/PageHeader';
 
 interface BIAuthoringCanvasProps {
   onBack: () => void;
@@ -50,7 +52,7 @@ function toCsv(r: SheetResult): string {
   return [cols.map(esc).join(','), ...r.result.rows.map(row => cols.map(c => esc(row[c])).join(','))].join('\n');
 }
 
-export function BIAuthoringCanvas({ onBack, onSaveToCanvas, initialChartType, initialSheetId }: BIAuthoringCanvasProps) {
+export function BIAuthoringCanvas({ onSaveToCanvas, initialChartType, initialSheetId }: BIAuthoringCanvasProps) {
   const { datasets, loaded, refresh: refreshDatasets, upsert } = useDatasetStore();
   const [datasetId, setDatasetId] = useState<string>(() => { try { return localStorage.getItem(LAST_DATASET) ?? ''; } catch { return ''; } });
   const [info, setInfo] = useState<DatasetInfo | null>(null);
@@ -222,7 +224,7 @@ export function BIAuthoringCanvas({ onBack, onSaveToCanvas, initialChartType, in
 
   if (loaded && !datasets.length) {
     return (
-      <Frame onBack={onBack}>
+      <Frame>
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: MUTED, fontSize: 13 }}>
           Add a dataset on the Data page to start building charts.
         </div>
@@ -231,11 +233,11 @@ export function BIAuthoringCanvas({ onBack, onSaveToCanvas, initialChartType, in
   }
 
   return (
-    <Frame onBack={onBack} right={sheet && (
+    <Frame context={sheet ? `${sheet.name}${dirty ? ' · unsaved changes' : ''}` : undefined} right={sheet && (
       <>
-        {status && <span style={{ fontSize: 11, color: '#34d399' }}>{status}</span>}
+        {status && <span style={{ fontSize: 12, color: 'var(--success)' }}>{status}</span>}
         <button style={btn('primary', !dirty)} disabled={!dirty} onClick={() => saveSheet()} title="Save this sheet"><Save size={13} /> Save</button>
-        <button style={btn()} onClick={() => saveSheet(true)} title="Save as a new sheet"><Copy size={13} /></button>
+        <button style={{ ...btn(), width: 28, padding: 0 }} onClick={() => saveSheet(true)} title="Save as a new sheet" aria-label="Save as a new sheet"><Copy size={13} /></button>
         <button style={btn('ghost', !result)} disabled={!result} onClick={async () => { const s = dirty || !sheet.id ? await saveSheet() : sheet; if (s?.id) setDialog({ kind: 'pin' }); }}><Pin size={13} /> Pin to dashboard</button>
         <button style={btn('ghost', !result)} disabled={!result} onClick={() => { setDeriveName(`${sheet.name}`); setDialog({ kind: 'derive' }); }} title="Save the full result as a new dataset"><Database size={13} /> Save as dataset</button>
         <button style={btn('ghost', !result)} disabled={!result} onClick={exportCsv} title="Download the result as CSV"><Download size={13} /></button>
@@ -258,13 +260,13 @@ export function BIAuthoringCanvas({ onBack, onSaveToCanvas, initialChartType, in
           <div style={{ flex: 1, overflowY: 'auto', padding: '6px 0' }}>
             {(['dimension', 'measure'] as const).map(role => (
               <div key={role}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.06em', padding: '8px 12px 4px' }}>
+                <div style={{ fontSize: 11, fontWeight: 600, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.06em', padding: '8px 12px 4px' }}>
                   {role === 'dimension' ? 'Dimensions' : 'Measures'}
                 </div>
                 {fields.filter(f => f.role === role).map(f => (
                   <div key={f.name} draggable
                     onDragStart={e => e.dataTransfer.setData(FIELD_MIME, JSON.stringify({ field: f.name, role: f.role, temporal: isTemporal(f.name) } satisfies DragField))}
-                    style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 12px', fontSize: 12, cursor: 'grab', color: role === 'dimension' ? '#93c5fd' : '#6ee7b7' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 12px', fontSize: 12, cursor: 'grab', color: role === 'dimension' ? 'var(--accent)' : 'var(--success)' }}
                     title="Drag onto a shelf, or click to add">
                     <span onClick={() => addField({ field: f.name, role: f.role, temporal: isTemporal(f.name) })} style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {f.calc ? '=' : role === 'measure' ? '#' : isTemporal(f.name) ? '◷' : 'Abc'} {f.name}
@@ -288,9 +290,9 @@ export function BIAuthoringCanvas({ onBack, onSaveToCanvas, initialChartType, in
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 12px', borderBottom: `1px solid ${BORDER}`, overflowX: 'auto' }}>
             {saved.map(s => (
               <button key={s.id} onClick={() => { setSheet(s); setDirty(false); setStatus(null); }}
-                style={{ ...btn(), padding: '4px 10px', ...(sheet?.id === s.id ? { color: '#38bdf8', border: '1px solid #38bdf866' } : {}) }}>{s.name}</button>
+                style={{ ...btn(), padding: '4px 10px', ...(sheet?.id === s.id ? { color: 'var(--accent)', border: '1px solid color-mix(in srgb, var(--accent) 40%, transparent)' } : {}) }}>{s.name}</button>
             ))}
-            {sheet && !sheet.id && <span style={{ ...btn(), padding: '4px 10px', color: '#fbbf24', border: '1px solid #fbbf2466' }}>{sheet.name} (unsaved)</span>}
+            {sheet && !sheet.id && <span style={{ ...btn(), padding: '4px 10px', color: 'var(--warning)', border: '1px solid color-mix(in srgb, var(--warning) 40%, transparent)' }}>{sheet.name} (unsaved)</span>}
             <button style={{ ...btn(), padding: '4px 8px' }} onClick={newSheet} title="New sheet"><Plus size={13} /></button>
           </div>
           {sheet && (
@@ -300,9 +302,9 @@ export function BIAuthoringCanvas({ onBack, onSaveToCanvas, initialChartType, in
                   <input style={{ ...input, width: 260 }} autoFocus value={sheet.name} onChange={e => update({ name: e.target.value })}
                     onBlur={() => setRenaming(false)} onKeyDown={e => e.key === 'Enter' && setRenaming(false)} />
                 ) : (
-                  <button onClick={() => setRenaming(true)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'text', padding: 0 }} title="Rename">{sheet.name}</button>
+                  <button onClick={() => setRenaming(true)} style={{ background: 'none', border: 'none', color: 'var(--text)', fontSize: 15, fontWeight: 600, cursor: 'text', padding: 0 }} title="Rename">{sheet.name}</button>
                 )}
-                {dirty && <span style={{ fontSize: 10, color: '#fbbf24' }}>● unsaved</span>}
+                {dirty && <span style={{ fontSize: 11, color: 'var(--warning)' }}>● unsaved</span>}
                 <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
                   <select style={{ ...input, width: 140 }} value={sheet.mark} onChange={e => update({ mark: e.target.value as Mark })} title="Chart type">
                     {MARKS.map(m => <option key={m.id} value={m.id}>{m.label}{m.id !== 'auto' && !showMe.has(m.id) ? ' (needs other fields)' : ''}</option>)}
@@ -321,11 +323,11 @@ export function BIAuthoringCanvas({ onBack, onSaveToCanvas, initialChartType, in
                 <Shelf title="Label" single fields={sheet.label ? [sheet.label] : []} isTemporal={isTemporal} isNumeric={isNumeric} onChange={setSingle('label')} />
               </div>
               <div onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const d = readDrag(e); if (d) setDialog({ kind: 'filter', field: d.field }); }}
-                style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minHeight: 28, padding: '3px 8px', borderRadius: 7, border: '1px dashed rgba(255,255,255,0.1)' }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: MUTED, width: 62 }}>Filters</span>
-                {sheet.filters.length === 0 && <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)' }}>drop a field to filter</span>}
+                style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minHeight: 28, padding: '3px 8px', borderRadius: 'var(--radius-panel)', border: '1px dashed var(--line-strong)' }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: MUTED, width: 62 }}>Filters</span>
+                {sheet.filters.length === 0 && <span style={{ fontSize: 12, color: 'var(--text-3)' }}>drop a field to filter</span>}
                 {sheet.filters.map((f, i) => (
-                  <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 12, fontSize: 11, background: '#f472b61f', border: '1px solid #f472b655', color: '#f472b6', cursor: 'pointer' }}
+                  <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 'var(--radius-panel)', fontSize: 12, background: 'color-mix(in srgb, var(--viz-5) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--viz-5) 33%, transparent)', color: 'var(--viz-5)', cursor: 'pointer' }}
                     onClick={() => setDialog({ kind: 'filter', field: f.field, index: i })}>
                     {describeFilter(f)}
                     <span role="button" onClick={e => { e.stopPropagation(); update({ filters: sheet.filters.filter((_, j) => j !== i) }); }}><X size={10} /></span>
@@ -350,13 +352,13 @@ export function BIAuthoringCanvas({ onBack, onSaveToCanvas, initialChartType, in
                 : !result ? <Centered>{running ? <><Loader2 size={14} className="spin" /> Running…</> : null}</Centered>
                   : <div style={{ flex: 1, minHeight: 0, opacity: running ? 0.6 : 1 }}><ChartView sheet={result} palette={sheet.palette} /></div>}
             {result && (
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 11, color: MUTED, marginTop: 6 }}>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 12, color: MUTED, marginTop: 6 }}>
                 <span>{result.mark}{sheet?.mark === 'auto' ? ' (automatic)' : ''} · {result.result.rows.length.toLocaleString()} rows{result.result.total != null ? ` of ${result.result.total.toLocaleString()}` : ''} · {result.result.elapsed_ms} ms</span>
-                {result.notes.map(n => <span key={n} style={{ color: '#fbbf24' }}>{n}</span>)}
+                {result.notes.map(n => <span key={n} style={{ color: 'var(--warning)' }}>{n}</span>)}
                 <button style={{ ...btn(), padding: '2px 8px', marginLeft: 'auto' }} onClick={() => setShowSql(s => !s)}><Code2 size={12} /> SQL</button>
               </div>
             )}
-            {showSql && result && <pre style={{ fontSize: 11, color: '#cbd5e1', background: 'rgba(255,255,255,0.03)', border: `1px solid ${BORDER}`, borderRadius: 7, padding: 8, whiteSpace: 'pre-wrap', maxHeight: 140, overflow: 'auto', marginTop: 6 }}>{result.result.sql}</pre>}
+            {showSql && result && <pre style={{ fontSize: 12, color: 'var(--text-2)', background: 'var(--surface)', border: `1px solid ${BORDER}`, borderRadius: 'var(--radius-panel)', padding: 8, whiteSpace: 'pre-wrap', maxHeight: 140, overflow: 'auto', marginTop: 6 }}>{result.result.sql}</pre>}
           </div>
         </div>
       </div>
@@ -383,18 +385,14 @@ export function BIAuthoringCanvas({ onBack, onSaveToCanvas, initialChartType, in
           onDone={d => { setDialog(null); setStatus(`Pinned to “${d.name}”`); }} />
       )}
       {dialog?.kind === 'derive' && sheet && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          onMouseDown={e => { if (e.target === e.currentTarget) setDialog(null); }}>
-          <div style={{ width: 380, background: '#0b0f19', border: `1px solid ${BORDER}`, borderRadius: 12, padding: 16, color: '#fff' }}>
-            <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 10 }}>Save the full result as a dataset</div>
-            <input style={input} value={deriveName} onChange={e => setDeriveName(e.target.value)} placeholder="Dataset name" autoFocus />
-            <div style={{ fontSize: 11, color: MUTED, marginTop: 6 }}>All matching rows are written (no row limit). The new dataset appears on the Data page as “derived”.</div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'flex-end' }}>
-              <button style={btn()} onClick={() => setDialog(null)}>Cancel</button>
-              <button style={btn('primary', !deriveName.trim())} disabled={!deriveName.trim()} onClick={deriveDataset}>Save dataset</button>
-            </div>
-          </div>
-        </div>
+        <Dialog title="Save the full result as a dataset" onClose={() => setDialog(null)} width={380}
+          footer={<>
+            <button style={btn()} onClick={() => setDialog(null)}>Cancel</button>
+            <button style={btn('primary', !deriveName.trim())} disabled={!deriveName.trim()} onClick={deriveDataset}>Save dataset</button>
+          </>}>
+          <input style={input} value={deriveName} onChange={e => setDeriveName(e.target.value)} placeholder="Dataset name" autoFocus />
+          <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>All matching rows are written (no row limit). The new dataset appears on the Data page as “derived”.</div>
+        </Dialog>
       )}
     </Frame>
   );
@@ -417,14 +415,10 @@ function Centered({ children }: { children: React.ReactNode }) {
   return <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, color: MUTED, fontSize: 13 }}>{children}</div>;
 }
 
-function Frame({ onBack, right, children }: { onBack: () => void; right?: React.ReactNode; children: React.ReactNode }) {
+function Frame({ context, right, children }: { context?: React.ReactNode; right?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: '#07090e', color: '#fff' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderBottom: `1px solid ${BORDER}`, flexWrap: 'wrap' }}>
-        <button style={btn()} onClick={onBack}><ArrowLeft size={13} /> Back</button>
-        <div style={{ fontSize: 16, fontWeight: 800, marginRight: 'auto' }}>Authoring</div>
-        {right}
-      </div>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg)', color: 'var(--text)' }}>
+      <PageHeader title="Authoring" context={context ?? 'Build a chart or table from a dataset, then save it as a sheet'} actions={right} />
       {children}
     </div>
   );
