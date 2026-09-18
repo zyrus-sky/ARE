@@ -45,6 +45,13 @@ RESEARCH_DOMAINS: tuple[str, ...] = (
     "mlr.press", "aclanthology.org", "mdpi.com", "plos.org", "frontiersin.org", "wiley.com", "cell.com",
     "science.org",
 )
+# Open-data sites the data finder may read (§19), added to agy's read_url rules by the same tool (approved 2026-10-05)
+DATA_DOMAINS: tuple[str, ...] = (
+    "archive.ics.uci.edu", "data.gov", "catalog.data.gov", "datadryad.org", "dataverse.harvard.edu", "openml.org",
+    "physionet.org", "worldbank.org", "data.worldbank.org", "ourworldindata.org", "usgs.gov", "earthquake.usgs.gov",
+    "census.gov", "who.int", "ebi.ac.uk", "openneuro.org", "osf.io", "stlouisfed.org", "fred.stlouisfed.org",
+    "data.europa.eu",
+)
 RESEARCH_AGENT = "are-web-research"
 RESEARCH_AGENT_MD = agy.agent_md(
     RESEARCH_AGENT,
@@ -109,13 +116,16 @@ def _resolves_public(host: str) -> bool:
     return bool(infos) and all(ipaddress.ip_address(i[4][0]).is_global for i in infos)
 
 
-def fetch_restricted(url: str, client: httpx.Client | None = None, resolves_public: Callable[[str], bool] = _resolves_public) -> bytes:
-    """GET a research-domain page or PDF, following redirects by hand so every hop is checked."""
+def fetch_restricted(url: str, client: httpx.Client | None = None, resolves_public: Callable[[str], bool] = _resolves_public,
+                     allowed: Callable[[str], bool] | None = None) -> bytes:
+    """GET a research-domain page or PDF (or one ``allowed`` accepts), following redirects by hand so every hop is
+    checked."""
+    allowed = allowed or research_domain
     own = client is None
     client = client or httpx.Client(timeout=15, follow_redirects=False, headers={"User-Agent": USER_AGENT})
     try:
         for _ in range(MAX_REDIRECTS + 1):
-            if not research_domain(url) or not resolves_public(_host(url)):
+            if not allowed(url) or not resolves_public(_host(url)):
                 raise ValueError(f"not an allowed research page: {url}")
             with client.stream("GET", url) as resp:
                 if resp.is_redirect and resp.headers.get("location"):

@@ -359,3 +359,26 @@ In the final live run, the lme4 paper (arXiv 1406.5823) was dropped on an empty 
 - It ran in 8.8 s. Its intervals for the intercept (237.681 to 265.130), Days (7.359 to 13.576) and σ (22.898 to 28.858) equal lme4's own `confint(fm1)` in the psych-r runtime, to three decimals.
 
 **Ref:** `services/flow/{assist,assist_api}.py` (`gap_context`, `_implement_gaps`), `services/packs/methods.py` (`_covered`, `_expectation`), `apps/desktop/src/components/flow/{AssistPanel,FlowEditor}.tsx`, `components/packs/MethodDialog.tsx`, `tests/flow/test_assist.py`, `tests/packs/test_methods.py`
+
+## DECISION-024: agy finds datasets and papers; ARE confirms each result before it can be added
+**Context:** The user asked that agy's web search find datasets and papers for them, listed ready to download, add to ARE or drag onto the Canvas. The user also approved letting agy read 16 more open-data sites.
+**Decision:** `services/intake/finder.py` (`/api/find`).
+- **Search:** a read-only agy agent (`are-web-finder`: `search_web`, `read_url_content`, `finish`) searches under a budget of at most 4 searches and 6 pages, on the paper-research sites plus `DATA_DOMAINS`. Those sites were added to agy's `read_url` rules by `tools/agy_allow_research.py`; the settings file was backed up first as `settings.json.bak-2026-10-05`.
+- **What comes back:** datasets come with a landing page, a direct file link, the licence as stated and a quote. Papers come with their page and a quote from the abstract.
+- **The host checks every result:**
+  - it fetches the landing page itself (`fetch_restricted` with the finder's sites, redirects followed by hand, private addresses refused);
+  - a result is verified only when the quote, and for a dataset its file link, are on that page;
+  - for the file, it reads type and size from the server with HEAD (https and public addresses only, redirects by hand, a GET for headers only when HEAD is refused) and rejects web pages posing as data.
+- **Add to ARE** works only for files the catalog's URL import reads, within its size limit and without a sign-in. Zips and other formats are listed with "download it". The address is checked again at import, and a result that was already added is reused, not copied.
+- **UI:** "Find online" on the Data page, "Find papers" in the Library, and a "Find online" tab in the Canvas palette.
+  - Dataset results can be dragged onto the canvas, where they are imported and placed as a Dataset node.
+  - Paper results can be dragged onto the canvas, where they open the §18 paper choices, or opened in the Library.
+  - Earlier searches can be reopened, since a search takes about two minutes.
+- **Nothing is downloaded without a click.**
+
+**Rationale:** Same principle as paper research (DECISION-011): the agent proposes and the host verifies. A data link from the web is untrusted until ARE has seen it on its source page and asked the server what it is.
+- In live runs with agy, "life expectancy at birth by country and year" found Our World in Data (verified and importable; 21,565 rows imported), the World Bank (verified; a zip) and a Eurostat page (not confirmed, rendered by JavaScript), in about 2 minutes.
+- "Fitting linear mixed-effects models in R with lme4" found the lme4 paper and one more, both verified on arXiv.
+- Dragging the OWID result onto the canvas placed a Dataset node and reused the copy already added.
+
+**Ref:** `services/intake/{finder,find_api,research}.py`, `tools/agy_allow_research.py`, `apps/desktop/src/components/find/{FindPanel,findApi}.ts*`, `components/flow/FlowEditor.tsx`, `components/data-sources/DataSourceManager.tsx`, `components/library/LibraryPage.tsx`, `tests/intake/test_finder.py`

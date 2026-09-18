@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MethodDialog } from '../packs/MethodDialog';
+import { Dialog } from '../ui/Dialog';
+import { FindPanel } from '../find/FindPanel';
 import { PageHeader } from '../shell/PageHeader';
 import { Segmented } from '../ui/Segmented';
 import { btn } from '../data-sources/styles';
@@ -7,7 +9,7 @@ import { BlocksPanel, WrapSection } from './BlocksPanel';
 import type { IncomingPipeline } from '../flow/FlowEditor';
 import {
   BookOpen, CheckCircle, AlertCircle, Circle, Loader2, Upload, Search,
-  GitBranch, Box, FileText, Scale, Cpu, Database, ChevronDown, ChevronRight, ExternalLink,
+  GitBranch, Box, FileText, Scale, Cpu, Database, ChevronDown, ChevronRight, ExternalLink, Globe,
 } from 'lucide-react';
 import type { AppPage } from '../nav/AppNavRail';
 import type {
@@ -29,6 +31,7 @@ const STAGE_LABEL: Record<string, string> = { resolving: 'Found', researching: '
 
 export function LibraryPage({ initialJobId, onOpenInCanvas }: LibraryPageProps) {
   const [tab, setTab] = useState<'papers' | 'blocks'>('papers');
+  const [finding, setFinding] = useState(false);
   const [query, setQuery] = useState('');
   const [jobs, setJobs] = useState<IntakeJob[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(initialJobId ?? null);
@@ -92,7 +95,16 @@ export function LibraryPage({ initialJobId, onOpenInCanvas }: LibraryPageProps) 
   return (
     <div style={s.root}>
       <PageHeader title="Library" context="Turn a paper into a runnable block: find its code, weights and licence, build it, verify it, run it on the Canvas"
-        actions={<Segmented value={tab} options={[['papers', 'Papers'], ['blocks', 'Blocks']]} onChange={setTab} />} />
+        actions={<>
+          <button style={btn()} onClick={() => setFinding(true)} title="Have agy find papers on the web"><Globe size={13} /> Find papers</button>
+          <Segmented value={tab} options={[['papers', 'Papers'], ['blocks', 'Blocks']]} onChange={setTab} />
+        </>} />
+      {finding && (
+        <Dialog title="Find papers online" context="agy searches arXiv, journals and paper indexes; ARE confirms each one on its page"
+          onClose={() => setFinding(false)} width="min(860px, 94vw)" height="min(760px, 90vh)">
+          <FindPanel kind="papers" onOpenPaper={url => { setFinding(false); setTab('papers'); startQuery(url); }} />
+        </Dialog>
+      )}
 
       {backendOnline === false && (
         <div style={s.banner}><AlertCircle size={14} /> Backend offline — start the ARE orchestrator to use the Library</div>

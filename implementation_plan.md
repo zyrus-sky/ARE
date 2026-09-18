@@ -697,3 +697,44 @@ placement.
   - two missing steps implemented and Tested;
   - the approved profile-interval node was placed and connected automatically, and its intervals equal lme4's
     `confint` to three decimals.
+
+## 19. Find data and papers online (approved 2026-10-05)
+
+**Why:** the user asked that agy's web search find datasets and papers for them: listed with their source, and
+ready to download, add to ARE or drag onto the Canvas, instead of the user searching by hand.
+
+**Plan:**
+1. **Search** (`services/intake/finder.py`, `/api/find`): a find job runs a read-only agy agent (`are-web-finder`:
+   `search_web`, `read_url_content`, `finish`) on what the user describes. Its budget is at most 4 searches and 6
+   pages; it may read only the paper-research sites plus 16 data sites, which are added to agy's `read_url` allow
+   rules by `tools/agy_allow_research.py` (approved by the user 2026-10-05).
+   - Datasets come back as: title, what it contains, site, landing page, direct file link, format, licence as
+     stated, a quote from the landing page, and whether a sign-in is needed.
+   - Papers come back as: title, authors, year, link, and a quote from the abstract.
+2. **The host checks every result** (agy's answers are untrusted):
+   - it fetches the landing page itself (allowed sites only, redirects followed by hand, no private addresses);
+   - it marks the result verified only when the quote and the file link are on that page;
+   - it asks the file's server for its type and size (HEAD request, https and public addresses only), and rejects
+     web pages posing as data files;
+   - papers must be on a paper site.
+   - The job's stages are searching, then checking n of m (shown with the step indicator).
+3. **Actions** (nothing is downloaded without a click):
+   - **datasets:** add to ARE (the existing URL import and its size limit; the host re-checks the address),
+     download to the computer, open the page, or drag onto the Canvas (imported, then a Dataset node at the drop
+     point). Zip archives and sign-in datasets are listed but are not imported directly.
+   - **papers:** open in the Library (starts intake), or drag onto the Canvas (the §18 paper flow).
+4. **UI:**
+   - "Find online" on the Data page (datasets) and the Library (papers);
+   - a "Find online" tab in the Canvas palette, whose results can be dragged onto the canvas.
+
+**Checks:** backend tests with a scripted agent and fake fetchers (verification, rejected HTML, size limits, private
+addresses, import); typecheck and lint; live searches for a dataset and a paper; a browser check of the panels and
+the drag onto the canvas.
+
+**Status (2026-10-05): done.** DECISION-024.
+- 14 finder tests pass; the flow, packs and intake suites pass (216). Typecheck is clean and lint has 0 errors.
+- agy's read rules for the data sites were applied, after a backup.
+- Live: a dataset search (OWID verified and imported, 21,565 rows) and a paper search (lme4 verified), about 2 minutes
+  each.
+- Dragging a found dataset onto the canvas placed a Dataset node.
+- The panels were checked in both themes.

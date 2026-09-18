@@ -27,6 +27,8 @@ import { PaperDropDialog, type DroppedPaper } from './PaperDropDialog';
 import { SaveTemplateDialog } from './SaveTemplateDialog';
 import { MethodDialog } from '../packs/MethodDialog';
 import { packsApi } from '../packs/packsApi';
+import { FindPanel } from '../find/FindPanel';
+import { FIND_MIME, findApi, type DraggedDataset } from '../find/findApi';
 import { Segmented } from '../ui/Segmented';
 
 const NODE_MIME = 'application/x-are-flow-node';
@@ -108,7 +110,8 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [tab, setTab] = useState<string>('params');
-  const { datasets, loaded, refresh: refreshDatasets } = useDatasetStore();
+  const { datasets, loaded, refresh: refreshDatasets, upsert: upsertDataset } = useDatasetStore();
+  const [paletteTab, setPaletteTab] = useState<'nodes' | 'find'>('nodes');
   const rf = useReactFlow();
   const wrapper = useRef<HTMLDivElement>(null);
   const idCounter = useRef(0);
@@ -216,11 +219,12 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
     setNodes(ns => ns.map(n => (ids.has(n.id) && n.data.state ? { ...n, data: { ...n.data, stale: true } } : n)));
   }, [setNodes]);
 
-  const addNode = useCallback((type: string, position?: { x: number; y: number }, given?: NodeSpec) => {
+  const addNode = useCallback((type: string, position?: { x: number; y: number }, given?: NodeSpec,
+                               init?: { params?: Record<string, unknown>; label?: string }) => {
     const spec = given ?? specs[type];
     if (!spec) return;
     const id = `${type}_${Date.now().toString(36)}${(idCounter.current++).toString(36)}`;
-    const params = Object.fromEntries(spec.params.map(p => [p.key, p.default]));
+    const params = { ...Object.fromEntries(spec.params.map(p => [p.key, p.default])), ...(init?.params ?? {}) };
     const rect = wrapper.current?.getBoundingClientRect();
     setNodes(ns => {
       // Next to the selected node, else the view centre; then step down until the spot is free
@@ -228,7 +232,7 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
       let pos = position ?? (sel ? { x: sel.position.x + 300, y: sel.position.y }
         : rf.screenToFlowPosition({ x: (rect?.left ?? 0) + (rect?.width ?? 800) / 2 - 100, y: (rect?.top ?? 0) + (rect?.height ?? 600) / 2 - 50 }));
       while (!position && ns.some(n => Math.abs(n.position.x - pos.x) < 200 && Math.abs(n.position.y - pos.y) < 110)) pos = { x: pos.x, y: pos.y + 130 };
-      return [...ns.map(n => ({ ...n, selected: false })), decorate({ id, type: 'flow', position: pos, selected: true, data: { nodeType: type, label: spec.label, params } })];
+      return [...ns.map(n => ({ ...n, selected: false })), decorate({ id, type: 'flow', position: pos, selected: true, data: { nodeType: type, label: init?.label ?? spec.label, params } })];
     });
     setSelectedId(id); setTab('params'); setDirty(true);
   }, [decorate, rf, setNodes, specs]);
@@ -473,16 +477,29 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
     setFileOver(false);
     const type = e.dataTransfer.getData(NODE_MIME);
     if (type) { addNode(type, rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); return; }
+    const found = e.dataTransfer.getData(FIND_MIME);          // a dataset from "Find online" (§19): import it, then a Dataset node
+    if (found) { addFoundDataset(JSON.parse(found) as DraggedDataset, rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); return; }
     const pdf = Array.from(e.dataTransfer.files).find(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
     if (pdf) { setPaperDrop({ file: pdf }); return; }
     const link = (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain')).trim().split(/\s+/)[0] ?? '';
     if (link && looksLikePaper(link)) setPaperDrop({ query: link });
     else if (e.dataTransfer.files.length) setError('Drop a paper as a PDF, or an arXiv, DOI or GitHub link. Data files go on the Data page.');
   };
+  /** Adds a dataset "Find online" found to the data catalog and puts a Dataset node for it on the canvas. */
+  const addFoundDataset = (d: DraggedDataset, position?: { x: number; y: number }) => {
+    setStatus(`Adding “${d.title}” to ARE…`); setError(null);
+    findApi.importResult(d.job, d.index).then(added => {
+      added.forEach(upsertDataset);
+      added.forEach((info, k) => addNode('dataset_source', position && { x: position.x, y: position.y + k * 130 }, undefined,
+        { params: { dataset: info.id }, label: info.name.slice(0, 60) }));
+      setStatus(`Added “${d.title}” (${added.map(a => `${a.row_count.toLocaleString()} rows`).join(', ')})`);
+    }).catch(err => { setStatus(null); setError((err as Error).message); });
+  };
+
   const onDragOver = (e: DragEvent) => {
     e.preventDefault();
     const types = Array.from(e.dataTransfer.types);
-    if (!types.includes(NODE_MIME) && (types.includes('Files') || types.includes('text/uri-list'))) setFileOver(true);
+    if (!types.includes(NODE_MIME) && !types.includes(FIND_MIME) && (types.includes('Files') || types.includes('text/uri-list'))) setFileOver(true);
   };
 
   const categories = useMemo(() => {
@@ -548,7 +565,18 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
 
       <div className="flow-body" style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         {/* Palette (hidden while a side panel is open in a narrow window: see .flow-palette in index.css) */}
-        <div className={`flow-palette${rightOpen ? ' crowded' : ''}`} style={{ width: 230, flexShrink: 0, borderRight: '1px solid var(--line-strong)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <div className={`flow-palette${rightOpen ? ' crowded' : ''}`} style={{ width: paletteTab === 'find' ? 330 : 230, flexShrink: 0, borderRight: '1px solid var(--line-strong)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <div style={{ padding: '8px 8px 0' }}>
+            <Segmented label="Palette" value={paletteTab} onChange={setPaletteTab} options={[['nodes', 'Nodes'], ['find', 'Find online']]} />
+          </div>
+          {paletteTab === 'find' ? (
+            <div style={{ flex: 1, minHeight: 0, padding: 8, display: 'flex', flexDirection: 'column' }}>
+              <FindPanel kind="datasets" allowKindSwitch compact draggable
+                onImported={added => { added.forEach(upsertDataset); added.forEach(info => addNode('dataset_source', undefined, undefined, { params: { dataset: info.id }, label: info.name.slice(0, 60) })); }}
+                onOpenPaper={url => setPaperDrop({ query: url })} />
+              <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 6 }}>Drag a result onto the canvas: a dataset becomes a Dataset node, a paper opens the paper choices.</div>
+            </div>
+          ) : (<>
           <div style={{ padding: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, ...input, padding: '5px 8px' }}>
               <Search size={12} color={MUTED} />
@@ -571,6 +599,7 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
               </div>
             ))}
           </div>
+          </>)}
         </div>
 
         {/* Canvas */}

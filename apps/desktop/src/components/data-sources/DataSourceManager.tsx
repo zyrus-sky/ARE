@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FlaskConical, Loader2, Plus, RefreshCw, Search } from 'lucide-react';
+import { FlaskConical, Globe, Loader2, Plus, RefreshCw, Search } from 'lucide-react';
 import type { DatasetInfo } from '../../../../../packages/types/src/dataset';
 import { datasets as api, formatBytes, formatCount } from '../../lib/api';
 import { useDatasetStore } from '../../stores/DatasetStore';
 import { AddDataDialog } from './AddDataDialog';
 import { DatasetDetail } from './DatasetDetail';
 import { PageHeader } from '../shell/PageHeader';
+import { Dialog } from '../ui/Dialog';
+import { FindPanel } from '../find/FindPanel';
 import { ACCENT, KIND_COLORS, MUTED, btn, errorBox } from './styles';
 
 interface Props {
@@ -26,6 +28,7 @@ export default function DataSourceManager({ onOpenInGrid, onOpenOnGlobe, initial
   const [kind, setKind] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(initialDatasetId ?? null);
   const [adding, setAdding] = useState(false);
+  const [finding, setFinding] = useState(false);
   const [sampleBusy, setSampleBusy] = useState(false);
   const [sampleError, setSampleError] = useState<string | null>(null);
 
@@ -71,6 +74,7 @@ export default function DataSourceManager({ onOpenInGrid, onOpenOnGlobe, initial
               {sampleBusy ? <Loader2 size={13} className="spin" /> : <FlaskConical size={13} />} Load sample data
             </button>
           )}
+          <button style={btn()} onClick={() => setFinding(true)} title="Have agy find datasets on the web"><Globe size={13} /> Find online</button>
           <button style={btn('primary')} onClick={() => setAdding(true)}><Plus size={14} /> Add data</button>
         </>} />
 
@@ -136,6 +140,12 @@ export default function DataSourceManager({ onOpenInGrid, onOpenOnGlobe, initial
         </div>
       </div>
       {adding && <AddDataDialog onClose={() => setAdding(false)} onImported={onImported} />}
+      {finding && (
+        <Dialog title="Find datasets online" context="agy searches the web; ARE confirms each result on its page before listing it"
+          onClose={() => setFinding(false)} width="min(860px, 94vw)" height="min(760px, 90vh)">
+          <FindPanel kind="datasets" onImported={onImported} />
+        </Dialog>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
-"""Allow agy to read the research domains ARE's web-research agent uses (DECISION-011).
+"""Allow agy to read the research domains ARE's web-research agent uses (DECISION-011), and the open-data sites the
+data finder reads (DECISION-024).
 
     python tools/agy_allow_research.py          # add missing read_url(<domain>) rules
     python tools/agy_allow_research.py --check  # report what is missing, change nothing
@@ -17,14 +18,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from services.intake.research import RESEARCH_DOMAINS  # noqa: E402
+from services.intake.research import DATA_DOMAINS, RESEARCH_DOMAINS  # noqa: E402
 
 SETTINGS = Path.home() / ".gemini" / "antigravity-cli" / "settings.json"
 
 
 def merge_rules(settings: dict) -> tuple[dict, list[str]]:
     allow = settings.setdefault("permissions", {}).setdefault("allow", [])
-    added = [r for r in (f"read_url({d})" for d in RESEARCH_DOMAINS) if r not in allow]
+    added = [r for r in (f"read_url({d})" for d in RESEARCH_DOMAINS + DATA_DOMAINS) if r not in allow]
     allow.extend(added)
     return settings, added
 
