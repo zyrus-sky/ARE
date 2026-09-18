@@ -176,6 +176,41 @@ def testable(graph: dict) -> str | None:
     return None
 
 
+def read_paper(intake, job_id: str, progress: Callable[[str, str | None], None],
+               cancelled: Callable[[], bool] = lambda: False, wait_s: float = PAPER_WAIT_S) -> tuple[str, str]:
+    """Waits for a Library intake job to find its paper, then returns (the text intake read, a one-line summary).
+    ``progress(detail, title)`` reports what intake is doing. Falls back to the abstract when no text was kept."""
+    progress("Finding the paper", None)
+    deadline = time.time() + wait_s
+    while True:
+        if cancelled():
+            raise _Cancelled()
+        job = intake.get(job_id)
+        if not job:
+            raise RuntimeError("the paper's intake job is gone")
+        resolving = next((s for s in job.stages if s.name == "resolving"), None)
+        title = job.readiness.paper.title if job.readiness and job.readiness.paper else None
+        if job.status == "failed" and not (resolving and resolving.state == "done"):
+            raise RuntimeError(f"could not read the paper: {job.error or 'intake failed'}")
+        if resolving and resolving.state == "done":
+            break
+        if time.time() > deadline:
+            raise RuntimeError("the paper is taking too long to fetch; try again from the Library")
+        progress((resolving.detail if resolving else None) or "Finding the paper", title)
+        time.sleep(1.0)
+    progress("Reading the text", title)
+    text = intake.paper_text(job_id, refetch=True) or ""
+    job = intake.get(job_id)
+    paper = job.readiness.paper if job and job.readiness else None
+    if not text.strip() and paper and paper.abstract:
+        return f"<metadata>\ntitle: {paper.title}\nabstract: {paper.abstract}\n</metadata>", "Only the abstract was available"
+    if not text.strip():
+        raise RuntimeError("Library intake found no text for this paper: open it in the Library to see what it found"
+                           + (" (a PDF uploaded before this feature: add it again)" if job and job.query == "(uploaded PDF)" else ""))
+    short = len(text) > MAX_PAPER_CHARS
+    return text, f"{len(text):,} characters" + (f", the first {MAX_PAPER_CHARS:,} used" if short else "")
+
+
 # ─── conversations ────────────────────────────────────────────────────────────
 
 @dataclass
@@ -382,36 +417,12 @@ class AssistStore:
 
     def _read_paper(self, c: Conversation, turn: Turn) -> str:
         """Waits for intake to find the paper, then returns the text it read."""
-        store, jid = self.intake(), turn.paper["job_id"]
-        self._stage(c, turn, "paper", "running", "Finding the paper")
-        deadline = time.time() + PAPER_WAIT_S
-        while True:
-            self._check_cancel(c)
-            job = store.get(jid)
-            if not job:
-                raise RuntimeError("the paper's intake job is gone")
-            resolving = next((s for s in job.stages if s.name == "resolving"), None)
-            if job.readiness and job.readiness.paper:
-                turn.paper["title"] = job.readiness.paper.title
-            if job.status == "failed" and not (resolving and resolving.state == "done"):
-                raise RuntimeError(f"could not read the paper: {job.error or 'intake failed'}")
-            if resolving and resolving.state == "done":
-                break
-            if time.time() > deadline:
-                raise RuntimeError("the paper is taking too long to fetch; try again from the Library")
-            self._stage(c, turn, "paper", "running", (resolving.detail if resolving else None) or "Finding the paper")
-            time.sleep(1.0)
-        self._stage(c, turn, "paper", "running", "Reading the text")
-        text = store.paper_text(jid, refetch=True) or ""
-        job = store.get(jid)
-        if not text.strip() and job and job.readiness and job.readiness.paper and job.readiness.paper.abstract:
-            text = f"<metadata>\ntitle: {job.readiness.paper.title}\nabstract: {job.readiness.paper.abstract}\n</metadata>"
-            self._stage(c, turn, "paper", "done", "Only the abstract was available")
-        elif not text.strip():
-            raise RuntimeError("intake found no text for this paper (an uploaded PDF from before this feature: add it again)")
-        else:
-            short = len(text) > MAX_PAPER_CHARS
-            self._stage(c, turn, "paper", "done", f"{len(text):,} characters" + (f", the first {MAX_PAPER_CHARS:,} used" if short else ""))
+        def progress(detail: str, title: str | None) -> None:
+            if title:
+                turn.paper["title"] = title
+            self._stage(c, turn, "paper", "running", detail)
+        text, done = read_paper(self.intake(), turn.paper["job_id"], progress, lambda: self._cancel[c.id].is_set())
+        self._stage(c, turn, "paper", "done", done)
         return text[:MAX_PAPER_CHARS]
 
     def _prompt(self, c: Conversation, turn: Turn, graph: dict, states: dict | None, scope: list[DatasetInfo],

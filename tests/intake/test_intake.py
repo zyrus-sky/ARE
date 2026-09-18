@@ -143,6 +143,9 @@ def full_routes(**overrides) -> dict[str, object]:
     ("https://arxiv.org/abs/2304.12306v2", "arxiv", "2304.12306"),
     ("arXiv:2208.05868", "arxiv", "2208.05868"),
     ("2208.05868", "arxiv", "2208.05868"),
+    ("https://arxiv.org/abs/physics/0508025", "arxiv", "physics/0508025"),     # ids from before 2007 name the archive
+    ("arXiv:hep-th/9711200v3", "arxiv", "hep-th/9711200"),
+    ("math.AG/0101001", "arxiv", "math.AG/0101001"),
     ("https://doi.org/10.48550/arXiv.2304.12306", "arxiv", "2304.12306"),
     ("10.1111/2041-210X.13472", "doi", "10.1111/2041-210X.13472"),
     ("https://github.com/weecology/DeepForest.git", "github", "weecology/DeepForest"),
@@ -627,3 +630,12 @@ def test_readme_training_hardware_is_not_an_inference_requirement():
     card = static_card(bundle)
     assert card.hardware.value.min_vram_gb is None
     assert any("for training" in n for n in bundle.report.notes)
+
+
+def test_arxiv_feed_entries_with_old_style_ids():
+    from services.intake.resolver import _parse_arxiv_feed
+    xml = ('<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>http://arxiv.org/abs/physics/0508025v5</id>'
+           "<title>An index to quantify an individual's scientific research output</title>"
+           "<published>2005-08-03T00:00:00Z</published><author><name>J. E. Hirsch</name></author></entry></feed>")
+    [p] = _parse_arxiv_feed(xml)
+    assert (p.arxiv_id, p.year, p.url) == ("physics/0508025", 2005, "https://arxiv.org/abs/physics/0508025")

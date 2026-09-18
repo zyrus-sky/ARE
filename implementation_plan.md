@@ -612,3 +612,57 @@ progress and placement in both themes.
 - Live agy turns worked: build, change, question, and the lme4 paper on the sleep data.
 - The browser check passed in both themes: panel, progress steps, node-by-node placement, Undo, paper drop dialog,
   Save as template, and My templates.
+
+## 17. Methods from papers become nodes (approved 2026-10-05)
+
+**Why:** many papers describe a method (a formula, an estimator or algorithm, a physical model, a way to fine-tune a
+network) without releasing code. The Library needs code; the Canvas assistant can only connect existing nodes and
+lists such methods as gaps. The user asked to turn these methods into nodes: formulas, algorithms and physics models
+first, with checks; AI fine-tuning methods too, but not tested, with a warning that this computer may not handle them.
+
+**Plan:**
+1. **Extract** (`services/packs/methods.py`, agy first): from the text intake read (§16), the model describes one method:
+   - its kind (formula, algorithm, physics, ml_training);
+   - its equations (LaTeX copied from the paper, with labels and symbol meanings);
+   - its inputs, parameters, outputs and assumptions;
+   - test cases with answers known without running it.
+2. **Test cases:**
+   - **From the paper:** worked examples, table rows, reported numbers. Each must quote the paper verbatim; the quote
+     is checked against the paper text, and the expected numbers must appear in it. A test that fails either check is
+     dropped, or kept only as an ordinary check.
+   - **Special cases** that follow from the paper's equations.
+   - **Invariants:** value ranges, row counts.
+   - fine-tuning methods get no tests.
+3. **Implement:** the model writes a pack tool (manifest, `main.py` on the `are_io` contract, and an equation-to-code
+   map).
+   - Formulas, algorithms and physics run on the medical pack's `medical-core` runtime (numpy, SciPy, statsmodels,
+     scikit-learn): no download.
+   - Fine-tuning methods run on `clinical-nlp` (PyTorch and Transformers on CPU, small bundled models).
+   - The registry learns cross-pack runtime references (`<pack>/<runtime>`).
+4. **Check in the sandbox:** the imports, then the tests, with up to two repairs from the failures, the same loop as
+   tailoring.
+   - Trust: **Reproduced** when every kept test passes and at least one comes from the paper with a verified quote;
+     **Tested** when they pass without one; **Untested** for fine-tuning methods. The untested label comes with a
+     warning that training may be too heavy for this computer (CPU-only sandbox, 4 GB GPU).
+5. **Review:** the method's equations next to the code that implements them, every test with its source, the code and
+   the warnings. Approving installs the tool into a **My methods** pack (`packs/methods/`, tools in
+   `data/packs/variants/methods/`). From there it is a Canvas node, can be tailored and is used by the assistant.
+6. **Entry points:**
+   - a third choice when a paper is dropped on the Canvas;
+   - "Implement as a node" on each gap the assistant lists;
+   - "Implement a method" on the My methods pack page;
+   - "Implement its method" on a Library paper.
+
+**Checks:** backend tests with a scripted model and a fake sandbox (quote check, number check, test files, repair,
+trust, ml_training without tests, approval, cross-pack runtime); typecheck and lint; live runs with agy on a formula
+paper, an algorithm paper and a physics paper; a browser check of the review dialog in both themes.
+
+**Status (2026-10-05): done.** DECISION-022.
+- 8 method tests pass, plus the packs, flow and intake suites. Typecheck is clean and lint has 0 errors.
+- Live runs:
+  - SIR model: Tested (5 of 5); the installed node matches an independent integration;
+  - h-index: Tested (8 of 8, after one repair);
+  - LoRA: Untested, with the warning.
+- The review dialog was checked in both themes.
+- Fixed on the way: old-style arXiv ids in intake, empty test tables, and tests whose expected values only repeat their
+  inputs (they no longer count as the paper's result).

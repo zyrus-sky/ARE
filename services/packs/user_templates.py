@@ -15,9 +15,9 @@ from typing import Any
 
 from services.flow.core import REGISTRY
 from services.packs.model import TemplateSpec
-from services.packs.registry import DATA_DIR
+from services.packs.registry import get_registry
 
-ROOT = DATA_DIR / "templates"
+ROOT: Path | None = None          # tests set it; otherwise the registry's data folder (data/packs/templates)
 PREFIX = "my."
 PACK = {"id": "my", "name": "My templates", "icon": ""}
 MAX_TEMPLATES = 500
@@ -102,10 +102,14 @@ def infer_inputs(graph: dict) -> list[dict[str, Any]]:
     return out
 
 
+def _root() -> Path:
+    return ROOT or get_registry().data_dir / "templates"
+
+
 def _path(template_id: str) -> Path:
     if not template_id.startswith(PREFIX) or not re.fullmatch(r"[a-z0-9_]{1,80}", template_id[len(PREFIX):]):
         raise KeyError(template_id)
-    return ROOT / f"{template_id}.json"
+    return _root() / f"{template_id}.json"
 
 
 def save(name: str, description: str, category: str, graph: dict, inputs: list[dict], answer: list[str] | None = None,
@@ -141,7 +145,7 @@ def save(name: str, description: str, category: str, graph: dict, inputs: list[d
                         answer=[a for a in answer or [] if a in ids])
     if len(list_all()) >= MAX_TEMPLATES and not _path(tid).exists():
         raise ValueError(f"at most {MAX_TEMPLATES} templates")
-    ROOT.mkdir(parents=True, exist_ok=True)
+    _root().mkdir(parents=True, exist_ok=True)
     tmp = _path(tid).with_suffix(".tmp")
     tmp.write_text(json.dumps(spec.model_dump(), indent=1, default=str), encoding="utf-8")
     tmp.replace(_path(tid))
@@ -150,7 +154,7 @@ def save(name: str, description: str, category: str, graph: dict, inputs: list[d
 
 def list_all() -> list[TemplateSpec]:
     out = []
-    for f in sorted(ROOT.glob(f"{PREFIX}*.json")) if ROOT.is_dir() else []:
+    for f in sorted(_root().glob(f"{PREFIX}*.json")) if _root().is_dir() else []:
         try:
             out.append(TemplateSpec.model_validate_json(f.read_text(encoding="utf-8")))
         except ValueError:

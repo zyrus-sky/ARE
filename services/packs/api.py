@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from services.data.api import require_client
-from services.packs import tailor, user_templates
+from services.packs import methods, tailor, user_templates
 from services.packs.jobs import PackJob, get_jobs
 from services.packs.registry import Pack, get_registry
 from services.packs.tailor import TailorJob
@@ -293,3 +293,47 @@ def delete_template(template_id: str) -> dict:
     if not user_templates.delete(template_id):
         raise HTTPException(404, "template not found")
     return {"deleted": template_id}
+
+
+# ─── methods from papers (§17) ─────────────────────────────────────────────────
+
+class MethodRequest(BaseModel):
+    paper_job: str
+    focus: str = ""
+
+
+@router.post("/api/methods", response_model=methods.MethodJob, status_code=202, dependencies=[Depends(require_client)])
+def implement_method(req: MethodRequest) -> methods.MethodJob:
+    """Implement a method a paper describes (a Library intake job) as a tool, for review."""
+    try:
+        return methods.get_store().submit(req.paper_job, req.focus)
+    except methods.MethodError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.get("/api/methods", response_model=list[methods.MethodJob])
+def list_methods(limit: int = 30) -> list[methods.MethodJob]:
+    return methods.get_store().list(min(max(limit, 1), 200))
+
+
+@router.get("/api/methods/{job_id}", response_model=methods.MethodJob)
+def get_method(job_id: str) -> methods.MethodJob:
+    job = methods.get_store().get(job_id)
+    if not job:
+        raise HTTPException(404, "method job not found")
+    return job
+
+
+@router.post("/api/methods/{job_id}/{decision}", response_model=methods.MethodJob, dependencies=[Depends(require_client)])
+def review_method(job_id: str, decision: str) -> methods.MethodJob:
+    store = methods.get_store()
+    try:
+        if decision == "approve":
+            return store.approve(job_id)
+        if decision == "reject":
+            return store.reject(job_id)
+    except KeyError as e:
+        raise HTTPException(404, "method job not found") from e
+    except methods.MethodError as e:
+        raise HTTPException(409, str(e)) from e
+    raise HTTPException(400, "decision must be approve or reject")

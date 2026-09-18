@@ -1,7 +1,7 @@
 /** Domain packs: runtimes (built images with their models), tools with golden-test results, templates, playbook. */
 import { PackIcon } from '../flow/categoryIcons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Code2, FlaskConical, GitFork, Hammer, Loader2, Lock, RefreshCw, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Code2, FlaskConical, GitFork, Hammer, Loader2, Lock, RefreshCw, SquareFunction, Trash2 } from 'lucide-react';
 import { btn, errorBox } from '../data-sources/styles';
 import { packsApi, type Pack, type PackJob, type PackTool, type ToolCode } from './packsApi';
 import { AddPackPanel } from './AddPackPanel';
@@ -9,6 +9,8 @@ import { PassMark, TailorDialog } from './TailorDialog';
 import { PageHeader } from '../shell/PageHeader';
 import { Segmented } from '../ui/Segmented';
 import { Trust } from './Trust';
+import { MethodDialog } from './MethodDialog';
+import type { MethodJob } from './packsApi';
 
 interface Props { onUseTemplate: (id: string) => void }
 
@@ -56,7 +58,8 @@ function ToolRow({ tool, onTest, testing, onTailor, onRemoved }: ToolRowProps) {
       <button onClick={() => setOpen(v => !v)} style={rowBtn} aria-expanded={open}>
         {open ? <ChevronDown size={13} color="var(--text-3)" /> : <ChevronRight size={13} color="var(--text-3)" />}
         <span style={{ fontWeight: 500, flex: 1, textAlign: 'left', minWidth: 0 }}>{tool.name}
-          {tool.origin && <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 400, color: 'var(--text-3)' }}>tailored from {tool.origin.derived_from.split('.')[1]}</span>}
+          {tool.origin?.derived_from && <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 400, color: 'var(--text-3)' }}>tailored from {tool.origin.derived_from.split('.')[1]}</span>}
+          {tool.origin?.paper_job && <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 400, color: 'var(--text-3)' }}>{(tool.origin.kind ?? 'method').replace('_', ' ')} from a paper</span>}
         </span>
         <span className="mono" style={{ fontSize: 11.5, color: 'var(--text-3)' }}>{tool.inputs.map(p => p.type).join(', ') || '—'} → {tool.outputs.map(p => p.type).join(', ')}</span>
         <Trust level={tool.trust} />
@@ -64,7 +67,9 @@ function ToolRow({ tool, onTest, testing, onTailor, onRemoved }: ToolRowProps) {
       {open && (
         <div style={{ padding: '2px 14px 14px 35px', fontSize: 12.5, color: 'var(--text-2)', display: 'grid', gap: 8 }}>
           <div style={{ maxWidth: '76ch', lineHeight: 1.5 }}>{tool.description}</div>
-          {tool.origin && <div style={{ color: 'var(--text-2)' }}>Your request: “{tool.origin.request}”</div>}
+          {tool.origin?.request && <div style={{ color: 'var(--text-2)' }}>Your request: “{tool.origin.request}”</div>}
+          {tool.origin?.paper && <div style={{ color: 'var(--text-2)' }}>Implemented from “{tool.origin.paper}”</div>}
+          {tool.origin?.warning && <div style={{ ...errorBox, color: 'var(--warning)', background: 'var(--warning-soft)', border: '1px solid color-mix(in srgb, var(--warning) 40%, transparent)' }}>{tool.origin.warning}</div>}
           <div style={{ color: 'var(--text-3)' }}>Runtime <code>{tool.runtime}</code> · node <code>tool:{tool.key}</code></div>
           {tool.tests.length > 0 && (
             <div>
@@ -89,7 +94,7 @@ function ToolRow({ tool, onTest, testing, onTailor, onRemoved }: ToolRowProps) {
             <button style={btn('ghost')} onClick={toggleCode}><Code2 size={12} /> {code ? 'Hide code' : 'Code'}</button>
             {tool.inputs.length + tool.outputs.length > 0 && <button style={btn('ghost')} onClick={onTailor} title="Have the agent write a changed copy of this tool for you to review"><GitFork size={12} /> Tailor…</button>}
             {tool.origin && (confirmRemove
-              ? <button style={btn('danger')} onClick={remove}><Trash2 size={12} /> Remove this tailored tool</button>
+              ? <button style={btn('danger')} onClick={remove}><Trash2 size={12} /> Remove this {tool.origin.paper_job ? 'method' : 'tailored tool'}</button>
               : <button style={btn('ghost')} onClick={() => setConfirmRemove(true)}><Trash2 size={12} /> Remove</button>)}
           </div>
           {err && <div style={errorBox}>{err}</div>}
@@ -167,6 +172,7 @@ export function PacksPage({ onUseTemplate }: Props) {
                 </div>
                 <p style={{ fontSize: 13.5, color: 'var(--text-2)', lineHeight: 1.55, margin: '8px 0 0', maxWidth: '76ch' }}>{d.description}</p>
                 {d.errors.map(e => <div key={e} style={{ ...errorBox, marginTop: 6 }}>{e}</div>)}
+                {d.id === 'methods' && <MethodsPanel onInstalled={load} />}
                 {d.third_party && (
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, fontSize: 12, color: 'var(--text-3)' }}>
                     <span style={{ ...thirdParty, marginLeft: 0 }}>third-party</span>
@@ -289,6 +295,33 @@ function BuildError({ text }: { text: string }) {
         {more && <button onClick={() => setOpen(o => !o)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--danger)', textDecoration: 'underline', cursor: 'pointer', font: 'inherit', whiteSpace: 'nowrap' }}>{open ? 'Hide log' : 'Show log'}</button>}
       </div>
       {open && <pre style={{ margin: '6px 0 0', maxHeight: 240, overflow: 'auto', fontSize: 11.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: 'var(--text-2)' }}>{text}</pre>}
+    </div>
+  );
+}
+
+/** The My methods pack: implement a method from a paper, and the requests so far (§17). */
+function MethodsPanel({ onInstalled }: { onInstalled: () => void }) {
+  const [jobs, setJobs] = useState<MethodJob[] | null>(null);
+  const [open, setOpen] = useState<{ id?: string } | null>(null);
+  const load = useCallback(() => packsApi.methods().then(setJobs).catch(() => setJobs([])), []);
+  useEffect(() => { load(); }, [load]);
+  const STATUS: Record<MethodJob['status'], string> = { queued: 'waiting', running: 'working', review: 'waiting for your review', approved: 'installed', rejected: 'rejected', failed: 'failed' };
+  return (
+    <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
+      <div><button style={btn('primary')} onClick={() => setOpen({})}><SquareFunction size={13} /> Implement a method from a paper</button></div>
+      {!!jobs?.length && (
+        <div className="list-rows">
+          {jobs.slice(0, 8).map(j => (
+            <button key={j.id} className="row-hover" onClick={() => setOpen({ id: j.id })}
+              style={{ display: 'flex', gap: 10, alignItems: 'baseline', width: '100%', textAlign: 'left', padding: '8px 14px', border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', font: 'inherit', fontSize: 12.5 }}>
+              <span style={{ fontWeight: 500, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{j.name ?? j.method?.name ?? j.paper_title}</span>
+              <span style={{ color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '40%' }}>{j.paper_title}</span>
+              <span style={{ color: j.status === 'review' ? 'var(--accent)' : j.status === 'failed' ? 'var(--danger)' : 'var(--text-3)', whiteSpace: 'nowrap' }}>{STATUS[j.status]}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {open && <MethodDialog jobId={open.id ?? null} onClose={() => { setOpen(null); load(); onInstalled(); }} />}
     </div>
   );
 }

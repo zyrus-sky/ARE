@@ -144,7 +144,7 @@ def imports_of(code: str) -> list[str]:
 
 def context(tool: Tool, registry: PackRegistry, request: str) -> str:
     pack = registry.packs()[tool.pack]
-    rt = pack.runtimes.get(tool.spec.runtime)
+    rt = registry.runtime(tool.pack, tool.spec.runtime)     # may be another pack's ("<pack>/<runtime>")
     cases = {name: {k: c.get(k) for k in ("description", "inputs", "params", "expected")} for name, c in _cases(tool).items()}
     lib = ""
     if tool.lib:

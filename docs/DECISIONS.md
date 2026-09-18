@@ -293,3 +293,50 @@ Three things are not done here; each is a change at a trust boundary and goes to
 
 **Data sent:** the same as Ask (DECISION-014): the catalog, the canvas graph, and dataset schemas with a few example values. With a paper, the paper's text goes too. Rows are never sent.
 **Ref:** `services/flow/{assist,assist_api,agent,llm}.py`, `services/intake/jobs.py`, `services/packs/{user_templates,api}.py`, `apps/desktop/src/components/flow/{AssistPanel,PaperDropDialog,SaveTemplateDialog,assistApi,FlowEditor}.tsx`, `components/ui/Stepper.tsx`, `tests/flow/test_assist.py`, `tests/packs/test_user_templates.py`
+
+## DECISION-022: Methods described in papers become tools, checked against the paper and reviewed equation by equation
+**Context:** Many papers describe a method without releasing code: a formula, an estimator, a physical model, a way to fine-tune a network. The Library needs code, and the Canvas assistant can only connect existing nodes. The user asked to turn such methods into nodes. Formulas, algorithms and physics come first, with tests. AI fine-tuning methods are included but not tested, with a warning that the device may not handle them.
+**Decision:** `services/packs/methods.py` (`/api/methods`) reuses the tailoring loop (§13), starting from a paper instead of a tool.
+- **Describe:** the model (agy first) receives the text Library intake read. It returns one method:
+  - its kind (formula, algorithm, physics, ml_training);
+  - its equations as LaTeX copied from the paper;
+  - its inputs, parameters, outputs and assumptions;
+  - test cases with answers known without running it.
+- **Check the test cases on the host:**
+  - a case "from the paper" must quote the paper verbatim, found with intake's tolerant matcher with LaTeX commands ignored;
+  - its expected numbers must appear in that quote, allowing for the decimals written and for percentages;
+  - otherwise it is dropped (no quote) or kept as an ordinary check (numbers not in the quote);
+  - fine-tuning methods get no tests.
+- **Write:** the model writes a pack tool (manifest, `main.py` on the `are_io` contract, an equation-to-code map; each mapped snippet is checked to be in the code). Tools run on another pack's runtime, a new cross-pack reference `<pack>/<runtime>`:
+  - formulas, algorithms and physics on `medical/medical-core` (numpy, SciPy, statsmodels, scikit-learn);
+  - fine-tuning on `medical/clinical-nlp` (PyTorch, Transformers, bundled small models).
+
+  No download is needed for either.
+- **Test:** imports are checked in the run sandbox, then the cases run there. Failures go back to the model at most twice. It may drop a case only by showing its expectation is wrong; the review shows that.
+- **Trust:**
+  - **Reproduced** when every check passes and one is a paper result with a verified quote (`case.json` keeps `reproduces`, so a later re-test keeps the level);
+  - **Tested** when they pass without one;
+  - **Failed** when a check fails;
+  - **Untested** when nothing could be checked: fine-tuning methods, which carry a warning about memory and the CPU-only sandbox.
+- **Review:** each equation beside its code, every check with its source and quote, the dropped cases with reasons, the code and the warnings. Approving installs into the **My methods** pack (`packs/methods/`, tools in `data/packs/variants/methods/`).
+- **Entry points:**
+  - a third choice when a paper is dropped on the Canvas;
+  - "Implement as a node" on the assistant's gaps;
+  - My methods on the Packs page;
+  - "Implement its method" on a Library paper.
+- **Also changed:** intake now recognises old-style arXiv ids (`physics/0508025`), and user templates live under the registry's data folder.
+
+**Rationale:** Without the authors' code, the strongest evidence is a result the paper itself reports. Checking the quote and its numbers mechanically stops the model from inventing that evidence. A test whose "expected" values only repeat its inputs does not count either. Below that, cases derived from the equations and invariants are useful but weaker, so the trust labels say which evidence a tool has.
+
+In live runs with agy (gemini-3.8-flash-medium) and the Podman sandbox:
+- **SIR model** (Harko et al., arXiv 1403.2160):
+  - read in 8 s, described in 49 s, written in 56 s;
+  - 5 of 5 checks passed in 21 s on the first attempt, with all five equations found in the code;
+  - installed as a node, it ran in the sandbox in 5 s and matched an independent high-precision integration to four decimals.
+- **h-index** (Hirsch, arXiv physics/0508025): 8 of 8 hand-derived checks passed after one repair. Two bugs found on the way were fixed: old-style arXiv ids, and empty test tables.
+- **LoRA** (arXiv 2106.09685):
+  - written as a fine-tuning tool for the clinical-nlp runtime (a `LoRALinear` layer over frozen weights, all four equations mapped);
+  - not run, Untested, with the warning.
+- None of the three papers reports a worked example with reproducible numbers, so none earned Reproduced. The Reproduced path is covered by the tests.
+
+**Ref:** `services/packs/{methods,registry,tools,api}.py`, `services/flow/{assist,nodes_tools}.py`, `services/intake/{query,resolver}.py`, `packs/methods/`, `apps/desktop/src/components/packs/MethodDialog.tsx`, `components/flow/{PaperDropDialog,AssistPanel,FlowEditor}.tsx`, `tests/packs/test_methods.py`

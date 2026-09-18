@@ -15,7 +15,26 @@ export interface PackTool {
   tests: TestCase[]; tested_at: string | null; origin: ToolOrigin | null;
 }
 /** Where a tailored tool came from (tailor.json). */
-export interface ToolOrigin { derived_from: string; parent_hash: string; request: string; job: string }
+/** Where an approved tool came from: a tailored copy of a tool, or a method implemented from a paper (§17). */
+export interface ToolOrigin {
+  derived_from?: string; parent_hash?: string; request?: string; job?: string;
+  paper_job?: string; paper?: string; kind?: MethodKind; warning?: string | null;
+}
+export type MethodKind = 'formula' | 'algorithm' | 'physics' | 'ml_training';
+export interface MethodStage { key: string; label: string; state: 'pending' | 'running' | 'done' | 'failed' | 'skipped'; detail: string | null; started: number | null; finished: number | null; done?: number; total?: number }
+export interface MethodCase { id: string; kind: 'paper_example' | 'special_case' | 'invariant' | 'derived'; description: string; source: string; quote: string; verified: boolean; note: string }
+export interface MethodJob {
+  id: string; paper_job: string; paper_title: string; focus: string;
+  status: 'queued' | 'running' | 'review' | 'approved' | 'rejected' | 'failed'; stages: MethodStage[]; kind: MethodKind | null;
+  method: { name?: string; summary?: string; equations?: { label: string; latex: string; meaning?: string }[]; assumptions?: string[];
+            inputs?: { name: string; columns?: { name: string; doc?: string; unit?: string }[] }[];
+            outputs?: { name: string; columns?: { name: string; doc?: string; unit?: string }[] }[];
+            params?: { name: string; type: string; default?: unknown; unit?: string; doc?: string }[] } | null;
+  tool_id: string | null; name: string | null; summary: string | null; manifest: { inputs?: { name: string; type: string }[]; outputs?: { name: string; type: string }[]; params?: { name: string; type: string; default?: unknown }[] } | null;
+  code: string; equation_map: { equation: string; code: string; found: boolean }[]; cases: MethodCase[]; dropped: Record<string, string>;
+  tests: { status: 'pass' | 'fail' | 'none'; cases: TestCase[] } | null; trust: 'reproduced' | 'tested' | 'failed' | 'untested' | null;
+  warnings: string[]; runtime: string | null; backend: string | null; attempts: number; error: string | null; created_at: string; updated_at: string;
+}
 export interface ToolCode { key: string; files: Record<string, string>; lib: Record<string, string>; origin: ToolOrigin | null }
 /** An agent-proposed copy of a tool, tested in the sandbox and waiting for the user's review (services/packs/tailor.py). */
 export interface TailorJob {
@@ -75,6 +94,10 @@ export const packsApi = {
   tailorJob: (id: string) => api<TailorJob>(`/api/packs/tailor/${id}`),
   tailorJobs: (tool?: string) => api<TailorJob[]>(`/api/packs/tailor?limit=20${tool ? `&tool=${encodeURIComponent(tool)}` : ''}`),
   review: (id: string, decision: 'approve' | 'reject') => api<TailorJob>(`/api/packs/tailor/${id}/${decision}`, { method: 'POST' }),
+  implement: (paperJob: string, focus = '') => api<MethodJob>('/api/methods', { method: 'POST', body: JSON.stringify({ paper_job: paperJob, focus }) }),
+  method: (id: string) => api<MethodJob>(`/api/methods/${id}`),
+  methods: () => api<MethodJob[]>('/api/methods?limit=30'),
+  reviewMethod: (id: string, decision: 'approve' | 'reject') => api<MethodJob>(`/api/methods/${id}/${decision}`, { method: 'POST' }),
   installZip: (file: File) => api<Pack>(`/api/packs/install/zip?name=${encodeURIComponent(file.name)}`,
     { method: 'POST', body: file, headers: { 'Content-Type': 'application/zip' } }),
   installGithub: (url: string) => api<Pack>('/api/packs/install/github', { method: 'POST', body: JSON.stringify({ url }) }),

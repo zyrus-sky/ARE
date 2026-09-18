@@ -765,7 +765,8 @@ def _parse_arxiv_feed(xml: str) -> list[PaperMeta]:
     for e in root.findall(f"{ATOM}entry"):
         title = " ".join((e.findtext(f"{ATOM}title") or "").split())
         id_url = e.findtext(f"{ATOM}id") or ""
-        m = re.search(r"(\d{4}\.\d{4,5})", id_url)
+        # "http://arxiv.org/abs/2304.12306v2", or before 2007 "http://arxiv.org/abs/physics/0508025v5"
+        m = re.search(r"arxiv\.org/abs/(\d{4}\.\d{4,5}|[a-z][a-z-]*(?:\.[A-Za-z]{2})?/\d{7})", id_url) or re.search(r"(\d{4}\.\d{4,5})", id_url)
         if not m or title.lower() == "error":
             continue
         pdf = next((l.get("href") for l in e.findall(f"{ATOM}link") if l.get("title") == "pdf"), None)

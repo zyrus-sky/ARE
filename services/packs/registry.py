@@ -102,18 +102,31 @@ def make_tool(pack: str, spec: ToolSpec, folder: Path, lib: Path, origin: dict |
     return Tool(pack, spec, folder, hashlib.sha256(h.encode()).hexdigest(), lib_, origin)
 
 
+def _origin(folder: Path) -> dict:
+    """Where an approved tool came from: tailor.json (a changed copy of a tool) or method.json (a paper's method)."""
+    for name in ("tailor.json", "method.json"):
+        if (folder / name).is_file():
+            return json.loads((folder / name).read_text(encoding="utf-8"))
+    return {}
+
+
+def _runtime_ok(pack: Pack, rid: str) -> bool:
+    """A tool's runtime: one of its pack's, "core", or another pack's as "<pack>/<runtime>" (checked when used)."""
+    return rid in pack.runtimes or rid == "core" or "/" in rid
+
+
 def _add_variants(pack: Pack, folder: Path) -> None:
-    """Tailored tools approved by the user for this pack."""
+    """Tools the user approved for this pack: tailored copies and methods implemented from papers."""
     for f in sorted(folder.glob("tools/*/tool.json")):
         try:
             spec = ToolSpec.model_validate_json(f.read_text(encoding="utf-8"))
-            origin = json.loads((f.parent / "tailor.json").read_text(encoding="utf-8")) if (f.parent / "tailor.json").is_file() else {}
+            origin = _origin(f.parent)
         except (OSError, ValidationError, ValueError) as e:
             pack.errors.append(f"tailored tool {f.parent.name}: {str(e)[:300]}")
             continue
         if spec.id in pack.tools:
             pack.errors.append(f"tailored tool {spec.id}: a tool with this id already exists")
-        elif spec.runtime not in pack.runtimes and spec.runtime != "core":
+        elif not _runtime_ok(pack, spec.runtime):
             pack.errors.append(f"tailored tool {spec.id}: unknown runtime {spec.runtime}")
         else:
             pack.tools[spec.id] = make_tool(pack.spec.id, spec, f.parent, pack.folder / "lib", origin)
@@ -138,7 +151,7 @@ def _load(folder: Path) -> Pack | None:
             else:
                 pack.tools[item.id] = make_tool(spec.id, item, f.parent, folder / "lib")
     for t in pack.tools.values():
-        if t.spec.runtime not in pack.runtimes and t.spec.runtime != "core":
+        if not _runtime_ok(pack, t.spec.runtime):
             pack.errors.append(f"tool {t.spec.id}: unknown runtime {t.spec.runtime}")
     for f in sorted(folder.glob("templates/*.json")):
         try:
@@ -211,6 +224,8 @@ class PackRegistry:
         return p.tools.get(tid) if p else None
 
     def runtime(self, pack: str, rid: str) -> Runtime | None:
+        if "/" in rid:                       # another pack's runtime: "<pack>/<runtime>"
+            pack, rid = rid.split("/", 1)
         p = self.packs().get(pack)
         return p.runtimes.get(rid) if p else None
 
@@ -275,7 +290,23 @@ class PackRegistry:
 
     def tool_trust(self, tool: Tool) -> str:
         s = self.tool_state(tool)
-        return "tested" if s.get("status") == "pass" else "failed" if s.get("status") == "fail" else "untested"
+        if s.get("status") == "pass":
+            return "reproduced" if reproduces(tool) else "tested"
+        return "failed" if s.get("status") == "fail" else "untested"
+
+
+def reproduces(tool: Tool) -> bool:
+    """Whether one of the tool's golden tests checks a result the paper itself reports (a verified quote)."""
+    d = tool.folder / "tests"
+    if not (tool.origin and tool.origin.get("paper_job")) or not d.is_dir():
+        return False
+    for f in d.glob("*/case.json"):
+        try:
+            if json.loads(f.read_text(encoding="utf-8")).get("reproduces"):
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
 
 
 _registry: PackRegistry | None = None

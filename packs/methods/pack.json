@@ -1,0 +1,10 @@
+{
+  "id": "methods",
+  "name": "My methods",
+  "version": "1.0.0",
+  "domain": "Methods implemented from papers",
+  "description": "Methods you had ARE implement from papers that describe them without code: formulas, estimators and algorithms, physical models, and network fine-tuning. Each tool keeps the paper's equations next to its code, and its checks say where every expected result comes from. Reproduced: a result the paper itself reports is matched. Tested: the method's own special cases and limits hold. Untested: fine-tuning methods, which are too heavy to check here.",
+  "icon": "",
+  "color": "#0072B2",
+  "license": "Code written for you by the model; the method belongs to its authors (see each tool's reference)"
+}

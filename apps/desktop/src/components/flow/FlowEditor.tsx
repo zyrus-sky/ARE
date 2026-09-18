@@ -25,6 +25,8 @@ import { AssistPanel, type AssistHandle } from './AssistPanel';
 import { looksLikePaper, type AssistChange, type PlanEdge, type PlanNode } from './assistApi';
 import { PaperDropDialog, type DroppedPaper } from './PaperDropDialog';
 import { SaveTemplateDialog } from './SaveTemplateDialog';
+import { MethodDialog } from '../packs/MethodDialog';
+import { packsApi } from '../packs/packsApi';
 import { Segmented } from '../ui/Segmented';
 
 const NODE_MIME = 'application/x-are-flow-node';
@@ -118,6 +120,7 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
   const [paperDrop, setPaperDrop] = useState<DroppedPaper | null>(null);
   const [fileOver, setFileOver] = useState(false);
   const [templateGraph, setTemplateGraph] = useState<{ nodes: unknown[]; edges: unknown[] } | null>(null);
+  const [methodJob, setMethodJob] = useState<string | null>(null);   // a paper's method being implemented as a node (§17)
   const assistRef = useRef<AssistHandle>(null);
   const snapshots = useRef(new Map<string, { nodes: FNode[]; edges: Edge[] }>());
   const latest = useRef<{ nodes: FNode[]; edges: Edge[]; name: string }>({ nodes: [], edges: [], name: '' });
@@ -131,6 +134,15 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
 
   const runTo = useRef<(id: string | null) => void>(() => undefined);
   const pendingRun = useRef(false);
+
+  const refreshCatalog = useCallback(() => flowApi.catalog().then(cat => {
+    setCatalog(cat);
+    const by = Object.fromEntries(cat.map(s => [s.id, s]));
+    setNodes(ns => (ns.some(n => !n.data.spec && by[n.data.nodeType])
+      ? ns.map(n => (!n.data.spec && by[n.data.nodeType] ? { ...n, data: { ...n.data, spec: by[n.data.nodeType] } } : n)) : ns));
+    return cat;
+  }), [setNodes]);
+  useEffect(() => { if (incoming) refreshCatalog().catch(() => undefined); }, [incoming, refreshCatalog]);
 
   const decorate = useCallback((n: FNode): FNode => ({ ...n, type: 'flow', data: { ...n.data, spec: specs[n.data.nodeType], onRunTo: (id: string) => runTo.current(id) } }), [specs]);
 
@@ -203,8 +215,8 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
     setNodes(ns => ns.map(n => (ids.has(n.id) && n.data.state ? { ...n, data: { ...n.data, stale: true } } : n)));
   }, [setNodes]);
 
-  const addNode = useCallback((type: string, position?: { x: number; y: number }) => {
-    const spec = specs[type];
+  const addNode = useCallback((type: string, position?: { x: number; y: number }, given?: NodeSpec) => {
+    const spec = given ?? specs[type];
     if (!spec) return;
     const id = `${type}_${Date.now().toString(36)}${(idCounter.current++).toString(36)}`;
     const params = Object.fromEntries(spec.params.map(p => [p.key, p.default]));
@@ -350,6 +362,21 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
     if (change.run_id) flowApi.run(change.run_id).then(applyRun).catch(() => undefined);   // the assistant's test run
     setTimeout(() => setNodes(ns => ns.map(n => (n.data.flash ? { ...n, data: { ...n.data, flash: undefined } } : n))), 1800);
   }, [applyRun, decorate, rf, setEdges, setNodes, specs]);
+
+  /** Implement a paper's method as a node and show its progress and review. */
+  const implementMethod = useCallback((paperJob: string, focus: string) => {
+    packsApi.implement(paperJob, focus).then(j => setMethodJob(j.id)).catch(e => setError((e as Error).message));
+  }, []);
+
+  /** A tool installed a moment ago: reload the catalog, then place its node. */
+  const addInstalled = useCallback((type: string) => {
+    refreshCatalog().then(cat => {
+      const spec = cat.find(s => s.id === type);
+      if (spec) addNode(type, undefined, spec);
+      else setError(`The new node ${type} is not in the catalog yet: reopen the Canvas`);
+    }).catch(e => setError((e as Error).message));
+    setMethodJob(null);
+  }, [addNode, refreshCatalog]);
 
   const undoChange = useCallback((turnId: string) => {
     const snap = snapshots.current.get(turnId);
@@ -577,7 +604,7 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
         )}
         <div style={{ display: showAssist ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           <AssistPanel ref={assistRef} datasets={datasets} getCanvas={getCanvas} onApply={applyChange} onUndo={undoChange}
-            undoable={undoable} placing={placing} onClose={() => setAssistOpen(false)} />
+            undoable={undoable} placing={placing} onClose={() => setAssistOpen(false)} onImplement={implementMethod} />
         </div>
         {showNode && selected && selectedSpec && (
           <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
@@ -634,8 +661,10 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
       {paperDrop && (
         <PaperDropDialog paper={paperDrop} datasets={datasets} onClose={() => setPaperDrop(null)}
           onBuild={(paper, message, ids) => { setPaperDrop(null); setAssistOpen(true); setRightTab('assistant'); assistRef.current?.sendPaper(paper, message, ids); }}
-          onUseCode={jobId => { setPaperDrop(null); onOpenLibrary?.(jobId); }} />
+          onUseCode={jobId => { setPaperDrop(null); onOpenLibrary?.(jobId); }}
+          onImplement={(jobId, focus) => { setPaperDrop(null); implementMethod(jobId, focus); }} />
       )}
+      {methodJob && <MethodDialog jobId={methodJob} onClose={() => setMethodJob(null)} onAddToCanvas={addInstalled} />}
       {templateGraph && (
         <SaveTemplateDialog graph={templateGraph} defaultName={pipeline.name} onClose={() => setTemplateGraph(null)}
           onSaved={t => { setTemplateGraph(null); setStatus(`Saved the template “${t.name}”: find it under Templates`); }} />

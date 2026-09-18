@@ -8,12 +8,13 @@ import { Dialog } from '../ui/Dialog';
 import { intakeApi } from './assistApi';
 
 export type DroppedPaper = { file?: File; query?: string };
-type Route = 'methods' | 'code';
+type Route = 'methods' | 'implement' | 'code';
 
-export function PaperDropDialog({ paper, datasets, onClose, onBuild, onUseCode }: {
+export function PaperDropDialog({ paper, datasets, onClose, onBuild, onUseCode, onImplement }: {
   paper: DroppedPaper; datasets: DatasetInfo[]; onClose: () => void;
   onBuild: (p: { job_id: string; title: string }, message: string, datasetIds: string[] | null) => void;
   onUseCode: (jobId: string) => void;
+  onImplement: (jobId: string, focus: string) => void;
 }) {
   const [route, setRoute] = useState<Route>('methods');
   const [dataset, setDataset] = useState('');
@@ -27,6 +28,7 @@ export function PaperDropDialog({ paper, datasets, onClose, onBuild, onUseCode }
     try {
       const job = paper.file ? await intakeApi.fromPdf(paper.file) : await intakeApi.fromQuery(paper.query!);
       if (route === 'code') onUseCode(job.id);
+      else if (route === 'implement') onImplement(job.id, note.trim());
       else onBuild({ job_id: job.id, title }, note.trim(), dataset ? [dataset] : null);
     } catch (e) { setError((e as Error).message); setBusy(false); }
   };
@@ -36,15 +38,26 @@ export function PaperDropDialog({ paper, datasets, onClose, onBuild, onUseCode }
       footer={<>
         <button style={btn()} onClick={onClose} disabled={busy}>Cancel</button>
         <button style={btn('primary', busy)} disabled={busy} onClick={start}>
-          {busy && <Loader2 size={13} className="spin" />} {route === 'methods' ? 'Build the pipeline' : 'Open in the Library'}
+          {busy && <Loader2 size={13} className="spin" />} {route === 'methods' ? 'Build the pipeline' : route === 'implement' ? 'Implement the method' : 'Open in the Library'}
         </button>
       </>}>
       <div role="radiogroup" aria-label="How to use the paper" style={{ display: 'grid', gap: 8 }}>
         <Choice on={route === 'methods'} onPick={() => setRoute('methods')} title="Build a pipeline from its methods"
           text="The assistant reads the paper and builds its analysis from Canvas nodes, applied to your data. Steps no node can do are listed." />
+        <Choice on={route === 'implement'} onPick={() => setRoute('implement')} title="Implement its method as a new node"
+          text="For a method with no code: ARE writes it from the paper's equations, checks it against results the paper reports, and shows you each equation next to its code." />
         <Choice on={route === 'code'} onPick={() => setRoute('code')} title="Use its code as a block"
           text="The Library finds the paper's code and weights, builds them in the sandbox and turns them into a node." />
       </div>
+      {route === 'implement' && (
+        <div style={{ marginTop: 14 }}>
+          <span style={label}>Which method (optional)</span>
+          <input style={input} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. the estimator in Section 3 (Eq. 7)" />
+          <div style={{ fontSize: 12, color: 'var(--text-3)', lineHeight: 1.5, marginTop: 6 }}>
+            The paper's text goes to agy (Google). Fine-tuning methods are written but not tested: they may be too heavy for this computer.
+          </div>
+        </div>
+      )}
       {route === 'methods' && (
         <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
           <div>

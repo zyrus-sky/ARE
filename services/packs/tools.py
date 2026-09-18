@@ -236,6 +236,8 @@ def run_tests(tool: Tool, image: str, work: Path, runner: Runner = run_in_block,
                         problems.append(str(e))
         except ToolError as e:
             problems.append(str(e))
+        except (ValueError, OSError) as e:      # a case whose files cannot be read fails alone, not the whole run
+            problems.append(f"the test case could not be staged: {type(e).__name__}: {str(e)[:300]}")
         status = "fail" if problems else "pass"
         log_fn(f"{tool.key} · {case_dir.name}: {status}" + (f" ({problems[0][:200]})" if problems else ""))
         results.append({"case": case_dir.name, "status": status, "problems": problems[:10],

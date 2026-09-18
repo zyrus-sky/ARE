@@ -88,14 +88,18 @@ def _runner(key: str):
 def spec_for(tool: Tool, category: str, icon: str, trust: str, image: str | None) -> NodeSpec:
     tables = [p.name for p in tool.spec.inputs if adapter.port_kind(p.type) == "table"]
     refs = " ".join(r.text for r in tool.spec.references[:2])
-    origin = f" Tailored from {tool.origin.get('derived_from')}: {tool.origin.get('request', '')[:200]}" if tool.origin else ""
+    o = tool.origin or {}
+    origin = (f" Tailored from {o.get('derived_from')}: {o.get('request', '')[:200]}" if o.get("derived_from")
+              else f" Implemented from the paper “{o.get('paper', '')[:200]}”." + (f" {o['warning']}" if o.get("warning") else "") if o.get("paper_job")
+              else "")
     return NodeSpec(
         id=f"{TOOL_PREFIX}{tool.key}", label=tool.spec.name, category=category,
         description=tool.spec.description + origin + (f" References: {refs}" if refs else ""),
         inputs=[Port(p.name, p.name.replace("_", " "), adapter.port_kind(p.type), p.optional, p.type) for p in tool.spec.inputs],
         outputs=[Port(p.name, p.name.replace("_", " "), adapter.port_kind(p.type), False, p.type) for p in tool.spec.outputs],
         params=[_param(p, tables[0] if tables else "in") for p in tool.spec.params], run=_runner(tool.key), icon=icon,
-        version=f"{tool.hash[:16]}|{image or 'unbuilt'}", badge={"trust": trust, "tool": tool.key, **({"tailored_from": tool.origin.get("derived_from")} if tool.origin else {})})
+        version=f"{tool.hash[:16]}|{image or 'unbuilt'}", badge={"trust": trust, "tool": tool.key, **({"tailored_from": o["derived_from"]} if o.get("derived_from") else {}),
+                                 **({"from_paper": o.get("paper")} if o.get("paper_job") else {})})
 
 
 def sync() -> None:

@@ -33,9 +33,10 @@ interface Props {
   undoable: Set<string>;
   placing: { turnId: string; done: number; total: number } | null;
   onClose: () => void;
+  onImplement?: (paperJob: string, focus: string) => void;   // a step no node can do: implement it from the paper (§17)
 }
 
-export function AssistPanel({ ref, datasets, getCanvas, onApply, onUndo, undoable, placing, onClose }: Props) {
+export function AssistPanel({ ref, datasets, getCanvas, onApply, onUndo, undoable, placing, onClose, onImplement }: Props) {
   const [conv, setConv] = useState<Conversation | null>(null);
   const [text, setText] = useState('');
   const [scope, setScope] = useState('');
@@ -161,6 +162,7 @@ export function AssistPanel({ ref, datasets, getCanvas, onApply, onUndo, undoabl
         {conv?.turns.map(t => (
           <TurnView key={t.id} turn={t} placing={placing?.turnId === t.id ? placing : null} canUndo={undoable.has(t.id)}
             onUndo={() => onUndo(t.id)} onRetry={() => send(t.message, t.paper, null)}
+            onImplement={onImplement && t.paper ? (gap => onImplement(t.paper!.job_id, gap)) : undefined}
             onStop={() => conv && assistApi.cancel(conv.id).catch(e => setError((e as Error).message))} />
         ))}
         {error && <div style={errorBox}>{error}</div>}
@@ -224,8 +226,9 @@ function MenuItem({ icon, text, onClick }: { icon: React.ReactNode; text: string
 
 function count(n: number, word: string) { return `${n} ${word}${n === 1 ? '' : 's'}`; }
 
-function TurnView({ turn: t, placing, canUndo, onUndo, onRetry, onStop }: {
+function TurnView({ turn: t, placing, canUndo, onUndo, onRetry, onStop, onImplement }: {
   turn: AssistTurn; placing: { done: number; total: number } | null; canUndo: boolean; onUndo: () => void; onRetry: () => void; onStop: () => void;
+  onImplement?: (gap: string) => void;
 }) {
   const [details, setDetails] = useState(false);
   const steps: Step[] = [...t.stages, ...(placing ? [{ key: 'place', label: 'Placing nodes on the canvas', state: 'running' as const, done: placing.done, total: placing.total }] : [])];
@@ -272,7 +275,17 @@ function TurnView({ turn: t, placing, canUndo, onUndo, onRetry, onStop }: {
                 </div>
               )}
               {ch.notes.length > 0 && <List title="Before you run it" items={ch.notes} />}
-              {ch.gaps.length > 0 && <List title="Not covered by any node" items={ch.gaps} />}
+              {ch.gaps.length > 0 && (
+                <div>
+                  <div className="label-caps" style={{ marginBottom: 2 }}>Not covered by any node</div>
+                  <ul style={{ margin: 0, paddingLeft: 16, color: 'var(--text-2)', display: 'grid', gap: 4 }}>
+                    {ch.gaps.map(g => (
+                      <li key={g}>{g}{onImplement && <> <button onClick={() => onImplement(g)} title="Have ARE write this step from the paper as a new node, checked in the sandbox"
+                        style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent)', cursor: 'pointer', font: 'inherit', textDecoration: 'underline' }}>Implement as a node</button></>}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {ch.tailor.map(s => (
                 <div key={s.tool} style={{ display: 'flex', gap: 6, alignItems: 'baseline', color: 'var(--text-2)' }}>
                   <GitFork size={12} style={{ flexShrink: 0, transform: 'translateY(1px)' }} />

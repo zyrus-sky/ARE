@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MethodDialog } from '../packs/MethodDialog';
 import { PageHeader } from '../shell/PageHeader';
 import { Segmented } from '../ui/Segmented';
 import { btn } from '../data-sources/styles';
@@ -151,6 +152,7 @@ export function LibraryPage({ initialJobId, onOpenInCanvas }: LibraryPageProps) 
 // ─── Detail ──────────────────────────────────────────────────────────────────
 
 function JobDetail({ job, onUseRepo, onOpenInCanvas }: { job: IntakeJob; onUseRepo: (url: string) => void; onOpenInCanvas?: (p: IncomingPipeline) => void }) {
+  const [implementing, setImplementing] = useState(false);
   const r = job.readiness;
   const { builds, sandbox, startBuild, error: buildError } = useBuilds(job);
   const latest = builds[0];
@@ -192,6 +194,18 @@ function JobDetail({ job, onUseRepo, onOpenInCanvas }: { job: IntakeJob; onUseRe
           ))}
         </div>
         {job.error && <div style={s.error}>{job.error}</div>}
+        {job.status === 'done' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
+            <button onClick={() => setImplementing(true)} style={s.ghostBtn} title="Write the method the paper describes as a node, checked in the sandbox">
+              Implement its method as a node
+            </button>
+            <span style={s.note}>For a formula, algorithm or physical model the paper describes{canBuild ? '' : ' without code'}</span>
+          </div>
+        )}
+        {implementing && (
+          <MethodDialog start={{ paperJob: job.id, title: job.readiness?.paper?.title ?? job.query }} onClose={() => setImplementing(false)}
+            onAddToCanvas={type => onOpenInCanvas?.({ name: 'Untitled pipeline', graph: { nodes: [{ id: 'method_1', type, position: { x: 0, y: 0 }, data: { params: {} } }], edges: [] } })} />
+        )}
         {canBuild && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
             <button onClick={() => startBuild(false)} style={s.primaryBtn} disabled={!!building || !sandbox?.running}>
