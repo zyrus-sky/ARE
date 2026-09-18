@@ -19,6 +19,8 @@ export interface AssistTurn {
   id: string; message: string; created: number; status: 'working' | 'done' | 'error' | 'cancelled'; stages: AssistStage[];
   reply: string; change: AssistChange | null; paper: { job_id: string; title: string } | null; backend: string;
   error: string | null; finished: number | null;
+  gap_jobs: { gap: string; job_id: string | null; error?: string }[];   // missing steps being implemented (§18)
+  for_job: string | null;                                              // this turn placed that method job's node
 }
 export interface Conversation { id: string; created: number; updated: number; dataset_ids: string[]; turns: AssistTurn[] }
 
@@ -29,6 +31,8 @@ export interface SendRequest {
   conversation_id?: string | null;
   dataset_ids?: string[] | null;
   paper_job?: string | null;
+  implement_gaps?: boolean;
+  for_job?: string | null;
 }
 
 export const assistApi = {

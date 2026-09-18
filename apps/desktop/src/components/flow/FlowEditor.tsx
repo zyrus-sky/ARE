@@ -121,6 +121,7 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
   const [fileOver, setFileOver] = useState(false);
   const [templateGraph, setTemplateGraph] = useState<{ nodes: unknown[]; edges: unknown[] } | null>(null);
   const [methodJob, setMethodJob] = useState<string | null>(null);   // a paper's method being implemented as a node (§17)
+  const [methodFromGap, setMethodFromGap] = useState(false);          // a missing step: the assistant places it (§18)
   const assistRef = useRef<AssistHandle>(null);
   const snapshots = useRef(new Map<string, { nodes: FNode[]; edges: Edge[] }>());
   const latest = useRef<{ nodes: FNode[]; edges: Edge[]; name: string }>({ nodes: [], edges: [], name: '' });
@@ -327,6 +328,9 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
 
   /** Puts an assistant's pipeline on the canvas: removals and edits at once, then new nodes one at a time. */
   const applyChange = useCallback(async (turnId: string, change: AssistChange) => {
+    // a node installed after the Canvas opened (a paper's missing step, §18): fetch the catalog for its ports first
+    let byType: Record<string, NodeSpec> = specs;
+    if (change.graph.nodes.some(n => !specs[n.type])) byType = Object.fromEntries((await refreshCatalog()).map(s => [s.id, s]));
     const before = { nodes: latest.current.nodes, edges: latest.current.edges };
     snapshots.current = new Map([[turnId, before]]);      // only the latest change can be undone
     setUndoable(new Set([turnId]));
@@ -336,8 +340,11 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
     const pos = placeNodes(g, kept);
     const byId = new Map(g.nodes.map(n => [n.id, n]));
     const changed = new Set(change.changed);
-    const make = (n: PlanNode, flash: 'added' | 'changed'): FNode => decorate({ id: n.id, type: 'flow', position: pos.get(n.id) ?? { x: 0, y: 0 },
-      data: { nodeType: n.type, label: n.data.label ?? specs[n.type]?.label ?? n.type, params: n.data.params ?? {}, flash } });
+    const make = (n: PlanNode, flash: 'added' | 'changed'): FNode => {
+      const node = decorate({ id: n.id, type: 'flow', position: pos.get(n.id) ?? { x: 0, y: 0 },
+        data: { nodeType: n.type, label: n.data.label ?? byType[n.type]?.label ?? n.type, params: n.data.params ?? {}, flash } });
+      return { ...node, data: { ...node.data, spec: byType[n.type] } };
+    };
     const edgeOf = (e: PlanEdge): Edge => ({ ...e, id: e.id ?? `${e.source}-${e.sourceHandle}-${e.target}-${e.targetHandle}`, style: { strokeWidth: 1.8 } });
     setSelectedId(null);
     setNodes(before.nodes.filter(n => keep.has(n.id)).map(n => (changed.has(n.id) ? { ...make(byId.get(n.id)!, 'changed'), position: n.position } : n)));
@@ -361,11 +368,11 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
     setTimeout(() => rf.fitView({ padding: 0.2, maxZoom: 1, duration: reduce ? 0 : 250 }), 450);
     if (change.run_id) flowApi.run(change.run_id).then(applyRun).catch(() => undefined);   // the assistant's test run
     setTimeout(() => setNodes(ns => ns.map(n => (n.data.flash ? { ...n, data: { ...n.data, flash: undefined } } : n))), 1800);
-  }, [applyRun, decorate, rf, setEdges, setNodes, specs]);
+  }, [applyRun, decorate, refreshCatalog, rf, setEdges, setNodes, specs]);
 
   /** Implement a paper's method as a node and show its progress and review. */
   const implementMethod = useCallback((paperJob: string, focus: string) => {
-    packsApi.implement(paperJob, focus).then(j => setMethodJob(j.id)).catch(e => setError((e as Error).message));
+    packsApi.implement(paperJob, focus).then(j => { setMethodFromGap(false); setMethodJob(j.id); }).catch(e => setError((e as Error).message));
   }, []);
 
   /** A tool installed a moment ago: reload the catalog, then place its node. */
@@ -604,7 +611,8 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
         )}
         <div style={{ display: showAssist ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           <AssistPanel ref={assistRef} datasets={datasets} getCanvas={getCanvas} onApply={applyChange} onUndo={undoChange}
-            undoable={undoable} placing={placing} onClose={() => setAssistOpen(false)} onImplement={implementMethod} />
+            undoable={undoable} placing={placing} onClose={() => setAssistOpen(false)} onImplement={implementMethod}
+            onReview={jobId => { setMethodFromGap(true); setMethodJob(jobId); }} />
         </div>
         {showNode && selected && selectedSpec && (
           <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
@@ -664,7 +672,7 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
           onUseCode={jobId => { setPaperDrop(null); onOpenLibrary?.(jobId); }}
           onImplement={(jobId, focus) => { setPaperDrop(null); implementMethod(jobId, focus); }} />
       )}
-      {methodJob && <MethodDialog jobId={methodJob} onClose={() => setMethodJob(null)} onAddToCanvas={addInstalled} />}
+      {methodJob && <MethodDialog jobId={methodJob} onClose={() => setMethodJob(null)} onAddToCanvas={addInstalled} placedByAssistant={methodFromGap} />}
       {templateGraph && (
         <SaveTemplateDialog graph={templateGraph} defaultName={pipeline.name} onClose={() => setTemplateGraph(null)}
           onSaved={t => { setTemplateGraph(null); setStatus(`Saved the template “${t.name}”: find it under Templates`); }} />

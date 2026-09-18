@@ -16,6 +16,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+import services.flow.api  # noqa: F401  (registers the built-in nodes the catalog check can name)
 from services.packs import methods
 from services.packs.registry import PackRegistry
 from test_tailor import sandbox_runner
@@ -250,3 +251,29 @@ def test_api(reg, tmp_path, monkeypatch):
     assert client.post(f"/api/methods/{job.id}/approve", headers=H).json()["status"] == "approved"
     assert client.post(f"/api/methods/{job.id}/approve", headers=H).status_code == 409
     assert client.get("/api/methods/zzz").status_code == 404
+
+
+def test_a_method_an_existing_node_already_does_is_not_rewritten(reg, tmp_path):
+    model = Model({"name": "Bar chart of means", "kind": "formula", "summary": "Plots group means.",
+                   "covered_by": {"node": "chart", "reason": "The Chart node draws bars of an aggregated measure."}})
+    job = make(reg, tmp_path, model).submit("paper1", "the figure of group means", wait=True)
+    assert job.status == "covered" and job.covered_by == {"node": "chart", "label": "Chart",
+                                                         "reason": "The Chart node draws bars of an aggregated measure."}
+    assert [(st["key"], st["state"]) for st in job.stages] == [("paper", "done"), ("extract", "done"), ("write", "skipped"),
+                                                                ("test", "skipped"), ("review", "skipped")]
+    assert "Node catalog:" in model.prompts[0][1] and "tool:" not in job.covered_by["node"]
+    # a node the model names that is not in the catalog does not count: the method is written as usual
+    model = Model({**extract(), "covered_by": {"node": "no_such_node", "reason": "?"}}, write())
+    assert make(reg, tmp_path, model).submit("paper1", wait=True).status == "review"
+
+
+def test_expectations_in_the_shapes_models_write():
+    t = {"id": "a", "kind": "special_case", "description": "d", "inputs": {"data": [{"weight_kg": 50, "height_m": 1.0}]}}
+    as_list = methods.build_cases({"kind": "formula", "tests": [{**t, "expected": {"results": [{"bmi": 50}]}}]}, PAPER)[0]
+    as_row = methods.build_cases({"kind": "formula", "tests": [{**t, "id": "b", "expected": {"results": {"bmi": 50}}}]}, PAPER)[0]
+    assert as_list[0]["case"]["expected"]["results"]["file"] == as_row[0]["case"]["expected"]["results"]["file"] == "expected_results.csv"
+    unnamed = methods.build_cases({"kind": "formula", "outputs": [{"name": "results"}],
+                                   "tests": [{**t, "id": "d", "expected": {"range": {"bmi": [0, 100]}, "n_rows": 1}}]}, PAPER)[0]
+    assert unnamed[0]["case"]["expected"] == {"results": {"rtol": 1e-3, "range": {"bmi": [0.0, 100.0]}, "rows": 1}}
+    cases, dropped = methods.build_cases({"kind": "formula", "tests": [{**t, "id": "c", "expected": {"results": "about 50"}}]}, PAPER)
+    assert not cases and 'it gave: {"results": "about 50"}' in dropped["c"]

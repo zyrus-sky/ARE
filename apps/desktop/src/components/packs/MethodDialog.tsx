@@ -21,11 +21,12 @@ const CASE_LABEL: Record<MethodCase['kind'], string> = {
   paper_example: 'From the paper', special_case: 'Special case', invariant: 'Always holds', derived: 'Check (not the paper’s number)',
 };
 
-export function MethodDialog({ jobId, start, onClose, onAddToCanvas }: {
+export function MethodDialog({ jobId, start, onClose, onAddToCanvas, placedByAssistant }: {
   jobId?: string | null;
   start?: { paperJob?: string; title?: string; focus?: string };
   onClose: () => void;
   onAddToCanvas?: (nodeType: string) => void;
+  placedByAssistant?: boolean;   // a missing step of a paper: the assistant places the node once it is approved (§18)
 }) {
   const [job, setJob] = useState<MethodJob | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,10 +61,19 @@ export function MethodDialog({ jobId, start, onClose, onAddToCanvas }: {
             {job.status === 'approved' && (
               <div style={{ display: 'grid', gap: 8, fontSize: 12.5 }}>
                 <div style={{ color: 'var(--success)', display: 'flex', gap: 6, alignItems: 'center' }}><Check size={14} /> Installed in My methods</div>
-                {onAddToCanvas && job.tool_id && <button style={btn('primary')} onClick={() => onAddToCanvas(`tool:methods.${job.tool_id}`)}><Plus size={13} /> Add it to the canvas</button>}
+                {placedByAssistant ? <div style={{ color: 'var(--text-2)' }}>The assistant places it in the pipeline and connects it.</div>
+                  : onAddToCanvas && job.tool_id && <button style={btn('primary')} onClick={() => onAddToCanvas(`tool:methods.${job.tool_id}`)}><Plus size={13} /> Add it to the canvas</button>}
               </div>
             )}
             {job.status === 'rejected' && <div style={{ fontSize: 12.5, color: 'var(--text-3)' }}>Rejected: nothing was installed.</div>}
+            {job.status === 'covered' && job.covered_by && (
+              <div style={{ display: 'grid', gap: 8, fontSize: 12.5 }}>
+                <div style={{ color: 'var(--success)', display: 'flex', gap: 6, alignItems: 'center' }}><Check size={14} /> Already a node: {job.covered_by.label}</div>
+                <div style={{ color: 'var(--text-2)', lineHeight: 1.5 }}>{job.covered_by.reason} Nothing new was written.</div>
+                {placedByAssistant ? <div style={{ color: 'var(--text-2)' }}>The assistant uses it in the pipeline.</div>
+                  : onAddToCanvas && <button style={btn('primary')} onClick={() => onAddToCanvas(job.covered_by!.node)}><Plus size={13} /> Add it to the canvas</button>}
+              </div>
+            )}
             {job.backend && <div className="num" style={{ fontSize: 12, color: 'var(--text-3)' }}>{job.backend}{job.attempts > 1 ? ` · ${job.attempts} attempts` : ''}</div>}
           </>
         )}

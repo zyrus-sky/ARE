@@ -45,8 +45,20 @@ class Scripted:
         return (self.outs.pop(0) if len(self.outs) > 1 else self.outs[0]), "agy:fake"
 
 
-def make(isolated, complete, intake=None):
-    return assist.AssistStore(isolated["tmp"] / "assist", complete=complete, catalog=isolated["cat"], intake=intake)
+class FakeMethods:
+    """Records the method jobs a paper turn starts for its gaps (§18)."""
+
+    def __init__(self):
+        self.started: list[tuple[str, str]] = []
+
+    def submit(self, paper_job, focus=""):
+        self.started.append((paper_job, focus))
+        return SimpleNamespace(id=f"m{len(self.started)}")
+
+
+def make(isolated, complete, intake=None, methods=None):
+    return assist.AssistStore(isolated["tmp"] / "assist", complete=complete, catalog=isolated["cat"], intake=intake,
+                              methods=methods or FakeMethods())
 
 
 # The canvas as the user has it: ids made by the Canvas, with characters a fresh id would not have
@@ -223,3 +235,34 @@ def test_api(isolated, monkeypatch):
     assert c["turns"][0]["status"] == "done" and c["turns"][0]["change"]["added"] == ["agg", "chart"]
     assert client.delete(f"/api/assist/{c['id']}", headers=H).json() == {"deleted": c["id"]}
     assert client.get(f"/api/assist/{c['id']}").status_code == 404
+
+
+def test_a_papers_missing_steps_start_method_jobs_and_follow_ups_are_recorded(isolated):
+    gaps = ["Profile likelihood confidence intervals (Section 5.1.2).", "Likelihood-ratio test between fm1 and fm2."]
+    methods = FakeMethods()
+    st = make(isolated, Scripted({**add_chart(), "gaps": gaps}), FakeIntake("<paper_latex>Mixed models.</paper_latex>"), methods)
+    c = st.send("", canvas(isolated["sales"]), paper_job="job1", background=False)
+    t = c.turns[-1]
+    assert t.status == "done", t.error
+    assert t.gap_jobs == [{"gap": gaps[0], "job_id": "m1"}, {"gap": gaps[1], "job_id": "m2"}]
+    assert [p for p, _ in methods.started] == ["job1", "job1"]
+    for (_, focus), g in zip(methods.started, gaps):   # each job is told what the pipeline has, to take its data directly
+        assert focus.startswith(f"Only this step of the paper's analysis: {g}") and "The tool will be added to this pipeline" in focus
+        assert "region (VARCHAR)" in focus and "qty (BIGINT)" in focus and "intermediate" in focus
+    # the Canvas places an approved node with a follow-up turn, recorded so it happens once
+    c = st.send("Place the new node for the likelihood-ratio test", t.change["graph"], cid=c.id, for_job="m2", background=False)
+    assert c.turns[-1].for_job == "m2" and c.turns[-1].gap_jobs == []
+    # without a paper, or when asked not to, nothing is started
+    methods2 = FakeMethods()
+    st2 = make(isolated, Scripted({**add_chart(), "gaps": gaps}), FakeIntake("<paper_latex>x</paper_latex>"), methods2)
+    st2.send("", canvas(isolated["sales"]), paper_job="job1", background=False, implement_gaps=False)
+    assert methods2.started == []
+
+
+def test_a_gap_job_that_cannot_start_is_reported_not_fatal(isolated):
+    class Broken:
+        def submit(self, paper_job, focus=""):
+            raise RuntimeError("the My methods pack is missing")
+    st = make(isolated, Scripted({**add_chart(), "gaps": ["A step."]}), FakeIntake("<paper_latex>x</paper_latex>"), Broken())
+    t = st.send("", canvas(isolated["sales"]), paper_job="job1", background=False).turns[-1]
+    assert t.status == "done" and t.gap_jobs == [{"gap": "A step.", "job_id": None, "error": "the My methods pack is missing"}]

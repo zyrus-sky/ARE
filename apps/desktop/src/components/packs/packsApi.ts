@@ -25,12 +25,13 @@ export interface MethodStage { key: string; label: string; state: 'pending' | 'r
 export interface MethodCase { id: string; kind: 'paper_example' | 'special_case' | 'invariant' | 'derived'; description: string; source: string; quote: string; verified: boolean; note: string }
 export interface MethodJob {
   id: string; paper_job: string; paper_title: string; focus: string;
-  status: 'queued' | 'running' | 'review' | 'approved' | 'rejected' | 'failed'; stages: MethodStage[]; kind: MethodKind | null;
+  status: 'queued' | 'running' | 'review' | 'approved' | 'rejected' | 'failed' | 'covered'; stages: MethodStage[]; kind: MethodKind | null;
+  covered_by: { node: string; label: string; reason: string } | null;   // an existing node already does it (§18)
   method: { name?: string; summary?: string; equations?: { label: string; latex: string; meaning?: string }[]; assumptions?: string[];
             inputs?: { name: string; columns?: { name: string; doc?: string; unit?: string }[] }[];
             outputs?: { name: string; columns?: { name: string; doc?: string; unit?: string }[] }[];
             params?: { name: string; type: string; default?: unknown; unit?: string; doc?: string }[] } | null;
-  tool_id: string | null; name: string | null; summary: string | null; manifest: { inputs?: { name: string; type: string }[]; outputs?: { name: string; type: string }[]; params?: { name: string; type: string; default?: unknown }[] } | null;
+  tool_id: string | null; name: string | null; summary: string | null; manifest: { inputs?: { name: string; type: string; doc?: string }[]; outputs?: { name: string; type: string; doc?: string }[]; params?: { name: string; type: string; default?: unknown }[] } | null;
   code: string; equation_map: { equation: string; code: string; found: boolean }[]; cases: MethodCase[]; dropped: Record<string, string>;
   tests: { status: 'pass' | 'fail' | 'none'; cases: TestCase[] } | null; trust: 'reproduced' | 'tested' | 'failed' | 'untested' | null;
   warnings: string[]; runtime: string | null; backend: string | null; attempts: number; error: string | null; created_at: string; updated_at: string;

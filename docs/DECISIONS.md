@@ -340,3 +340,22 @@ In live runs with agy (gemini-3.8-flash-medium) and the Podman sandbox:
 - None of the three papers reports a worked example with reproducible numbers, so none earned Reproduced. The Reproduced path is covered by the tests.
 
 **Ref:** `services/packs/{methods,registry,tools,api}.py`, `services/flow/{assist,nodes_tools}.py`, `services/intake/{query,resolver}.py`, `packs/methods/`, `apps/desktop/src/components/packs/MethodDialog.tsx`, `components/flow/{PaperDropDialog,AssistPanel,FlowEditor}.tsx`, `tests/packs/test_methods.py`
+
+## DECISION-023: A dropped paper uses existing nodes first; its missing steps become nodes that are placed for you
+**Context:** The user asked that a dropped paper first be built from existing nodes, that only the steps no node can do be implemented, and that the new nodes then be placed and connected in the pipeline.
+**Decision:**
+- **Gap jobs start automatically:** a paper turn whose plan has gaps starts one method job per gap, at most four (`Turn.gap_jobs`). Each job's focus names the step and describes the pipeline: its nodes and the columns of its data. The instruction is to take that data and settings, such as model formulas, directly, not intermediate results that no node produces.
+- **Catalog check first:** method jobs see the node catalog before writing anything. When an existing node or pack tool already does the step, the job stops as "covered" and names it.
+- **Your approval stays:** every new node is still reviewed and approved by the user.
+- **Placement:** when a gap's node is installed, or found to be covered, the Canvas panel sends a follow-up turn to insert it and connect it. The message lists what each input expects, with the rule to connect only where the data fits, otherwise add the nodes that produce it or leave the input unconnected. `Turn.for_job` makes sure this happens once. The Canvas fetches the catalog again for node types installed after it opened. Placement uses the usual step-by-step animation and Undo.
+- **Lenient expectations:** test expectations are accepted in the shapes models write: a list of rows, one row, or no output name when the method has one output. A dropped test's reason now shows what it gave.
+
+**Rationale:** The first live run showed why the pipeline context matters. Without it, the likelihood-ratio tool took a table of fitted deviances that no node produces, and was wired to raw data. With it, both tools take the data table plus the model formulas and connect directly.
+
+In the final live run, the lme4 paper (arXiv 1406.5823) was dropped on an empty canvas with the sleep data.
+- The assistant built the data, the Figure 1 chart and both mixed models from the Psychology pack.
+- Two missing steps were implemented and passed their checks: profile likelihood intervals, and the variance-covariance matrix.
+- After the user approved the profile tool, it was placed and connected to the dataset with the paper's formula.
+- It ran in 8.8 s. Its intervals for the intercept (237.681 to 265.130), Days (7.359 to 13.576) and σ (22.898 to 28.858) equal lme4's own `confint(fm1)` in the psych-r runtime, to three decimals.
+
+**Ref:** `services/flow/{assist,assist_api}.py` (`gap_context`, `_implement_gaps`), `services/packs/methods.py` (`_covered`, `_expectation`), `apps/desktop/src/components/flow/{AssistPanel,FlowEditor}.tsx`, `components/packs/MethodDialog.tsx`, `tests/flow/test_assist.py`, `tests/packs/test_methods.py`

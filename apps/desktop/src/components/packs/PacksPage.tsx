@@ -305,7 +305,7 @@ function MethodsPanel({ onInstalled }: { onInstalled: () => void }) {
   const [open, setOpen] = useState<{ id?: string } | null>(null);
   const load = useCallback(() => packsApi.methods().then(setJobs).catch(() => setJobs([])), []);
   useEffect(() => { load(); }, [load]);
-  const STATUS: Record<MethodJob['status'], string> = { queued: 'waiting', running: 'working', review: 'waiting for your review', approved: 'installed', rejected: 'rejected', failed: 'failed' };
+  const STATUS: Record<MethodJob['status'], string> = { queued: 'waiting', running: 'working', review: 'waiting for your review', approved: 'installed', rejected: 'rejected', failed: 'failed', covered: 'already a node' };
   return (
     <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
       <div><button style={btn('primary')} onClick={() => setOpen({})}><SquareFunction size={13} /> Implement a method from a paper</button></div>

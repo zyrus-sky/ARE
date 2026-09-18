@@ -10,6 +10,7 @@ import type { DatasetInfo } from '../../../../../packages/types/src/dataset';
 import type { IntakeJob } from '../../../../../packages/types/src/block';
 import { btn, errorBox } from '../data-sources/styles';
 import { Stepper, type Step } from '../ui/Stepper';
+import { packsApi, type MethodJob } from '../packs/packsApi';
 import {
   assistApi, intakeApi, looksLikePaper, paperTitle, type AssistChange, type AssistTurn, type Conversation, type SendRequest,
 } from './assistApi';
@@ -34,9 +35,10 @@ interface Props {
   placing: { turnId: string; done: number; total: number } | null;
   onClose: () => void;
   onImplement?: (paperJob: string, focus: string) => void;   // a step no node can do: implement it from the paper (§17)
+  onReview?: (methodJob: string) => void;                     // open a missing step's method job (§18)
 }
 
-export function AssistPanel({ ref, datasets, getCanvas, onApply, onUndo, undoable, placing, onClose, onImplement }: Props) {
+export function AssistPanel({ ref, datasets, getCanvas, onApply, onUndo, undoable, placing, onClose, onImplement, onReview }: Props) {
   const [conv, setConv] = useState<Conversation | null>(null);
   const [text, setText] = useState('');
   const [scope, setScope] = useState('');
@@ -46,6 +48,12 @@ export function AssistPanel({ ref, datasets, getCanvas, onApply, onUndo, undoabl
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const applied = useRef(new Set<string>());
+  // §18: nodes for a paper's missing steps are placed by follow-up turns, one at a time, each once
+  const followUps = useRef<{ job: string; message: string }[]>([]);
+  const convRef = useRef<Conversation | null>(null);
+  const sendingRef = useRef(false);
+  const flushRef = useRef<() => void>(() => undefined);
+  useEffect(() => { convRef.current = conv; });
   const scroller = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -75,7 +83,11 @@ export function AssistPanel({ ref, datasets, getCanvas, onApply, onUndo, undoabl
           applied.current.add(turn.id);
           onApply(turn.id, turn.change);
         }
-        if (turn.status !== 'working') applied.current.add(turn.id);
+        if (turn.status !== 'working') {
+          applied.current.add(turn.id);
+          convRef.current = c;
+          flushRef.current();            // the next missing step's node, if one is waiting
+        }
       }).catch(e => setError((e as Error).message));
     }, 700);
     return () => clearInterval(t);
@@ -86,8 +98,8 @@ export function AssistPanel({ ref, datasets, getCanvas, onApply, onUndo, undoabl
     if (el) el.scrollTop = el.scrollHeight;
   }, [conv?.updated, conv?.turns.length, placing?.done]);
 
-  const send = useCallback(async (message: string, paper: Paper | null, ids: string[] | null) => {
-    setError(null); setSending(true);
+  const send = useCallback(async (message: string, paper: Paper | null, ids: string[] | null, forJob: string | null = null) => {
+    setError(null); setSending(true); sendingRef.current = true;
     try {
       let attach = paper;
       let msg = message.trim();
@@ -97,7 +109,7 @@ export function AssistPanel({ ref, datasets, getCanvas, onApply, onUndo, undoabl
         attach = { job_id: job.id, title: link };
         msg = msg.slice(link.length).trim();
       }
-      const body = { message: msg, ...getCanvas(), dataset_ids: ids, paper_job: attach?.job_id ?? null };
+      const body = { message: msg, ...getCanvas(), dataset_ids: ids, paper_job: attach?.job_id ?? null, for_job: forJob };
       let c: Conversation;
       try {
         c = await assistApi.send({ ...body, conversation_id: conv?.id ?? null });
@@ -105,9 +117,35 @@ export function AssistPanel({ ref, datasets, getCanvas, onApply, onUndo, undoabl
         if (!conv || (e as { status?: number }).status !== 404) throw e;
         c = await assistApi.send(body);       // the conversation was deleted elsewhere: start a new one
       }
-      setConv(c); setText(''); setAttached(null); remember(c);
-    } catch (e) { setError((e as Error).message); } finally { setSending(false); }
+      setConv(c); remember(c);
+      if (!forJob) { setText(''); setAttached(null); }      // a follow-up never clears what the user is typing
+    } catch (e) { setError((e as Error).message); } finally { setSending(false); sendingRef.current = false; }
   }, [conv, getCanvas]);
+
+  const flush = useCallback(() => {
+    const c = convRef.current;
+    if (sendingRef.current || c?.turns[c.turns.length - 1]?.status === 'working' || !followUps.current.length) return;
+    const next = followUps.current.shift()!;
+    send(next.message, null, null, next.job);
+  }, [send]);
+  useEffect(() => { flushRef.current = flush; });
+
+  /** A missing step's node is installed, or an existing node turned out to do it: have the assistant place it, once. */
+  const settle = useCallback((job: MethodJob, gap: string) => {
+    if (convRef.current?.turns.some(t => t.for_job === job.id) || followUps.current.some(f => f.job === job.id)) return;
+    // what each input of the new node expects, so it is connected only where the data fits
+    const inputs = (job.manifest?.inputs ?? []).map(p => {
+      const cols = job.method?.inputs?.find(i => i.name === p.name)?.columns?.map(c => c.name).filter(Boolean).join(', ');
+      return `${p.name}${cols ? ` (a table with columns ${cols})` : ''}${p.doc ? `: ${p.doc}` : ''}`;
+    }).join('; ');
+    const rule = ' Connect an input only to a node whose output has what it expects; if no node in the pipeline produces it, add the nodes that do, or leave the input unconnected and say what is missing. Keep the rest of the pipeline as it is.';
+    const message = job.status === 'covered' && job.covered_by
+      ? `Use the existing node "${job.covered_by.label}" (type ${job.covered_by.node}) for this step of the paper's analysis: ${gap} Insert it where that step belongs and connect it.${rule}`
+      : `Place the new node "${job.name}" (type tool:methods.${job.tool_id}), which does this step of the paper's analysis: ${gap}${inputs ? ` Its inputs: ${inputs}.` : ''} Insert it where that step belongs and connect it.${rule}`;
+    followUps.current.push({ job: job.id, message });
+    flush();
+  }, [flush]);
+  const placedJobs = new Set((conv?.turns ?? []).map(t => t.for_job).filter((j): j is string => !!j));
 
   useImperativeHandle(ref, () => ({ sendPaper: (paper, message, ids) => { send(message, paper, ids); } }), [send]);
 
@@ -163,6 +201,7 @@ export function AssistPanel({ ref, datasets, getCanvas, onApply, onUndo, undoabl
           <TurnView key={t.id} turn={t} placing={placing?.turnId === t.id ? placing : null} canUndo={undoable.has(t.id)}
             onUndo={() => onUndo(t.id)} onRetry={() => send(t.message, t.paper, null)}
             onImplement={onImplement && t.paper ? (gap => onImplement(t.paper!.job_id, gap)) : undefined}
+            onReview={onReview} onSettled={settle} placed={placedJobs}
             onStop={() => conv && assistApi.cancel(conv.id).catch(e => setError((e as Error).message))} />
         ))}
         {error && <div style={errorBox}>{error}</div>}
@@ -226,9 +265,9 @@ function MenuItem({ icon, text, onClick }: { icon: React.ReactNode; text: string
 
 function count(n: number, word: string) { return `${n} ${word}${n === 1 ? '' : 's'}`; }
 
-function TurnView({ turn: t, placing, canUndo, onUndo, onRetry, onStop, onImplement }: {
+function TurnView({ turn: t, placing, canUndo, onUndo, onRetry, onStop, onImplement, onReview, onSettled, placed }: {
   turn: AssistTurn; placing: { done: number; total: number } | null; canUndo: boolean; onUndo: () => void; onRetry: () => void; onStop: () => void;
-  onImplement?: (gap: string) => void;
+  onImplement?: (gap: string) => void; onReview?: (job: string) => void; onSettled: (job: MethodJob, gap: string) => void; placed: Set<string>;
 }) {
   const [details, setDetails] = useState(false);
   const steps: Step[] = [...t.stages, ...(placing ? [{ key: 'place', label: 'Placing nodes on the canvas', state: 'running' as const, done: placing.done, total: placing.total }] : [])];
@@ -275,7 +314,8 @@ function TurnView({ turn: t, placing, canUndo, onUndo, onRetry, onStop, onImplem
                 </div>
               )}
               {ch.notes.length > 0 && <List title="Before you run it" items={ch.notes} />}
-              {ch.gaps.length > 0 && (
+              {(t.gap_jobs ?? []).length > 0 && <GapJobs items={t.gap_jobs} onReview={onReview} onSettled={onSettled} placed={placed} />}
+              {ch.gaps.length > 0 && !(t.gap_jobs ?? []).length && (
                 <div>
                   <div className="label-caps" style={{ marginBottom: 2 }}>Not covered by any node</div>
                   <ul style={{ margin: 0, paddingLeft: 16, color: 'var(--text-2)', display: 'grid', gap: 4 }}>
@@ -303,6 +343,71 @@ function TurnView({ turn: t, placing, canUndo, onUndo, onRetry, onStop, onImplem
           {details && <Stepper steps={t.stages} />}
         </div>
       )}
+    </div>
+  );
+}
+
+const ACTIVE = (j: MethodJob | undefined) => !j || j.status === 'queued' || j.status === 'running' || j.status === 'review';
+
+/** A paper's steps no node can do, each being implemented as a node (§18): where it is, and the review it waits for. */
+function GapJobs({ items, onReview, onSettled, placed }: {
+  items: AssistTurn['gap_jobs']; onReview?: (job: string) => void; onSettled: (job: MethodJob, gap: string) => void; placed: Set<string>;
+}) {
+  const [jobs, setJobs] = useState<Record<string, MethodJob>>({});
+  const key = items.map(i => i.job_id).join(',');
+  const active = items.some(i => i.job_id && ACTIVE(jobs[i.job_id]));
+  useEffect(() => {
+    if (!active) return;
+    const load = () => Promise.all(items.filter(i => i.job_id).map(i => packsApi.method(i.job_id!).catch(() => null))).then(list => {
+      const next = Object.fromEntries(list.filter((j): j is MethodJob => !!j).map(j => [j.id, j]));
+      setJobs(next);
+      for (const i of items) {
+        const j = i.job_id ? next[i.job_id] : undefined;
+        if (j && (j.status === 'approved' || j.status === 'covered')) onSettled(j, i.gap);
+      }
+    });
+    load();
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, [key, active, items, onSettled]);
+
+  const status = (i: AssistTurn['gap_jobs'][number]): { text: string; color?: string; review?: boolean } => {
+    if (i.error) return { text: `Could not start: ${i.error}`, color: 'var(--danger)' };
+    const j = i.job_id ? jobs[i.job_id] : undefined;
+    if (!j) return { text: 'Starting…' };
+    if (j.status === 'queued') return { text: 'Waiting for the one before it' };
+    if (j.status === 'running') { const st = j.stages.find(x => x.state === 'running'); return { text: st ? `${st.label}${st.detail ? ` · ${st.detail}` : ''}` : 'Working…' }; }
+    if (j.status === 'review') return { text: `Ready for your review · would be ${j.trust ?? 'untested'}`, color: 'var(--accent)', review: true };
+    if (j.status === 'approved') return { text: placed.has(j.id) ? `Installed and placed: ${j.name}` : `Installed: ${j.name} · placing it…`, color: 'var(--success)' };
+    if (j.status === 'covered') return { text: `Already a node: ${j.covered_by?.label}` + (placed.has(j.id) ? ' · placed' : ' · placing it…'), color: 'var(--success)' };
+    if (j.status === 'rejected') return { text: 'Rejected: not added', color: 'var(--text-3)' };
+    return { text: `Could not implement: ${(j.error ?? '').slice(0, 160)}`, color: 'var(--danger)' };
+  };
+
+  return (
+    <div>
+      <div className="label-caps" style={{ marginBottom: 4 }}>Missing steps, implemented as new nodes</div>
+      <div style={{ display: 'grid', gap: 6 }}>
+        {items.map(i => {
+          const st = status(i);
+          const j = i.job_id ? jobs[i.job_id] : undefined;
+          return (
+            <div key={i.gap} style={{ display: 'grid', gap: 2, paddingLeft: 8, borderLeft: `2px solid ${st.color ?? 'var(--line-strong)'}` }}>
+              <div style={{ color: 'var(--text-2)' }}>{i.gap}</div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 12 }}>
+                {j && ACTIVE(j) && j.status !== 'review' && <Loader2 size={11} className="spin" style={{ flexShrink: 0, transform: 'translateY(1px)' }} />}
+                <span style={{ color: st.color ?? 'var(--text-3)', flex: 1, minWidth: 0 }}>{st.text}</span>
+                {i.job_id && onReview && (
+                  <button onClick={() => onReview(i.job_id!)} style={st.review ? { ...btn('primary'), height: 24, fontSize: 12 }
+                    : { background: 'none', border: 'none', padding: 0, color: 'var(--accent)', cursor: 'pointer', font: 'inherit', textDecoration: 'underline' }}>
+                    {st.review ? 'Review' : 'Open'}
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

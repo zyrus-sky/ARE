@@ -666,3 +666,34 @@ paper, an algorithm paper and a physics paper; a browser check of the review dia
 - The review dialog was checked in both themes.
 - Fixed on the way: old-style arXiv ids in intake, empty test tables, and tests whose expected values only repeat their
   inputs (they no longer count as the paper's result).
+
+## 18. A dropped paper: existing nodes first, then the missing steps, placed in the pipeline (approved 2026-10-05)
+
+**Why:** the user asked that a dropped paper first be built from existing nodes and that only the steps no node can do
+be implemented, then placed and connected in the pipeline. Until now the user had to start each missing step by hand,
+approved nodes were not connected, and "Implement its method" wrote new code even when a node already did the job.
+
+**Plan:**
+1. **Existing nodes first:** unchanged. The assistant builds the paper's analysis from catalog nodes and lists the gaps.
+2. **Gaps start automatically:** a paper turn with gaps starts one method job per gap, at most four, focused on that
+   step (`Turn.gap_jobs`). The Canvas panel shows each one: describing, writing, checking, ready for review, installed.
+3. **Covered steps are not rewritten:** the method job first sees the node catalog. When an existing node or pack tool
+   already does the step, the job stops as "covered" and names the node; nothing is written.
+4. **The user still approves** every new node in the review dialog.
+5. **Placed and connected:** when a gap's node is installed (or found to be covered), the panel sends the assistant a
+   follow-up turn to insert that node where the step belongs and connect it (`Turn.for_job`, so it happens once). The
+   Canvas reloads its catalog for node types installed after it opened, then places the node with the usual
+   step-by-step placement and Undo.
+6. **"Implement its method"** on a dropped paper also checks the catalog first and says when a node already does it.
+
+**Checks:** backend tests (covered method, gap jobs started and recorded, follow-up turn recorded once); typecheck and
+lint; a live run with a paper whose analysis has gaps; a browser check of the gap list, review, and automatic
+placement.
+
+**Status (2026-10-05): done.** DECISION-023.
+- 202 backend tests pass. Typecheck is clean and lint has 0 errors.
+- Live run with the lme4 paper:
+  - existing nodes first;
+  - two missing steps implemented and Tested;
+  - the approved profile-interval node was placed and connected automatically, and its intervals equal lme4's
+    `confint` to three decimals.

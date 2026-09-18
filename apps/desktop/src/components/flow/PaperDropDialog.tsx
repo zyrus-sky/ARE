@@ -43,9 +43,9 @@ export function PaperDropDialog({ paper, datasets, onClose, onBuild, onUseCode, 
       </>}>
       <div role="radiogroup" aria-label="How to use the paper" style={{ display: 'grid', gap: 8 }}>
         <Choice on={route === 'methods'} onPick={() => setRoute('methods')} title="Build a pipeline from its methods"
-          text="The assistant reads the paper and builds its analysis from Canvas nodes, applied to your data. Steps no node can do are listed." />
+          text="The assistant builds the paper's analysis from existing nodes, applied to your data. Steps no node can do are then implemented as new nodes for you to approve, and placed in the pipeline." />
         <Choice on={route === 'implement'} onPick={() => setRoute('implement')} title="Implement its method as a new node"
-          text="For a method with no code: ARE writes it from the paper's equations, checks it against results the paper reports, and shows you each equation next to its code." />
+          text="For a method no node does yet: ARE first checks the existing nodes, then writes it from the paper's equations, checks it against results the paper reports, and shows you each equation next to its code." />
         <Choice on={route === 'code'} onPick={() => setRoute('code')} title="Use its code as a block"
           text="The Library finds the paper's code and weights, builds them in the sandbox and turns them into a node." />
       </div>

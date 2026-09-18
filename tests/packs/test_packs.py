@@ -246,9 +246,9 @@ def test_shipped_templates_reference_real_nodes_ports_and_params(monkeypatch):
     assert len(list(reg.templates())) >= 16
 
 
-def test_every_shipped_tool_has_golden_tests_and_references():
+def test_every_shipped_tool_has_golden_tests_and_references(tmp_path):
     from services.packs.registry import PackRegistry as Reg
-    reg = Reg(ROOT / "packs", ROOT / "data" / "packs")
+    reg = Reg(ROOT / "packs", tmp_path)      # shipped packs only: not the tools a user approved (data/packs/variants)
     for pack in reg.packs().values():
         assert pack.errors == [], pack.errors
         for tool in pack.tools.values():

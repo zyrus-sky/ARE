@@ -37,6 +37,7 @@ MAX_NODES = 40                      # a canvas pipeline may be larger than an As
 MAX_TURNS_IN_PROMPT = 6
 MAX_PAPER_CHARS = 90_000            # the paper's text in the prompt (LaTeX or PDF pages, then README and code)
 PAPER_WAIT_S = 900                  # how long a turn waits for intake to find the paper
+MAX_GAP_JOBS = 4                    # missing steps of a paper implemented automatically per turn (§18)
 NOT_TEST_RUN = HIDDEN | {"llm_prompt", "transcribe"}   # side effects, network, local files, model calls
 _SOURCE_REQUIRED = re.compile(r"^node '[^']+' \((dataset_source|file_source)\): parameter '(dataset|folder)' is required$")
 
@@ -211,6 +212,22 @@ def read_paper(intake, job_id: str, progress: Callable[[str, str | None], None],
     return text, f"{len(text):,} characters" + (f", the first {MAX_PAPER_CHARS:,} used" if short else "")
 
 
+def gap_context(graph: dict, datasets: dict[str, DatasetInfo]) -> str:
+    """What a pipeline offers a new node for one of its missing steps: its nodes and the columns of its data."""
+    nodes = [f"- {(n.get('data') or {}).get('label') or n['type']} ({n['type']}): "
+             + json.dumps((n.get("data") or {}).get("params") or {}, default=str)[:200] for n in graph.get("nodes") or []]
+    data = []
+    for n in graph.get("nodes") or []:
+        d = datasets.get(((n.get("data") or {}).get("params") or {}).get("dataset")) if n.get("type") == "dataset_source" else None
+        if d:
+            data.append(f"- {d.name}: " + ", ".join(f"{col.name} ({col.type})" for col in d.columns[:40]))
+    return ("The tool will be added to this pipeline:\n" + "\n".join(nodes[:20])
+            + ("\nIts data:\n" + "\n".join(data) if data else "")
+            + "\nDesign the tool's input so it connects to this data directly: take the data table (and settings such as "
+              "the model formulas as parameters) and compute what the step needs itself. Do not require intermediate "
+              "results (fitted statistics, deviances, estimates) that no node in this pipeline outputs.")
+
+
 # ─── conversations ────────────────────────────────────────────────────────────
 
 @dataclass
@@ -223,6 +240,8 @@ class Turn:
     reply: str = ""
     change: dict | None = None         # {title, summary, graph, why, added, changed, removed, notes, gaps, tailor, tested, run_id}
     paper: dict | None = None          # {job_id, title}
+    gap_jobs: list[dict] = field(default_factory=list)   # missing steps being implemented: {gap, job_id} (§18)
+    for_job: str | None = None         # this turn places the node a method job produced (§18)
     backend: str = ""
     error: str | None = None
     finished: float | None = None
@@ -249,11 +268,12 @@ class Conversation:
 class AssistStore:
     """Conversations as JSON files; one worker thread per turn in flight."""
 
-    def __init__(self, root: Path = ROOT, complete: Complete | None = None, catalog=None, intake=None):
+    def __init__(self, root: Path = ROOT, complete: Complete | None = None, catalog=None, intake=None, methods=None):
         self.root = root
         self._complete = complete
         self._catalog = catalog
         self._intake = intake
+        self._methods = methods
         self._lock = threading.Lock()
         self._live: dict[str, Conversation] = {}
         self._cancel: dict[str, threading.Event] = {}
@@ -275,6 +295,12 @@ class AssistStore:
             from services.intake.jobs import get_store
             return get_store()
         return self._intake
+
+    def methods(self):
+        if self._methods is None:
+            from services.packs.methods import get_store
+            return get_store()
+        return self._methods
 
     def _path(self, cid: str) -> Path:
         if not cid.isalnum():
@@ -326,7 +352,8 @@ class AssistStore:
         return cid in self._cancel
 
     def send(self, message: str, graph: dict, cid: str | None = None, states: dict | None = None,
-             dataset_ids: list[str] | None = None, paper_job: str | None = None, background: bool = True) -> Conversation:
+             dataset_ids: list[str] | None = None, paper_job: str | None = None, background: bool = True,
+             implement_gaps: bool = True, for_job: str | None = None) -> Conversation:
         """A new turn (in a new conversation when ``cid`` is None)."""
         now = time.time()
         c = self.get(cid) if cid else None
@@ -338,7 +365,7 @@ class AssistStore:
             raise RuntimeError("the assistant is still working on the last message")
         if dataset_ids is not None:
             c.dataset_ids = list(dataset_ids)
-        turn = Turn(id=uuid.uuid4().hex[:8], message=message.strip()[:MAX_MESSAGE_CHARS], created=now)
+        turn = Turn(id=uuid.uuid4().hex[:8], message=message.strip()[:MAX_MESSAGE_CHARS], created=now, for_job=for_job)
         if paper_job:
             job = self.intake().get(paper_job)
             if not job:
@@ -352,7 +379,7 @@ class AssistStore:
             self._live[c.id] = c
             self._cancel[c.id] = threading.Event()
         self.save(c)
-        args = (c, turn, graph or {"nodes": [], "edges": []}, states)
+        args = (c, turn, graph or {"nodes": [], "edges": []}, states, implement_gaps)
         if background:
             threading.Thread(target=self._work, args=args, daemon=True, name=f"assist-{c.id}").start()
         else:
@@ -381,7 +408,7 @@ class AssistStore:
         if self._cancel[c.id].is_set():
             raise _Cancelled()
 
-    def _work(self, c: Conversation, turn: Turn, graph: dict, states: dict | None) -> None:
+    def _work(self, c: Conversation, turn: Turn, graph: dict, states: dict | None, implement_gaps: bool = True) -> None:
         try:
             cat = self.catalog()
             datasets = {d.id: d for d in cat.list()}
@@ -390,6 +417,8 @@ class AssistStore:
             scope = [datasets[i] for i in scope_ids if i in datasets][:MAX_DATASETS_IN_PROMPT]
             paper = self._read_paper(c, turn) if turn.paper else None
             self._turn(c, turn, graph, states, datasets, scope, paper)
+            if implement_gaps and paper and turn.change and turn.change.get("gaps"):
+                self._implement_gaps(c, turn, datasets)
             turn.status = "done"
         except _Cancelled:
             turn.status = "cancelled"
@@ -407,6 +436,21 @@ class AssistStore:
             with self._lock:
                 self._live.pop(c.id, None)
                 self._cancel.pop(c.id, None)
+
+    def _implement_gaps(self, c: Conversation, turn: Turn, datasets: dict[str, DatasetInfo]) -> None:
+        """Starts a method job for each step of the paper no node can do (§18); the Canvas follows them, and places
+        each node once the user approves it. Each job is told what the pipeline has, so the tool it writes takes the
+        pipeline's own data (and settings) instead of intermediate results no node produces."""
+        store = self.methods()
+        context = gap_context(turn.change["graph"], datasets)
+        for gap in turn.change["gaps"][:MAX_GAP_JOBS]:
+            try:
+                job = store.submit(turn.paper["job_id"], f"Only this step of the paper's analysis: {gap}\n\n{context}")
+                turn.gap_jobs.append({"gap": gap, "job_id": job.id})
+            except Exception as e:  # the pipeline is still useful without it; say why
+                log.warning("could not start a method job for a gap: %s", e)
+                turn.gap_jobs.append({"gap": gap, "job_id": None, "error": str(e)[:300]})
+        self.save(c)
 
     @staticmethod
     def _fail(turn: Turn, error: str) -> None:

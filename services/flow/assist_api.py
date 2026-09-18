@@ -18,6 +18,8 @@ class AssistRequest(BaseModel):
     conversation_id: str | None = None
     dataset_ids: list[str] | None = None          # None: keep the conversation's scope
     paper_job: str | None = None                  # a Library intake job whose paper to apply
+    implement_gaps: bool = True                   # start method jobs for the paper's steps no node can do (§18)
+    for_job: str | None = None                    # this message places the node a method job produced (§18)
 
 
 @router.post("", status_code=202, dependencies=[Depends(require_client)])
@@ -34,7 +36,8 @@ def send(req: AssistRequest) -> dict:
         raise HTTPException(404, f"unknown dataset(s): {', '.join(unknown)}")
     try:
         c = assist.get_store().send(req.message, {"nodes": req.graph.get("nodes", []), "edges": req.graph.get("edges", [])},
-                                    req.conversation_id, req.states, req.dataset_ids, req.paper_job)
+                                    req.conversation_id, req.states, req.dataset_ids, req.paper_job,
+                                    implement_gaps=req.implement_gaps, for_job=req.for_job)
     except KeyError as e:
         raise HTTPException(404, f"not found: {e}") from e
     except RuntimeError as e:
