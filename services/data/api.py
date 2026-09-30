@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Uploa
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-from services.common.are_types import DatasetInfo, QueryResult, QuerySpec
+from services.common.are_types import DatasetInfo, DatasetSource, QueryResult, QuerySpec
 from services.data import engine, ingest, query
 from services.data.catalog import Catalog
 from services.data.expr import quote_str
@@ -25,6 +25,7 @@ from services.data.samples import load_samples
 
 router = APIRouter(tags=["datasets"])
 MAX_UPLOAD_BYTES = int(os.environ.get("ARE_MAX_UPLOAD_MB", "2048")) * 1024 * 1024
+MAX_DB_TABLES = 50                     # tables imported from one uploaded database file
 _catalog: Catalog | None = None
 
 
@@ -113,8 +114,23 @@ async def upload(files: list[UploadFile] = File(...), name: str | None = Form(de
             if size > MAX_UPLOAD_BYTES:
                 continue
             try:
-                added += ingest.import_file(get_catalog(), dest, name=name if len(files) == 1 else None, kind="upload",
-                                            tags=tag_list, keep_source=False)
+                if ingest.DB_FORMATS.get(dest.suffix.lower()):
+                    # an uploaded database: every table becomes a dataset (the Database tab needs a path on this PC,
+                    # which a visitor through a tunnel cannot give)
+                    tables = ingest.db_tables(str(dest))[:MAX_DB_TABLES]
+                    if not tables:
+                        raise ingest.IngestError("the database has no tables")
+                    for t in tables:
+                        for info in ingest.import_database(get_catalog(), str(dest), table=t, name=f"{dest.stem} — {t}",
+                                                           tags=tag_list):
+                            # an upload, like any uploaded file: its temporary copy is gone afterwards
+                            info.kind = "upload"
+                            info.source = DatasetSource(kind="upload", table=t)
+                            get_catalog().put(info)
+                            added.append(info)
+                else:
+                    added += ingest.import_file(get_catalog(), dest, name=name if len(files) == 1 else None,
+                                                kind="upload", tags=tag_list, keep_source=False)
             except Exception as e:  # report per file
                 errors.append(f"{fname}: {str(e).splitlines()[0][:300]}")
     if not added and errors:

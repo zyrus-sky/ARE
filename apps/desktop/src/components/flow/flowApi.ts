@@ -1,6 +1,6 @@
 /** Canvas engine API (/api/flow): node catalog, runs, outputs, saved pipelines, export. */
 import type { ColumnInfo, DatasetInfo, QueryResult } from '../../../../../packages/types/src/dataset';
-import { api } from '../../lib/api';
+import { api, uploadWithProgress } from '../../lib/api';
 
 export type PortType = 'table' | 'model' | 'text' | 'json' | 'chart' | 'report' | 'files' | 'any';
 export type ParamType = 'string' | 'text' | 'number' | 'integer' | 'boolean' | 'select' | 'column' | 'columns' | 'dataset'
@@ -39,6 +39,16 @@ export interface SavedPipeline { id?: string; name: string; description?: string
 
 export const flowApi = {
   catalog: () => api<NodeSpec[]>('/api/flow/nodes'),
+  /** Files for the File folder and Transcribe nodes; returns the folder on the ARE computer that now holds them.
+   *  ``relativePath`` keeps a folder upload's subfolders. */
+  uploadFiles: (files: File[], onProgress?: (fraction: number) => void) => {
+    const form = new FormData();
+    for (const f of files) {
+      form.append('files', f, f.name);
+      form.append('paths', (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name);
+    }
+    return uploadWithProgress<{ folder: string; files: number; bytes: number }>('/api/flow/uploads', form, onProgress);
+  },
   start: (graph: EngineGraph, target?: string | null, useCache = true) =>
     api<RunState>('/api/flow/runs', { method: 'POST', body: JSON.stringify({ graph, target: target ?? null, use_cache: useCache }) }),
   run: (id: string) => api<RunState>(`/api/flow/runs/${id}`),

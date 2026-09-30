@@ -42,7 +42,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 const json = (body: unknown) => JSON.stringify(body);
 
 /** Upload with progress (fetch has no upload progress events). */
-function uploadWithProgress(path: string, form: FormData, onProgress?: (fraction: number) => void): Promise<ImportResult> {
+export function uploadWithProgress<T = ImportResult>(path: string, form: FormData, onProgress?: (fraction: number) => void): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${API_BASE}${path}`);
@@ -51,7 +51,7 @@ function uploadWithProgress(path: string, form: FormData, onProgress?: (fraction
     xhr.onload = () => {
       let body: unknown = null;
       try { body = JSON.parse(xhr.responseText); } catch { body = xhr.responseText; }
-      if (xhr.status >= 200 && xhr.status < 300) resolve(body as ImportResult);
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body as T);
       else reject(new ApiError(xhr.status, (body as { detail?: string })?.detail ?? `HTTP ${xhr.status}`));
     };
     xhr.onerror = () => reject(new ApiError(0, 'Backend offline — start the ARE orchestrator'));

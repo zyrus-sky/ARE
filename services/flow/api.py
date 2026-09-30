@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import time
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
@@ -262,3 +263,45 @@ def export(req: ExportRequest) -> str:
     from services.flow.export import script
     run = engine.get_run(req.run_id) if req.run_id else None
     return script(req.graph, req.name, run)
+
+
+# ─── uploads for the file nodes ───────────────────────────────────────────────
+
+_UNSAFE = re.compile(r'[<>:"|?*\x00-\x1f]')
+
+
+def _safe_parts(name: str) -> list[str]:
+    """A browser-supplied relative path as safe folder/file names: no drive, no '..', no absolute path."""
+    parts = [p.strip() for p in re.split(r"[\/]+", name or "") if p.strip() not in ("", ".", "..")]
+    return [_UNSAFE.sub("_", p)[:180] for p in parts]
+
+
+@router.post("/api/flow/uploads", dependencies=[Depends(require_client)])
+async def upload_files(files: list[UploadFile] = File(...), paths: list[str] = Form(default=[])) -> dict:
+    """Files for the File folder and Transcribe nodes, from a browser (also through a tunnel, where a path on this
+    computer means nothing to the visitor). ``paths`` are the files' relative paths for a folder upload; a top
+    folder they all share is dropped, so the returned folder holds the files directly."""
+    from services.data.api import MAX_UPLOAD_BYTES
+    rels = [_safe_parts(paths[k] if k < len(paths) and paths[k] else (f.filename or "")) for k, f in enumerate(files)]
+    rels = [r if r else [f"file{k}"] for k, r in enumerate(rels)]
+    if len(rels) > 1 and all(len(r) > 1 for r in rels) and len({r[0] for r in rels}) == 1:
+        rels = [r[1:] for r in rels]
+    folder = engine.ROOT / "uploads" / new_id()
+    folder.mkdir(parents=True)
+    total = 0
+    try:
+        for f, rel in zip(files, rels):
+            dest = folder.joinpath(*rel)
+            if folder.resolve() not in dest.resolve().parents:
+                raise HTTPException(400, "bad file name")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with open(dest, "wb") as out:
+                while chunk := await f.read(1 << 20):
+                    total += len(chunk)
+                    if total > MAX_UPLOAD_BYTES:
+                        raise HTTPException(413, f"the upload is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
+                    out.write(chunk)
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    return {"folder": str(folder.resolve()), "files": len(files), "bytes": total}

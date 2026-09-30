@@ -238,3 +238,22 @@ def test_preview_keeps_the_file_column_order(cat, tmp_path):
     [info] = ingest.import_file(cat, _csv(tmp_path))
     r = query.preview(info, cat.parquet_path(info.id))
     assert [c.name for c in r.columns] == ["country", "city", "price", "qty", "day", "lat", "lon"]
+
+
+def test_uploaded_database_becomes_one_dataset_per_table(client, tmp_path):
+    import sqlite3
+    db = tmp_path / "clinic.sqlite"
+    with sqlite3.connect(db) as c:
+        c.execute("CREATE TABLE patients (id INTEGER, age INTEGER)")
+        c.executemany("INSERT INTO patients VALUES (?, ?)", [(1, 40), (2, 51), (3, 63)])
+        c.execute("CREATE TABLE visits (patient INTEGER, day TEXT)")
+        c.execute("INSERT INTO visits VALUES (1, '2026-10-01')")
+    r = client.post("/api/datasets/upload", files={"files": ("clinic.sqlite", db.read_bytes(), "application/octet-stream")},
+                    headers=H)
+    assert r.status_code == 200, r.text
+    got = {d["name"]: d for d in r.json()["datasets"]}
+    assert set(got) == {"clinic — patients", "clinic — visits"}
+    assert got["clinic — patients"]["row_count"] == 3
+    assert got["clinic — patients"]["source"]["kind"] == "upload" and got["clinic — patients"]["source"]["database"] is None
+    refresh = client.post(f"/api/datasets/{got['clinic — visits']['id']}/refresh", headers=H)
+    assert refresh.status_code == 400 and "no longer available" in refresh.json()["detail"]

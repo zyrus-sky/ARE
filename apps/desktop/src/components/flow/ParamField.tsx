@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { FolderUp, Plus, Upload, X } from 'lucide-react';
 import type { ColumnInfo, DatasetInfo } from '../../../../../packages/types/src/dataset';
-import { input, label as labelStyle } from '../data-sources/styles';
-import type { ParamSpec } from './flowApi';
+import { btn, input, label as labelStyle } from '../data-sources/styles';
+import { flowApi, type ParamSpec } from './flowApi';
 
 const OPS = [['eq', '='], ['ne', '≠'], ['lt', '<'], ['le', '≤'], ['gt', '>'], ['ge', '≥'], ['contains', 'contains'], ['in', 'in list'],
   ['not_in', 'not in list'], ['is_null', 'is empty'], ['not_null', 'is not empty']] as const;
@@ -171,7 +171,9 @@ export function ParamField({ spec, value, columns, datasets, onChange }: Props) 
       break;
     }
     default:
-      body = <input style={input} value={String(v ?? '')} onChange={e => onChange(e.target.value)} />;
+      body = spec.type === 'string' && spec.key === 'folder'
+        ? <FolderField value={String(v ?? '')} onChange={onChange} />
+        : <input style={input} value={String(v ?? '')} onChange={e => onChange(e.target.value)} />;
   }
   return (
     <div>
@@ -180,6 +182,48 @@ export function ParamField({ spec, value, columns, datasets, onChange }: Props) 
       {spec.help && <Help text={spec.help} />}
     </div>
   );
+}
+
+/** A folder on the ARE computer: type its path, or upload files or a whole folder from this browser (the only way
+ *  when ARE is used through a tunnel). Uploads land in ARE's data folder, and the path is filled in. */
+function FolderField({ value, onChange }: { value: string; onChange: (v: unknown) => void }) {
+  const [progress, setProgress] = useState<number | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const upload = async (list: FileList | null) => {
+    const files = Array.from(list ?? []);
+    if (!files.length) return;
+    setError(null); setNote(null); setProgress(0);
+    try {
+      const r = await flowApi.uploadFiles(files, setProgress);
+      onChange(r.folder);
+      setNote(`${r.files} file${r.files === 1 ? '' : 's'} uploaded (${formatBytes(r.bytes)})`);
+    } catch (e) { setError((e as Error).message); } finally { setProgress(null); }
+  };
+  const pick = (folder: boolean) => {
+    const el = document.createElement('input');
+    el.type = 'file';
+    el.multiple = true;
+    if (folder) el.setAttribute('webkitdirectory', '');
+    el.onchange = () => upload(el.files);
+    el.click();
+  };
+  return (
+    <>
+      <input style={input} value={value} onChange={e => onChange(e.target.value)} placeholder="a folder path, or upload below" />
+      <div style={{ display: 'flex', gap: 6, marginTop: 5, alignItems: 'center', flexWrap: 'wrap' }}>
+        <button type="button" style={btn('ghost', progress !== null)} disabled={progress !== null} onClick={() => pick(false)}><Upload size={12} /> Upload files…</button>
+        <button type="button" style={btn('ghost', progress !== null)} disabled={progress !== null} onClick={() => pick(true)}><FolderUp size={12} /> Upload a folder…</button>
+        {progress !== null && <span className="num" style={{ fontSize: 11.5, color: 'var(--text-3)' }}>{Math.round(progress * 100)}%</span>}
+      </div>
+      {note && <div style={{ fontSize: 11.5, color: 'var(--success)', marginTop: 3 }}>{note}</div>}
+      {error && <div style={{ fontSize: 11.5, color: 'var(--danger)', marginTop: 3 }}>{error}</div>}
+    </>
+  );
+}
+
+function formatBytes(n: number) {
+  return n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function Help({ text }: { text: string }) {

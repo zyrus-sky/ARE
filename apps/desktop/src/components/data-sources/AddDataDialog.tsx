@@ -7,7 +7,7 @@ import { Segmented } from '../ui/Segmented';
 import { ACCENT, MUTED, btn, errorBox, input, label } from './styles';
 
 type Tab = 'upload' | 'local' | 'url' | 'database';
-const ACCEPT = '.csv,.tsv,.tab,.txt,.xlsx,.xlsm,.parquet,.pq,.json,.jsonl,.ndjson,.geojson';
+const ACCEPT = '.csv,.tsv,.tab,.txt,.xlsx,.xlsm,.parquet,.pq,.json,.jsonl,.ndjson,.geojson,.sqlite,.sqlite3,.db,.duckdb';
 
 interface Props {
   onClose: () => void;
@@ -127,7 +127,7 @@ export function AddDataDialog({ onClose, onImported }: Props) {
             style={{ border: `1px dashed ${dragOver ? ACCENT : 'var(--line-control)'}`, borderRadius: 'var(--radius-panel)', padding: 24, textAlign: 'center', cursor: 'pointer', background: dragOver ? 'var(--accent-soft)' : 'var(--surface-2)' }}>
             <FileUp size={22} color="var(--text-3)" strokeWidth={1.75} style={{ margin: "0 auto" }} />
             <div style={{ fontSize: 13, marginTop: 8 }}>{files.length ? files.map(f => f.name).join(', ') : 'Drop files here or click to choose'}</div>
-            <div style={{ fontSize: 12, color: MUTED, marginTop: 4 }}>CSV, TSV, Excel, Parquet, JSON, JSONL, GeoJSON — several at once</div>
+            <div style={{ fontSize: 12, color: MUTED, marginTop: 4 }}>CSV, TSV, Excel, Parquet, JSON, JSONL, GeoJSON, SQLite, DuckDB (each table becomes a dataset) — several at once</div>
             <input ref={fileRef} type="file" multiple accept={ACCEPT} style={{ display: 'none' }} onChange={e => setFiles(Array.from(e.target.files ?? []))} />
           </div>
         )}

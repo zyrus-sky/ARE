@@ -111,7 +111,7 @@ AUDIO = {".wav", ".mp3", ".m4a", ".flac", ".ogg", ".webm", ".mp4"}
 @node("transcribe", "Transcribe audio", "Text",
       "Speech to text with faster-whisper (runs locally; the first use downloads the model: tiny ≈75 MB, base ≈145 MB, small ≈480 MB).",
       icon="🎙", inputs=[Port("in", "Table of file paths", optional=True)], outputs=[Port("out", "Segments")],
-      params=[Param("folder", "Audio folder (if no table)", "string", ""), Param("path_column", "File path column", "column", "", port="in"),
+      params=[Param("folder", "Audio folder (if no table)", "string", "", help="A folder on the computer running ARE, or upload the audio files"), Param("path_column", "File path column", "column", "", port="in"),
               Param("model", "Model", "select", "base", options=["tiny", "base", "small", "medium"]),
               Param("language", "Language (empty: detect)", "string", "")])
 def transcribe(ctx: Ctx, i, p):
