@@ -73,6 +73,7 @@ data/find/
 data/lancedb/
 data/map/
 data/reports/
+data/tunnel/
 
 # Local tool state
 .pytest_cache/
@@ -82,3 +83,6 @@ tools/react-bits/
 
 # Pack runtime state, downloaded model files and job records (local, machine-specific)
 data/packs/
+
+# Office lock files
+~$*
