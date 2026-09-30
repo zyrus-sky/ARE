@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional
 
 try:
     from fastapi import APIRouter
-    from pydantic import BaseModel
+    from pydantic import BaseModel, ConfigDict, Field
     FASTAPI_AVAILABLE = True
 except ImportError:
     FASTAPI_AVAILABLE = False
@@ -27,7 +27,9 @@ if FASTAPI_AVAILABLE:
 
     class FormulaGenRequest(BaseModel):
         instruction: str
-        schema: List[ColumnSchema] = []
+        # named columns_ in Python ("schema" clashes with a BaseModel attribute); still "schema" in the JSON
+        model_config = ConfigDict(populate_by_name=True)
+        columns_: List[ColumnSchema] = Field(default_factory=list, alias="schema")
         selected_range: Optional[str] = None
 
     @router.post("/formula_gen")
@@ -40,7 +42,7 @@ if FASTAPI_AVAILABLE:
         """
         state: Dict[str, Any] = {
             "instruction": body.instruction,
-            "schema": [col.dict() for col in body.schema],
+            "schema": [col.model_dump() for col in body.columns_],
             "selected_range": body.selected_range or "",
             "log_messages": [],
         }

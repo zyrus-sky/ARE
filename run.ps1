@@ -160,24 +160,33 @@ foreach ($port in 8000, 1420) {
     }
 }
 
-function Wait-Url($url, $seconds) {
+function Wait-Url($url, $seconds, $proc = $null) {
     $deadline = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $deadline) {
+        if ($proc -and $proc.HasExited) { return $false }     # it crashed: no point waiting
         try { $null = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3; return $true } catch { Start-Sleep -Milliseconds 700 }
     }
     return $false
 }
 
-Say "`nStarting the backend on http://127.0.0.1:8000 ..." Green
+# The backend first: it takes a few seconds to load, and the app's /api calls fail until it answers
+Say "`nStarting the backend on http://127.0.0.1:8000 (this takes a few seconds) ..." Green
+$started = Get-Date
 $backend = Start-Process -FilePath $python -ArgumentList "-m", "uvicorn", "services.orchestrator.api:app", "--host", "127.0.0.1", "--port", "8000" `
     -WorkingDirectory $root -PassThru -NoNewWindow
+$apiUp = Wait-Url "http://127.0.0.1:8000/docs" 120 $backend
+if (-not $apiUp) {
+    if ($backend.HasExited) { Say "The backend stopped while starting; its error is above." Red }
+    else { Say "The backend did not answer within 120 s; its output is above." Red; & taskkill /PID $backend.Id /T /F 2>$null | Out-Null }
+    exit 1
+}
+Say ("Backend ready in {0:N0} s." -f ((Get-Date) - $started).TotalSeconds) Green
+
 Say "Starting the desktop app on http://localhost:1420 ..." Green
 $frontend = Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "$pkg run dev" -WorkingDirectory (Join-Path $root "apps\desktop") -PassThru -NoNewWindow
-
-$apiUp = Wait-Url "http://127.0.0.1:8000/docs" 90
-$uiUp = Wait-Url "http://localhost:1420" 60
+$uiUp = Wait-Url "http://localhost:1420" 60 $frontend
 Say "==================================================" Cyan
-if ($apiUp) { Say "  API:      http://127.0.0.1:8000  (docs: /docs)" Yellow } else { Say "  API did not answer within 90 s; see its output above" Red }
+Say "  API:      http://127.0.0.1:8000  (docs: /docs)" Yellow
 if ($uiUp) { Say "  App:      http://localhost:1420" Yellow } else { Say "  App did not answer within 60 s; see its output above" Red }
 Say "  Ctrl+C stops both." Cyan
 Say "==================================================" Cyan
