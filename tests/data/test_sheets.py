@@ -148,3 +148,40 @@ def test_a_coarse_date_grouping_that_collapses_to_one_point_says_so(sales):
     fine = _run(cat, info, mark="line", columns=[ShelfField(field="day", date_part="month")],
                 rows=[ShelfField(field="qty", agg="sum")])
     assert len(fine.result.rows) == 3 and not any("by day" in n for n in fine.notes)
+
+
+def test_box_plot_gives_the_five_numbers_per_category(sales):
+    cat, info = sales
+    r = _run(cat, info, mark="box", columns=[ShelfField(field="country")], rows=[ShelfField(field="qty", agg="sum")])
+    assert r.mark == "box" and r.encoding.x == ["country"]
+    assert r.encoding.y == ["MIN(qty)", "P25(qty)", "MEDIAN(qty)", "P75(qty)", "MAX(qty)"]
+    india = r.result.rows[0]
+    assert india["country"] == "IN" and india["MIN(qty)"] == 3 and india["MAX(qty)"] == 10 and india["MEDIAN(qty)"] == 6.5
+    assert india[RECORDS] == 2
+    assert any("spread of qty itself" in n for n in r.notes)
+    whole = _run(cat, info, mark="box", rows=[ShelfField(field="price", agg="none")])     # no category: one box
+    assert whole.encoding.x == [] and len(whole.result.rows) == 1 and whole.result.rows[0]["MAX(price)"] == 20
+    with pytest.raises(SheetError):
+        _run(cat, info, mark="box", columns=[ShelfField(field="city")])
+
+
+def test_heatmap_colours_cells_by_the_measure_or_a_count(sales):
+    cat, info = sales
+    r = _run(cat, info, mark="heatmap", columns=[ShelfField(field="country")], rows=[ShelfField(field="city")],
+             color=ShelfField(field="qty", agg="sum"))
+    assert r.mark == "heatmap" and r.encoding.x == ["country"] and r.encoding.y == ["city"] and r.encoding.color == "SUM(qty)"
+    assert {(x["country"], x["city"], x["SUM(qty)"]) for x in r.result.rows} == {("IN", "Delhi", 3), ("IN", "Pune", 10), ("US", "Austin", 1), ("US", "Boise", 2)}
+    counts = _run(cat, info, mark="heatmap", columns=[ShelfField(field="day", date_part="month")], rows=[ShelfField(field="country")])
+    assert counts.encoding.color == RECORDS and counts.encoding.y == ["country"]
+    with pytest.raises(SheetError):
+        _run(cat, info, mark="heatmap", columns=[ShelfField(field="country")], rows=[ShelfField(field="qty", agg="sum")])
+
+
+def test_report_charts_draw_box_plots_and_heatmaps(sales, tmp_path):
+    from services.reports import charts
+    cat, info = sales
+    for mark, kw in (("box", {"columns": [ShelfField(field="country")], "rows": [ShelfField(field="qty", agg="none")]}),
+                     ("heatmap", {"columns": [ShelfField(field="country")], "rows": [ShelfField(field="city")]})):
+        r = _run(cat, info, mark=mark, **kw)
+        png, _ = charts.draw({**r.model_dump(), "title": mark}, tmp_path / f"{mark}.png")
+        assert png and png.read_bytes()[:4] == b"\x89PNG"

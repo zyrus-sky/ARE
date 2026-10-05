@@ -129,7 +129,9 @@ export const UniverSheet = forwardRef<UniverSheetHandle, UniverSheetProps>(funct
     return () => {
       destroyed = true;
       subscriptions.forEach(s => s.unsubscribe());
-      try { univerRef.current?.dispose?.(); } catch { /* already disposed */ }
+      // Univer unmounts its own React root when disposed; doing that inside our unmount makes React warn of a race
+      const univer = univerRef.current;
+      setTimeout(() => { try { univer?.dispose?.(); } catch { /* already disposed */ } }, 0);
       univerRef.current = null;
       workbookRef.current = null;
     };

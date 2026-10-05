@@ -121,7 +121,7 @@ class QueryResult(BaseModel):
 
 # ─── F2: sheets (visual queries) and dashboards ──────────────────────────────
 
-Mark = Literal["auto", "bar", "line", "area", "scatter", "pie", "table", "kpi", "map", "histogram"]
+Mark = Literal["auto", "bar", "line", "area", "scatter", "pie", "table", "kpi", "map", "histogram", "box", "heatmap"]
 
 
 class ShelfField(BaseModel):

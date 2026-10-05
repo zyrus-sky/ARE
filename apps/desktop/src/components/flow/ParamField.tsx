@@ -18,6 +18,32 @@ interface Props {
   onChange: (v: unknown) => void;
 }
 
+/** Several columns, ticked; with a search box once the list is long (the same search as Authoring's field list). */
+function ColumnChecklist({ columns, selected, onChange }: { columns: ColumnInfo[]; selected: string[]; onChange: (v: string[]) => void }) {
+  const [q, setQ] = useState('');
+  const ql = q.trim().toLowerCase();
+  const shown = ql ? columns.filter(c => c.name.toLowerCase().includes(ql) || c.type.toLowerCase().includes(ql)) : columns;
+  return (
+    <div style={{ border: '1px solid var(--line)', borderRadius: 'var(--radius-control)' }}>
+      {columns.length > 8 && (
+        <input name="paramfield-column-search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search columns" aria-label="Search columns"
+          style={{ ...small, width: '100%', border: 'none', borderBottom: '1px solid var(--line)', borderRadius: 0 }} />
+      )}
+      <div style={{ maxHeight: 150, overflowY: 'auto', padding: 4 }}>
+        {selected.filter(s => !columns.some(c => c.name === s)).map(s => <div key={s} style={{ fontSize: 12, color: 'var(--danger)', padding: '2px 4px' }}>{s} (missing)</div>)}
+        {shown.map(c => (
+          <label key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '2px 4px', cursor: 'pointer' }}>
+            <input name="paramfield-checkbox" type="checkbox" checked={selected.includes(c.name)}
+              onChange={() => onChange(selected.includes(c.name) ? selected.filter(x => x !== c.name) : [...selected, c.name])} />
+            <span style={{ flex: 1 }}>{c.name}</span><span style={{ color: 'var(--text-3)', fontSize: 11 }}>{c.type.toLowerCase()}</span>
+          </label>
+        ))}
+        {ql && !shown.length && <div style={{ fontSize: 12, color: 'var(--text-3)', padding: '2px 4px' }}>No column matches.</div>}
+      </div>
+    </div>
+  );
+}
+
 function ColumnSelect({ value, columns, onChange, allowEmpty = true }: { value: string; columns?: ColumnInfo[]; onChange: (v: string) => void; allowEmpty?: boolean }) {
   if (!columns) return <input name="paramfield-column-name-run-upstream" style={small} value={value} onChange={e => onChange(e.target.value)} placeholder="column name (run upstream to list columns)" />;
   return (
@@ -88,16 +114,7 @@ export function ParamField({ spec, value, columns, datasets, onChange }: Props) 
       body = !columns ? (
         <input name="paramfield-comma-separated-run-upstream" style={input} value={sel.join(', ')} onChange={e => onChange(e.target.value.split(',').map(s => s.trim()).filter(Boolean))} placeholder="comma-separated (run upstream to list columns)" />
       ) : (
-        <div style={{ maxHeight: 150, overflowY: 'auto', border: '1px solid var(--line)', borderRadius: 'var(--radius-control)', padding: 4 }}>
-          {sel.filter(s => !columns.some(c => c.name === s)).map(s => <div key={s} style={{ fontSize: 12, color: 'var(--danger)', padding: '2px 4px' }}>{s} (missing)</div>)}
-          {columns.map(c => (
-            <label key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '2px 4px', cursor: 'pointer' }}>
-              <input name="paramfield-checkbox" type="checkbox" checked={sel.includes(c.name)}
-                onChange={() => onChange(sel.includes(c.name) ? sel.filter(x => x !== c.name) : [...sel, c.name])} />
-              <span style={{ flex: 1 }}>{c.name}</span><span style={{ color: 'var(--text-3)', fontSize: 11 }}>{c.type.toLowerCase()}</span>
-            </label>
-          ))}
-        </div>
+        <ColumnChecklist columns={columns} selected={sel} onChange={onChange} />
       );
       break;
     }

@@ -101,6 +101,10 @@ export function ChartView({ sheet, palette, height = '100%', compact = false, on
 
   if (mark === 'map') return <PointMap sheet={sheet} colors={colors} height={height} onPick={onPick} />;
 
+  if (mark === 'box') return <BoxPlot sheet={sheet} color={colors[0]} height={height} onPick={onPick} picked={picked} />;
+
+  if (mark === 'heatmap') return <Heatmap sheet={sheet} height={height} onPick={onPick} picked={picked} />;
+
   if (mark === 'pie') {
     const name = enc.x.find(k => !measureNames.has(k)) ?? enc.y.find(k => !measureNames.has(k)) ?? enc.color ?? '';
     const value = [...enc.y, ...enc.x].find(k => measureNames.has(k)) ?? '';
@@ -224,6 +228,109 @@ export function ResultTable({ sheet, height = '100%', onPick }: { sheet: SheetRe
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** Box plot from the five numbers per category the server computed (min, P25, median, P75, max, in that order):
+ *  a range bar from min to max, drawn as whiskers, a box over the quartiles and a line at the median. */
+function BoxPlot({ sheet, color, height, onPick, picked }: { sheet: SheetResult; color: string; height: number | string; onPick?: (row: Row) => void; picked?: Row | null }) {
+  const { encoding: enc, result } = sheet;
+  const [lo, q1, med, q3, hi] = enc.y;
+  const cat = enc.x[0];
+  const data = result.rows
+    .filter(r => [lo, q1, med, q3, hi].every(k => typeof r[k] === 'number'))
+    .map(r => ({ __x: cat ? label(r[cat]) : med.replace(/^MEDIAN\((.*)\)$/, '$1'), __r: r, range: [r[lo] as number, r[hi] as number] }));
+  if (!data.length) return <Empty text="No numbers to summarise" />;
+  type ShapeProps = { x?: number; y?: number; width?: number; height?: number; payload?: (typeof data)[number] };
+  const shape = ({ x = 0, y = 0, width = 0, height: h = 0, payload }: ShapeProps) => {
+    if (!payload) return <g />;
+    const r = payload.__r, top = r[hi] as number, span = top - (r[lo] as number) || 1;
+    const py = (v: unknown) => y + ((top - Number(v)) / span) * h;
+    const cx = x + width / 2, bw = Math.max(6, Math.min(width * 0.6, 56));
+    const o = matches(r, picked) ? 1 : 0.3;
+    return (
+      <g opacity={o} style={onPick ? { cursor: 'pointer' } : undefined} onClick={onPick ? () => onPick(r) : undefined}>
+        <line x1={cx} x2={cx} y1={py(r[hi])} y2={py(r[q3])} stroke="var(--text-2)" />
+        <line x1={cx} x2={cx} y1={py(r[q1])} y2={py(r[lo])} stroke="var(--text-2)" />
+        <line x1={cx - bw / 4} x2={cx + bw / 4} y1={py(r[hi])} y2={py(r[hi])} stroke="var(--text-2)" />
+        <line x1={cx - bw / 4} x2={cx + bw / 4} y1={py(r[lo])} y2={py(r[lo])} stroke="var(--text-2)" />
+        <rect x={cx - bw / 2} y={py(r[q3])} width={bw} height={Math.max(1, py(r[q1]) - py(r[q3]))} fill={color} fillOpacity={0.28} stroke={color} />
+        <line x1={cx - bw / 2} x2={cx + bw / 2} y1={py(r[med])} y2={py(r[med])} stroke={color} strokeWidth={2.5} />
+      </g>
+    );
+  };
+  const tip = ({ active, payload }: { active?: boolean; payload?: ReadonlyArray<{ payload?: unknown }> }) => {
+    const d = active ? payload?.[0]?.payload as (typeof data)[number] | undefined : undefined;
+    if (!d) return null;
+    const n = d.__r['Number of records'];
+    return (
+      <div style={tooltipStyle}>
+        <div style={{ fontWeight: 600, marginBottom: 2 }}>{d.__x}</div>
+        {[['max', hi], ['upper quartile', q3], ['median', med], ['lower quartile', q1], ['min', lo]].map(([t, k]) => (
+          <div key={k} className="num" style={{ display: 'flex', gap: 12, justifyContent: 'space-between' }}><span>{t}</span><span>{formatNumber(d.__r[k])}</span></div>
+        ))}
+        {typeof n === 'number' && <div style={{ color: 'var(--text-3)' }}>{formatNumber(n)} values</div>}
+      </div>
+    );
+  };
+  return (
+    <ResponsiveContainer width="100%" height={height as number}>
+      <BarChart data={data} margin={{ top: 10, right: 16, bottom: 4, left: 4 }}>
+        <CartesianGrid stroke={GRID} vertical={false} />
+        <XAxis dataKey="__x" tick={AXIS} interval="preserveStartEnd" minTickGap={8} />
+        <YAxis tick={AXIS} tickFormatter={formatNumber} width={56} domain={['auto', 'auto']} />
+        <Tooltip content={tip} cursor={{ fill: 'var(--surface-2)' }} />
+        <Bar dataKey="range" shape={shape} isAnimationActive={false} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** Heatmap: one category across, one down, cells shaded by the value (the accent mixed into the surface). */
+function Heatmap({ sheet, height, onPick, picked }: { sheet: SheetResult; height: number | string; onPick?: (row: Row) => void; picked?: Row | null }) {
+  const { encoding: enc, result } = sheet;
+  const xk = enc.x[0], yk = enc.y[0], vk = enc.color ?? '';
+  const sortCats = (vals: unknown[]) => [...new Map(vals.map(v => [label(v), v])).entries()]
+    .sort((a, b) => (typeof a[1] === 'number' && typeof b[1] === 'number' ? a[1] - b[1] : a[0].localeCompare(b[0], undefined, { numeric: true })))
+    .map(([k]) => k);
+  const xs = sortCats(result.rows.map(r => r[xk])), ys = sortCats(result.rows.map(r => r[yk]));
+  const cells = new Map(result.rows.map(r => [`${label(r[xk])} ${label(r[yk])}`, r]));
+  const vals = result.rows.map(r => r[vk]).filter((v): v is number => typeof v === 'number');
+  const [vmin, vmax] = vals.length ? [Math.min(...vals), Math.max(...vals)] : [0, 0];
+  const share = (v: number) => (vmax > vmin ? (v - vmin) / (vmax - vmin) : 1);
+  const showValues = xs.length <= 14 && ys.length <= 24;
+  return (
+    <div style={{ height, minHeight: 120, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5 }}>
+      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: `minmax(48px, max-content) repeat(${xs.length}, minmax(0, 1fr))`,
+        gridTemplateRows: `repeat(${ys.length}, minmax(0, 1fr)) auto`, gap: 1 }}>
+        {ys.map(y => [
+          <div key={`y:${y}`} style={{ color: 'var(--text-2)', alignSelf: 'center', paddingRight: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 160 }} title={y}>{y}</div>,
+          ...xs.map(x => {
+            const r = cells.get(`${x} ${y}`);
+            const v = r?.[vk];
+            const t = typeof v === 'number' ? share(v) : null;
+            return (
+              <div key={`${x}:${y}`} title={`${xk}: ${x}
+${yk}: ${y}
+${vk}: ${v == null ? '–' : formatNumber(v)}`}
+                onClick={onPick && r ? () => onPick(r) : undefined}
+                style={{ background: t == null ? 'var(--surface-2)' : `color-mix(in srgb, var(--accent) ${Math.round(10 + 85 * t)}%, var(--surface))`,
+                  color: t != null && t > 0.55 ? 'var(--on-accent, #fff)' : 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  cursor: onPick && r ? 'pointer' : undefined, opacity: r && !matches(r, picked) ? 0.3 : 1, minHeight: 0, overflow: 'hidden' }}>
+                {showValues && typeof v === 'number' ? <span className="num">{formatNumber(v)}</span> : null}
+              </div>
+            );
+          }),
+        ])}
+        <div />
+        {xs.map(x => <div key={`x:${x}`} style={{ color: 'var(--text-2)', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', paddingTop: 3 }} title={x}>{x}</div>)}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end', color: 'var(--text-3)' }}>
+        <span>{vk}</span><span className="num">{formatNumber(vmin)}</span>
+        <span style={{ width: 80, height: 8, background: 'linear-gradient(90deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--accent))', border: '1px solid var(--line)' }} />
+        <span className="num">{formatNumber(vmax)}</span>
+      </div>
     </div>
   );
 }

@@ -23,6 +23,10 @@ AGG_LABEL = {"count": "COUNT", "count_distinct": "COUNTD", "sum": "SUM", "avg": 
 RECORDS = "Number of records"
 MAP_LIMIT = 20_000
 HISTOGRAM_BINS = 20
+BOX_STATS = ("min", "p25", "median", "p75", "max")
+MAX_CELLS = 2_500                     # heatmap: categories across × down
+_NUMERIC = ("TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT", "UTINYINT", "USMALLINT", "UINTEGER", "UBIGINT",
+            "FLOAT", "DOUBLE", "DECIMAL", "REAL")
 
 
 class SheetError(ValueError):
@@ -46,6 +50,10 @@ def _is_measure(f: ShelfField) -> bool:
 def _temporal(f: ShelfField, types: dict[str, str]) -> bool:
     t = types.get(f.field, "").upper()
     return bool(f.date_part) or t.startswith(("DATE", "TIMESTAMP", "TIME"))
+
+
+def _numeric(f: ShelfField, types: dict[str, str]) -> bool:
+    return types.get(f.field, "").upper().startswith(_NUMERIC)
 
 
 def _types(info: DatasetInfo, sheet: SheetSpec) -> dict[str, str]:
@@ -100,6 +108,23 @@ def compile_sheet(sheet: SheetSpec, info: DatasetInfo, extra_filters: list[Filte
                       group_by=[GroupBy(field=target.field, bin=width, alias=bin_alias)],
                       aggregates=[Aggregate(fn="count", alias=RECORDS)], limit=10_000)
         return q, Encoding(x=[bin_alias], y=[RECORDS]), "histogram", notes
+
+    # Box plot: the five numbers of one numeric field (min, quartiles, median, max), per category of the first dimension
+    if mark == "box":
+        target = next((f for f in axis if _is_measure(f) and f.agg != "count"), None) \
+            or next((f for f in axis if _numeric(f, types) and not f.date_part), None)
+        if not target:
+            raise SheetError("a box plot needs a numeric field on Columns or Rows")
+        cat = next((f for f in axis if f is not target and not _is_measure(f)), None)
+        stats = [ShelfField(field=target.field, agg=fn) for fn in BOX_STATS]
+        q = QuerySpec(dataset_id=info.id, calculated=sheet.calculated, filters=filters,
+                      group_by=[GroupBy(field=cat.field, date_part=cat.date_part, bin=cat.bin, alias=alias(cat))] if cat else [],
+                      aggregates=[Aggregate(fn=s.agg, field=s.field, alias=alias(s)) for s in stats]
+                      + [Aggregate(fn="count", field=target.field, alias=RECORDS)],
+                      order_by=[OrderBy(field=alias(cat))] if cat else [], limit=sheet.limit or 200, count_total=True)
+        if target.agg and target.agg not in ("none", *BOX_STATS):
+            notes.append(f"a box plot shows the spread of {target.field} itself, not its {target.agg}")
+        return q, Encoding(x=[alias(cat)] if cat else [], y=[alias(s) for s in stats]), "box", notes
 
     measures = [f for f in axis + extras if _is_measure(f) and f.agg != "none"]
     raw_measures = [f for f in axis + extras if f.agg == "none"]
@@ -166,6 +191,16 @@ def compile_sheet(sheet: SheetSpec, info: DatasetInfo, extra_filters: list[Filte
     if mark == "pie" and (len(group_by) != 1 or len(aggregates) != 1):
         notes.append("a pie needs exactly one dimension and one measure; showing a bar chart")
         mark = "bar"
+    if mark == "heatmap":
+        # one dimension across (Columns) and one down (Rows); the measure (on Color, or the axes) colours the cells
+        across = next((f for f in sheet.columns if not _is_measure(f)), None)
+        down = next((f for f in sheet.rows if not _is_measure(f)), None)
+        if not (across and down):
+            raise SheetError("a heatmap needs a dimension on Columns and another on Rows")
+        value = alias(sheet.color) if sheet.color and _is_measure(sheet.color) else \
+            next((a.alias for a in aggregates), RECORDS)
+        enc = Encoding(x=[alias(across)], y=[alias(down)], color=value, label=enc.label)
+        q = q.model_copy(update={"limit": min(sheet.limit or MAX_CELLS, MAX_CELLS)})
     return q, enc, mark, notes
 
 

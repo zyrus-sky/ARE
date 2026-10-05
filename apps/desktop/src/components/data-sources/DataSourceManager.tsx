@@ -9,6 +9,7 @@ import { PageHeader } from '../shell/PageHeader';
 import { Dialog } from '../ui/Dialog';
 import { FindPanel } from '../find/FindPanel';
 import { ACCENT, KIND_COLORS, MUTED, btn, errorBox } from './styles';
+import { matchesDataset } from './datasetSearch';
 
 interface Props {
   onOpenInGrid?: (ref: string, label: string) => void;
@@ -35,10 +36,7 @@ export default function DataSourceManager({ onOpenInGrid, onOpenOnGlobe, initial
   useEffect(() => { refresh(); }, [refresh]);
 
   const filtered = useMemo(() => {
-    const ql = q.trim().toLowerCase();
-    return datasets.filter(d => (!kind || d.kind === kind) && (!ql || d.name.toLowerCase().includes(ql)
-      || d.description.toLowerCase().includes(ql) || d.tags.some(t => t.toLowerCase().includes(ql))
-      || d.columns.some(c => c.name.toLowerCase().includes(ql))));
+    return datasets.filter(d => (!kind || d.kind === kind) && matchesDataset(d, q));
   }, [datasets, q, kind]);
 
   const counts = useMemo(() => datasets.reduce<Record<string, number>>((acc, d) => ({ ...acc, [d.kind]: (acc[d.kind] ?? 0) + 1 }), {}), [datasets]);

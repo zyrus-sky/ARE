@@ -6,6 +6,7 @@ import { UniverSheet, type LoadedInfo, type SheetColumn, type UniverSheetHandle 
 import { GridAISidebar } from './GridAISidebar';
 import { api } from '../../lib/api';
 import { useDatasetStore } from '../../stores/DatasetStore';
+import { DatasetPicker } from '../data-sources/DatasetPicker';
 
 interface DataGridPanelProps {
   open: boolean;
@@ -71,11 +72,7 @@ export function DataGridPanel({ open, datasetRef, filePath, datasetLabel = 'Data
             : `${info.rowCount.toLocaleString()} rows · edits are saved as the dataset's new version; the previous one is kept`)
           : 'A dataset as an Excel-compatible spreadsheet'}
         actions={<>
-          <select name="datagrid-dataset" value={currentRef} onChange={e => { setCurrentRef(e.target.value); setSaveMsg(null); }} aria-label="Dataset"
-            style={{ height: 28, background: 'var(--surface)', border: '1px solid var(--line-control)', color: 'var(--text)', borderRadius: 'var(--radius-control)', padding: '0 6px', fontSize: 12.5, maxWidth: 300 }}>
-            {datasets.length === 0 && <option value="">No datasets: add one on the Data page</option>}
-            {datasets.map(d => <option key={d.id} value={d.id}>{d.name} ({d.row_count.toLocaleString()} rows)</option>)}
-          </select>
+          <DatasetPicker name="datagrid-dataset" datasets={datasets} value={currentRef} width={300} onChange={id => { setCurrentRef(id); setSaveMsg(null); }} />
           {onOpenInPipeline && filePath && (
             <button id="grid-open-pipeline" onClick={() => onOpenInPipeline(filePath, datasetLabel)} style={btn()}><Workflow size={13} /> Open in Pipeline</button>
           )}

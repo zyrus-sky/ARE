@@ -21,6 +21,7 @@ import { PinDialog } from '../authoring/PinDialog';
 import { Shelf } from '../authoring/Shelf';
 import { FIELD_MIME, readDrag, toShelfField, type DragField } from '../authoring/shelfFields';
 import { BORDER, MUTED, btn, errorBox, input } from '../data-sources/styles';
+import { DatasetPicker } from '../data-sources/DatasetPicker';
 import { Dialog } from '../ui/Dialog';
 import { PageHeader } from '../shell/PageHeader';
 
@@ -36,6 +37,7 @@ interface BIAuthoringCanvasProps {
 const MARKS: { id: Mark; label: string }[] = [
   { id: 'auto', label: 'Automatic' }, { id: 'bar', label: 'Bar' }, { id: 'line', label: 'Line' }, { id: 'area', label: 'Area' },
   { id: 'scatter', label: 'Scatter' }, { id: 'pie', label: 'Pie / donut' }, { id: 'histogram', label: 'Histogram' },
+  { id: 'box', label: 'Box plot' }, { id: 'heatmap', label: 'Heatmap' },
   { id: 'kpi', label: 'Number (KPI)' }, { id: 'table', label: 'Table' }, { id: 'map', label: 'Map' },
 ];
 const LAST_DATASET = 'are.authoring.dataset';
@@ -70,6 +72,7 @@ export function BIAuthoringCanvas({ onSaveToCanvas, initialChartType, initialShe
   const [showSql, setShowSql] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [deriveName, setDeriveName] = useState('');
+  const [fieldQuery, setFieldQuery] = useState('');
   const runSeq = useRef(0);
   const pendingSheet = useRef<SheetSpec | null>(null);
   const datasetIdRef = useRef(datasetId);
@@ -149,11 +152,12 @@ export function BIAuthoringCanvas({ onSaveToCanvas, initialChartType, initialShe
   }, [types, calcRoles]);
 
   const fields = useMemo(() => {
-    const cols: { name: string; role: 'dimension' | 'measure'; calc: boolean }[] =
-      (info?.columns ?? []).map(c => ({ name: c.name, role: c.role, calc: false }));
-    sheet?.calculated.forEach(c => cols.push({ name: c.name, role: calcRoles[c.name] ?? 'dimension', calc: true }));
-    return cols;
-  }, [info, sheet, calcRoles]);
+    const cols: { name: string; role: 'dimension' | 'measure'; calc: boolean; type: string }[] =
+      (info?.columns ?? []).map(c => ({ name: c.name, role: c.role, calc: false, type: c.type.toLowerCase() }));
+    sheet?.calculated.forEach(c => cols.push({ name: c.name, role: calcRoles[c.name] ?? 'dimension', calc: true, type: 'formula' }));
+    const q = fieldQuery.trim().toLowerCase();
+    return q ? cols.filter(c => c.name.toLowerCase().includes(q) || c.type.includes(q)) : cols;
+  }, [info, sheet, calcRoles, fieldQuery]);
 
   const saveSheet = async (asCopy = false): Promise<SheetSpec | null> => {
     if (!sheet) return null;
@@ -217,7 +221,8 @@ export function BIAuthoringCanvas({ onSaveToCanvas, initialChartType, initialShe
     if (dims === 1 && meas <= 1) ok.add('pie');
     if (sheet.columns.some(f => f.agg) && sheet.rows.some(f => f.agg)) ok.add('scatter');
     if (dims === 0 && meas >= 1) ok.add('kpi');
-    if (axis.some(f => isNumeric(f.field))) ok.add('histogram');
+    if (axis.some(f => isNumeric(f.field))) { ok.add('histogram'); ok.add('box'); }
+    if (sheet.columns.some(f => !f.agg) && sheet.rows.some(f => !f.agg)) ok.add('heatmap');
     if (info?.geo) ok.add('map');
     return ok;
   }, [sheet, info, isNumeric]);
@@ -255,9 +260,9 @@ export function BIAuthoringCanvas({ onSaveToCanvas, initialChartType, initialShe
         {/* Fields */}
         <div style={{ borderRight: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <div style={{ padding: 10, borderBottom: `1px solid ${BORDER}` }}>
-            <select name="biauthoringcanvas-datasetid" style={input} value={datasetId} onChange={e => setDatasetId(e.target.value)}>
-              {datasets.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
+            <DatasetPicker name="biauthoringcanvas-datasetid" datasets={datasets} value={datasetId} width="100%" align="left" onChange={setDatasetId} />
+            <input name="biauthoringcanvas-field-search" style={{ ...input, marginTop: 6 }} value={fieldQuery} onChange={e => setFieldQuery(e.target.value)}
+              placeholder="Search fields" aria-label="Search fields" />
           </div>
           <div style={{ flex: 1, overflowY: 'auto', padding: '6px 0' }}>
             {(['dimension', 'measure'] as const).map(role => (
@@ -270,9 +275,10 @@ export function BIAuthoringCanvas({ onSaveToCanvas, initialChartType, initialShe
                     onDragStart={e => e.dataTransfer.setData(FIELD_MIME, JSON.stringify({ field: f.name, role: f.role, temporal: isTemporal(f.name) } satisfies DragField))}
                     style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 12px', fontSize: 12, cursor: 'grab', color: role === 'dimension' ? 'var(--accent)' : 'var(--success)' }}
                     title="Drag onto a shelf, or click to add">
-                    <span onClick={() => addField({ field: f.name, role: f.role, temporal: isTemporal(f.name) })} style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {f.calc ? '=' : role === 'measure' ? '#' : isTemporal(f.name) ? '◷' : 'Abc'} {f.name}
+                    <span onClick={() => addField({ field: f.name, role: f.role, temporal: isTemporal(f.name) })} style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {f.name}
                     </span>
+                    <span style={{ color: 'var(--text-3)', fontSize: 11, whiteSpace: 'nowrap' }}>{f.type}</span>
                     {f.calc && <span role="button" title="Edit formula" onClick={() => setDialog({ kind: 'calc', editing: sheet?.calculated.find(c => c.name === f.name) })} style={{ opacity: 0.6 }}><Pencil size={11} /></span>}
                     <span role="button" title="Filter on this field" onClick={() => setDialog({ kind: 'filter', field: f.name })} style={{ opacity: 0.6 }}><FilterIcon size={11} /></span>
                   </div>

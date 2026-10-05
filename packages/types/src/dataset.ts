@@ -92,7 +92,7 @@ export interface ImportResult { datasets: DatasetInfo[]; errors: string[] }
 
 // ─── F2: sheets (visual queries) and dashboards ─────────────────────────────
 
-export type Mark = 'auto' | 'bar' | 'line' | 'area' | 'scatter' | 'pie' | 'table' | 'kpi' | 'map' | 'histogram';
+export type Mark = 'auto' | 'bar' | 'line' | 'area' | 'scatter' | 'pie' | 'table' | 'kpi' | 'map' | 'histogram' | 'box' | 'heatmap';
 
 export interface ShelfField {
   field: string;

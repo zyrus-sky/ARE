@@ -78,6 +78,48 @@ def _draw(plt, chart, path, mark, enc, rows, x, ys, color, notes):
             ax.pie([p[1] for p in pairs], labels=[p[0] for p in pairs], colors=PALETTE * 2, startangle=90, counterclock=False,
                    wedgeprops={"linewidth": 1, "edgecolor": "white"})
             ax.axis("equal")
+        elif mark == "box":
+            if len(ys) != 5:
+                return None, notes
+            stats = []
+            for r in rows[:MAX_CATEGORIES]:
+                v = [_num(r.get(y)) for y in ys]
+                if None not in v:
+                    stats.append({"label": str(r.get(x))[:18] if x else ys[2], "whislo": v[0], "q1": v[1], "med": v[2], "q3": v[3], "whishi": v[4]})
+            if not stats:
+                return None, notes
+            if len(rows) > MAX_CATEGORIES:
+                notes.append(f"The first {MAX_CATEGORIES} of {len(rows)} categories are shown.")
+            ax.bxp(stats, showfliers=False, patch_artist=True, boxprops={"facecolor": PALETTE[0] + "55", "edgecolor": PALETTE[0]},
+                   medianprops={"color": PALETTE[3]}, whiskerprops={"color": "#666666"}, capprops={"color": "#666666"})
+            if len(stats) > 6:
+                ax.tick_params(axis="x", labelrotation=30)
+            ax.set_xlabel(x or "")
+            notes.append("Whiskers reach the minimum and maximum; boxes span the quartiles.")
+        elif mark == "heatmap":
+            y = ys[0] if ys else None
+            if not (x and y and color):
+                return None, notes
+            cols_, rows_ = [], []
+            for r in rows:
+                if str(r.get(x)) not in cols_:
+                    cols_.append(str(r.get(x)))
+                if str(r.get(y)) not in rows_:
+                    rows_.append(str(r.get(y)))
+            cols_, rows_ = cols_[:MAX_CATEGORIES], rows_[:MAX_CATEGORIES]
+            grid = [[float("nan")] * len(cols_) for _ in rows_]
+            for r in rows:
+                cx, cy, v = str(r.get(x)), str(r.get(y)), _num(r.get(color))
+                if cx in cols_ and cy in rows_ and v is not None:
+                    grid[rows_.index(cy)][cols_.index(cx)] = v
+            im = ax.imshow(grid, aspect="auto", cmap="viridis")
+            ax.set_xticks(range(len(cols_)))
+            ax.set_xticklabels([c[:14] for c in cols_], rotation=30 if len(cols_) > 6 else 0, ha="right" if len(cols_) > 6 else "center")
+            ax.set_yticks(range(len(rows_)))
+            ax.set_yticklabels([c[:18] for c in rows_])
+            ax.set_xlabel(x)
+            ax.set_ylabel(y)
+            fig.colorbar(im, ax=ax, label=color)
         elif mark == "scatter":
             if not (x and ys):
                 return None, notes
