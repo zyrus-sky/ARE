@@ -781,3 +781,38 @@ and citations, plugin templates and legacy placeholders, exports); typecheck and
 a live report from a pipeline run; a browser check of the Map page and the report dialog in both themes.
 
 **Status (2026-10-05): done.** DECISION-025.
+
+## 21. Refinement and the remaining roadmap (approved 2026-10-07)
+
+**Why:** the First Review promised that Review 2 brings the visual modules up to the Canvas's standard, and an
+audit listed what is still missing. Items are done in this order, one commit each; an item that needs approval
+stops at a proposal (AGENTS.md §2, or a package install).
+
+1. **Globe.** Several layers at once: datasets with coordinates and pipeline outputs (a run's table with
+   latitude/longitude). A time slider (and play) when a layer has a date column. A legend for colour categories and
+   the height scale. Selecting points by dragging a box lists them and can save them as a dataset. The state code
+   no longer copies props in effects.
+2. **Dashboards.** Click a bar, slice or point to filter the whole board by that value (cross-filtering, shown as
+   removable chips). Widgets can be resized and moved on the grid. "Report" makes a report of the board: each widget's
+   chart (drawn from its own rows) and table, with the filters in force.
+3. **Authoring and Grid.** Authoring gains box plots and heatmaps, and its field list uses the same search and
+   column badges as the Canvas. The Grid already saves edits back; it gains the dataset picker's search.
+4. **Job step indicator.** Builds and block wrapping in the Library show their stages with the same `Stepper` as
+   the assistant and Find online.
+5. **Export file download.** The Export file node's path becomes optional: without one, the file is kept in the run's
+   output and can be downloaded from the node (needed through a tunnel).
+6. **run.sh** matches run.ps1: a Python with the backend's packages, dependency checks, backend first.
+7. **A built app for remote use.** `npm run build` output is served by the backend at `/` when present, with the
+   tunnel password gate also enforced by the backend; `tunnel.ps1 -Built` tunnels to it.
+8. **Report details for paper blocks:** the commit, the weights' fingerprints and the licences.
+9. **Connect what is built:** plugin knowledge banks listed in the Library and placed on the Map; pack-script search
+   in the command palette. The Superset panel stays unconnected (it needs a Superset server; noted in the guide).
+10. **Intake accuracy:** rerun the 20-paper pilot, study the misses and fix the extraction; target at least 18/20.
+11. **Two pilot builds:** a patch for SatMAE and an allowlist entry for hls-foundation-os, as proposals (sandbox).
+12. **Stronger block checks:** L2 (the paper's reported metric on the paper's own evaluation data, where it is
+    available and small enough), a domain-shift check (the block on a second dataset, results compared), and a
+    spot-check (a few outputs shown side by side with inputs for the user to confirm).
+13. **P5, P6, F6** (§6, §12): research objects and lenses; registry sharing (needs decision D6); sector plugins.
+    Planned in detail before they start, as they are new subsystems.
+
+**Checks:** tests for each backend change; typecheck and lint; the pages in the browser in both themes.
