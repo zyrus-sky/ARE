@@ -528,7 +528,7 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg)', color: 'var(--text)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderBottom: '1px solid var(--line-strong)', background: 'var(--surface)', flexWrap: 'wrap' }}>
-        <input style={{ ...input, width: 220, fontWeight: 600 }} value={pipeline.name} onChange={e => { setPipeline(p => ({ ...p, name: e.target.value })); setDirty(true); }} />
+        <input name="floweditor-name" style={{ ...input, width: 220, fontWeight: 600 }} value={pipeline.name} onChange={e => { setPipeline(p => ({ ...p, name: e.target.value })); setDirty(true); }} />
         {dirty && <span style={{ fontSize: 11, color: 'var(--warning)' }}>● unsaved</span>}
         <button style={btn('primary', !dirty)} disabled={!dirty} onClick={save}><Save size={13} /> Save</button>
         <span style={{ position: 'relative' }}>
@@ -592,7 +592,7 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
           <div style={{ padding: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, ...input, padding: '5px 8px' }}>
               <Search size={12} color={MUTED} />
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${catalog.length} nodes`} style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text)', fontSize: 12 }} />
+              <input name="floweditor-search-nodes" value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${catalog.length} nodes`} style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text)', fontSize: 12 }} />
             </div>
           </div>
           <div style={{ flex: 1, overflowY: 'auto', padding: '0 6px 10px' }}>
@@ -660,7 +660,7 @@ function Editor({ incoming, onIncomingConsumed, onOpenTemplates, onOpenLibrary }
             <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--line-strong)' }}>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <CategoryIcon category={selectedSpec.category} size={15} />
-                <input style={{ ...input, fontWeight: 600 }} value={selected.data.label} onChange={e => updateNode(selected.id, { label: e.target.value }, false)} />
+                <input name="floweditor-label" style={{ ...input, fontWeight: 600 }} value={selected.data.label} onChange={e => updateNode(selected.id, { label: e.target.value }, false)} />
                 <button style={{ ...btn(), padding: 4 }} onClick={() => setSelectedId(null)} aria-label="Close"><X size={13} /></button>
               </div>
               <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>{selectedSpec.category} · {selectedSpec.description}</div>

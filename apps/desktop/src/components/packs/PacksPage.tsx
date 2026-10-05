@@ -266,7 +266,7 @@ export function PacksPage({ onUseTemplate }: Props) {
                   <div style={{ fontSize: 12.5, color: 'var(--text-3)', marginBottom: 8 }}>What Ask follows when it plans an analysis in this field.</div>
                   {d.third_party && (
                     <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, color: 'var(--text-2)', marginBottom: 8 }}>
-                      <input type="checkbox" checked={d.playbook_enabled}
+                      <input name="packspage-playbook-enabled" type="checkbox" checked={d.playbook_enabled}
                         onChange={e => packsApi.setPlaybook(d.id, e.target.checked).then(() => load()).catch(err => setError((err as Error).message))} />
                       Let Ask follow this third-party playbook (read it first)
                     </label>

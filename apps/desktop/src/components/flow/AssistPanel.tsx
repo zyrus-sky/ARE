@@ -215,13 +215,13 @@ export function AssistPanel({ ref, datasets, getCanvas, onApply, onUndo, undoabl
             <button onClick={() => setAttached(null)} aria-label="Remove the paper" style={{ display: 'inline-flex', border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', padding: 2 }}><X size={12} /></button>
           </div>
         )}
-        <textarea value={text} onChange={e => setText(e.target.value)} rows={3} aria-label="Message to the assistant"
+        <textarea name="assist-message-to-the-assistant" value={text} onChange={e => setText(e.target.value)} rows={3} aria-label="Message to the assistant"
           placeholder={attached ? 'Optional: what to focus on, which variables to use…' : 'Ask for a change, or about the pipeline. Paste a paper link to build its analysis.'}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
           style={{ width: '100%', resize: 'vertical', minHeight: 60, padding: '6px 8px', fontSize: 13, lineHeight: 1.45, color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--line-control)', borderRadius: 'var(--radius-control)' }} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button style={{ ...btn(), width: 28, padding: 0 }} onClick={() => setMenu(m => (m ? null : 'menu'))} title="Attach a paper" aria-label="Attach a paper" aria-expanded={!!menu}><Paperclip size={13} /></button>
-          <select value={scope} onChange={e => setScope(e.target.value)} aria-label="Data the assistant may use"
+          <select name="assist-data-the-assistant-may" value={scope} onChange={e => setScope(e.target.value)} aria-label="Data the assistant may use"
             style={{ flex: 1, minWidth: 0, height: 28, padding: '0 6px', fontSize: 12.5, color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--line-control)', borderRadius: 'var(--radius-control)' }}>
             <option value="">Data: what the pipeline uses, else all</option>
             {datasets.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -247,7 +247,7 @@ export function AssistPanel({ ref, datasets, getCanvas, onApply, onUndo, undoabl
               ))}
           </div>
         )}
-        <input ref={fileRef} type="file" accept="application/pdf,.pdf" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) attachPdf(f); }} />
+        <input name="assist-file" ref={fileRef} type="file" accept="application/pdf,.pdf" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) attachPdf(f); }} />
       </div>
     </div>
   );

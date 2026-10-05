@@ -85,7 +85,7 @@ export default function DataSourceManager({ onOpenInGrid, onOpenOnGlobe, initial
           <div style={{ padding: 12, borderBottom: '1px solid var(--line)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 30, background: 'var(--surface)', border: '1px solid var(--line-control)', borderRadius: 'var(--radius-control)', padding: '0 8px' }}>
               <Search size={13} color={MUTED} />
-              <input value={q} onChange={e => setQ(e.target.value)} placeholder="Filter by name, column or tag" aria-label="Filter datasets"
+              <input name="datasourcemanager-filter-datasets" value={q} onChange={e => setQ(e.target.value)} placeholder="Filter by name, column or tag" aria-label="Filter datasets"
                 style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', color: 'var(--text)', fontSize: 12.5, outline: 'none' }} />
             </div>
             <div role="radiogroup" aria-label="Kind" style={{ display: 'flex', gap: 2, marginTop: 8, flexWrap: 'wrap' }}>

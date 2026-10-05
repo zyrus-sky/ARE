@@ -16,7 +16,7 @@ const ROW_PX = 64;
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 12);
 
 /** Remove overlaps: walk widgets top-to-bottom and push each one below anything it collides with. */
-export function compact(widgets: DashboardWidget[]): DashboardWidget[] {
+function compact(widgets: DashboardWidget[]): DashboardWidget[] {
   const placed: DashboardWidget[] = [];
   const order = [...widgets].sort((a, b) => a.y - b.y || a.x - b.x);
   for (const w of order) {
@@ -159,7 +159,7 @@ export function AnalysisDashboard({ onOpenSheet, initialDashboardId }: Props) {
           <>
             <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 52, padding: '8px 20px', borderBottom: '1px solid var(--line-strong)', background: 'var(--surface)', flexWrap: 'wrap' }}>
               {editing ? (
-                <input style={{ ...input, width: 280, fontWeight: 600 }} value={current.name} aria-label="Dashboard name" onChange={e => change({ ...current, name: e.target.value })} />
+                <input name="analysisdashboard-dashboard-name" style={{ ...input, width: 280, fontWeight: 600 }} value={current.name} aria-label="Dashboard name" onChange={e => change({ ...current, name: e.target.value })} />
               ) : <h2 className="serif" style={{ fontSize: 18, fontWeight: 600 }}>{current.name}</h2>}
               {dirty && <span style={{ fontSize: 12, color: 'var(--warning)' }}>unsaved changes</span>}
               <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
@@ -239,14 +239,14 @@ function AddWidgetDialog({ sheets, datasets, onClose, onAdd }: { sheets: SheetSp
         {sheets.length === 0 && <div style={{ padding: 12, fontSize: 12, color: MUTED }}>No saved sheets yet. Build and save one in Authoring.</div>}
         {sheets.map(s => (
           <label key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', fontSize: 12.5, cursor: 'pointer', borderBottom: '1px solid var(--line)' }}>
-            <input type="checkbox" checked={picked.has(s.id!)} onChange={() => setPicked(p => { const n = new Set(p); if (n.has(s.id!)) n.delete(s.id!); else n.add(s.id!); return n; })} />
+            <input name="analysisdashboard-checkbox" type="checkbox" checked={picked.has(s.id!)} onChange={() => setPicked(p => { const n = new Set(p); if (n.has(s.id!)) n.delete(s.id!); else n.add(s.id!); return n; })} />
             <span style={{ flex: 1 }}>{s.name}</span>
             <span style={{ fontSize: 12, color: MUTED }}>{dsName(s.dataset_id)}</span>
           </label>
         ))}
       </div>
       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, marginTop: 10, cursor: 'pointer' }}>
-        <input type="checkbox" checked={text} onChange={e => setText(e.target.checked)} /> <FileText size={13} /> A text note
+        <input name="analysisdashboard-text" type="checkbox" checked={text} onChange={e => setText(e.target.checked)} /> <FileText size={13} /> A text note
       </label>
     </Dialog>
   );

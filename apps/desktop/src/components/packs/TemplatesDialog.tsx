@@ -52,7 +52,7 @@ export function TemplatesDialog({ onClose, onOpen, onOpenPacks, initialId }: Pro
         <div style={{ display: 'flex', gap: 8, padding: '12px 16px', borderBottom: '1px solid var(--line)', flexWrap: 'wrap', alignItems: 'center' }}>
           <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
             <Search size={13} style={{ position: 'absolute', left: 9, top: 9, color: 'var(--text-3)' }} />
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Filter templates" aria-label="Filter templates" style={{ ...inputStyle, paddingLeft: 28 }} autoFocus />
+            <input name="templates-filter-templates" value={q} onChange={e => setQ(e.target.value)} placeholder="Filter templates" aria-label="Filter templates" style={{ ...inputStyle, paddingLeft: 28 }} autoFocus />
           </div>
           {packs.length > 1 && <Segmented label="Pack" value={pack} onChange={setPack} options={[['', 'All packs'], ...packs]} />}
         </div>
@@ -132,14 +132,14 @@ function Field({ input, value, values, datasets, onChange }: {
   let body: React.ReactNode;
   if (input.kind === 'dataset') {
     body = (
-      <select style={inputStyle} value={String(value ?? '')} onChange={e => onChange(e.target.value)}>
+      <select name="templates-field" style={inputStyle} value={String(value ?? '')} onChange={e => onChange(e.target.value)}>
         <option value="">— choose a dataset —</option>
         {datasets.map(d => <option key={d.id} value={d.id}>{d.name} ({d.row_count.toLocaleString()} rows)</option>)}
       </select>
     );
   } else if (input.kind === 'column') {
     body = !source ? <div style={muted}>Choose the dataset first</div> : (
-      <select style={inputStyle} value={String(value ?? '')} onChange={e => onChange(e.target.value)}>
+      <select name="templates-field-2" style={inputStyle} value={String(value ?? '')} onChange={e => onChange(e.target.value)}>
         <option value="">—</option>
         {source.columns.map(c => <option key={c.name} value={c.name}>{c.name} · {c.type.toLowerCase()}</option>)}
       </select>
@@ -150,7 +150,7 @@ function Field({ input, value, values, datasets, onChange }: {
       <div style={{ maxHeight: 150, overflowY: 'auto', border: '1px solid var(--line-control)', borderRadius: 'var(--radius-control)', padding: 4, background: 'var(--surface)' }}>
         {source.columns.map(c => (
           <label key={c.name} style={{ display: 'flex', gap: 6, fontSize: 12, padding: '2px 4px', cursor: 'pointer' }}>
-            <input type="checkbox" checked={sel.includes(c.name)} onChange={() => onChange(sel.includes(c.name) ? sel.filter(x => x !== c.name) : [...sel, c.name])} />
+            <input name="templates-checkbox" type="checkbox" checked={sel.includes(c.name)} onChange={() => onChange(sel.includes(c.name) ? sel.filter(x => x !== c.name) : [...sel, c.name])} />
             {c.name}<span style={{ marginLeft: 'auto', color: 'var(--text-3)', fontSize: 12 }}>{c.type.toLowerCase()}</span>
           </label>
         ))}
@@ -158,18 +158,18 @@ function Field({ input, value, values, datasets, onChange }: {
     );
   } else if (input.kind === 'select') {
     body = (
-      <select style={inputStyle} value={String(value ?? '')} onChange={e => onChange(e.target.value)}>
+      <select name="templates-field-3" style={inputStyle} value={String(value ?? '')} onChange={e => onChange(e.target.value)}>
         {(input.choices ?? []).map(c => <option key={c} value={c}>{c}</option>)}
       </select>
     );
   } else if (input.kind === 'number') {
-    body = <input type="number" step="any" style={inputStyle} value={value === undefined || value === null ? '' : String(value)}
+    body = <input name="templates-number" type="number" step="any" style={inputStyle} value={value === undefined || value === null ? '' : String(value)}
       onChange={e => onChange(e.target.value === '' ? null : Number(e.target.value))} />;
   } else if (input.kind === 'folder') {
-    body = <input style={inputStyle} value={String(value ?? '')} onChange={e => onChange(e.target.value)}
+    body = <input name="templates-absolute-path-of-a" style={inputStyle} value={String(value ?? '')} onChange={e => onChange(e.target.value)}
       placeholder={`Absolute path of a folder of ${input.data_type ?? 'files'}`} />;
   } else {
-    body = <textarea style={{ ...inputStyle, height: 'auto', padding: '6px 8px', resize: 'vertical', minHeight: 60 }} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
+    body = <textarea name="templates-field-4" style={{ ...inputStyle, height: 'auto', padding: '6px 8px', resize: 'vertical', minHeight: 60 }} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
   }
   return <div>{label}{body}{help}</div>;
 }

@@ -131,7 +131,7 @@ function StartForm({ start, onStarted }: { start?: { paperJob?: string; title?: 
     <div style={{ display: 'grid', gap: 12 }}>
       <div>
         <span style={label}>Paper from the Library</span>
-        <select style={input} value={paperJob} onChange={e => { setPaperJob(e.target.value); setLink(''); setFile(null); }} disabled={!papers}>
+        <select name="method-paperjob" style={input} value={paperJob} onChange={e => { setPaperJob(e.target.value); setLink(''); setFile(null); }} disabled={!papers}>
           <option value="">{papers ? 'Choose a paper' : 'Loading…'}</option>
           {start?.paperJob && !papers?.some(p => p.id === start.paperJob) && <option value={start.paperJob}>{start.title ?? start.paperJob}</option>}
           {papers?.map(p => <option key={p.id} value={p.id}>{paperTitle(p)}</option>)}
@@ -139,16 +139,16 @@ function StartForm({ start, onStarted }: { start?: { paperJob?: string; title?: 
       </div>
       <div>
         <span style={label}>Or a link (arXiv, DOI) or a PDF</span>
-        <input style={input} value={link} onChange={e => { setLink(e.target.value); setPaperJob(''); setFile(null); }} placeholder="https://arxiv.org/abs/…" />
+        <input name="method-https-arxiv-org-abs" style={input} value={link} onChange={e => { setLink(e.target.value); setPaperJob(''); setFile(null); }} placeholder="https://arxiv.org/abs/…" />
         {link.trim() && !looksLikePaper(link) && <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>Not a link ARE recognises; it will be searched as a title.</div>}
         <label style={{ ...btn(), marginTop: 6, width: '100%' }}>
-          <input type="file" accept="application/pdf,.pdf" hidden onChange={e => { const f = e.target.files?.[0]; if (f) { setFile(f); setLink(''); setPaperJob(''); } }} />
+          <input name="method-file" type="file" accept="application/pdf,.pdf" hidden onChange={e => { const f = e.target.files?.[0]; if (f) { setFile(f); setLink(''); setPaperJob(''); } }} />
           {file ? file.name : 'Upload a PDF'}
         </label>
       </div>
       <div>
         <span style={label}>Which method (optional)</span>
-        <textarea style={{ ...input, height: 'auto', padding: '6px 8px', minHeight: 70, resize: 'vertical' }} value={focus} onChange={e => setFocus(e.target.value)}
+        <textarea name="method-e-g-the-estimator" style={{ ...input, height: 'auto', padding: '6px 8px', minHeight: 70, resize: 'vertical' }} value={focus} onChange={e => setFocus(e.target.value)}
           placeholder="e.g. the estimator in Section 3, Eq. 7; or the damping model" />
       </div>
       <div style={{ fontSize: 12, color: 'var(--text-3)', lineHeight: 1.5 }}>

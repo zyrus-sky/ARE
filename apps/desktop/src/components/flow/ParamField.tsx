@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FolderUp, Plus, Upload, X } from 'lucide-react';
 import type { ColumnInfo, DatasetInfo } from '../../../../../packages/types/src/dataset';
 import { btn, input, label as labelStyle } from '../data-sources/styles';
@@ -19,9 +19,9 @@ interface Props {
 }
 
 function ColumnSelect({ value, columns, onChange, allowEmpty = true }: { value: string; columns?: ColumnInfo[]; onChange: (v: string) => void; allowEmpty?: boolean }) {
-  if (!columns) return <input style={small} value={value} onChange={e => onChange(e.target.value)} placeholder="column name (run upstream to list columns)" />;
+  if (!columns) return <input name="paramfield-column-name-run-upstream" style={small} value={value} onChange={e => onChange(e.target.value)} placeholder="column name (run upstream to list columns)" />;
   return (
-    <select style={small} value={value} onChange={e => onChange(e.target.value)}>
+    <select name="paramfield-value" style={small} value={value} onChange={e => onChange(e.target.value)}>
       {allowEmpty && <option value="">—</option>}
       {value && !columns.some(c => c.name === value) && <option value={value}>{value} (missing)</option>}
       {columns.map(c => <option key={c.name} value={c.name}>{c.name} · {c.type.toLowerCase()}</option>)}
@@ -32,10 +32,14 @@ function ColumnSelect({ value, columns, onChange, allowEmpty = true }: { value: 
 function JsonField({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
   const [text, setText] = useState(() => JSON.stringify(value ?? null, null, 1));
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setText(JSON.stringify(value ?? null, null, 1)); }, [value]);
+  const [shown, setShown] = useState(value);
+  if (shown !== value) {            // a new value from outside: show it (adjusting state while rendering, no effect)
+    setShown(value);
+    setText(JSON.stringify(value ?? null, null, 1));
+  }
   return (
     <>
-      <textarea style={{ ...input, height: 'auto', padding: '6px 8px', resize: 'vertical', minHeight: 110, fontFamily: '"IBM Plex Mono", Consolas, monospace', fontSize: 12 }} value={text}
+      <textarea name="paramfield-text" style={{ ...input, height: 'auto', padding: '6px 8px', resize: 'vertical', minHeight: 110, fontFamily: '"IBM Plex Mono", Consolas, monospace', fontSize: 12 }} value={text}
         onChange={e => { setText(e.target.value); try { const v = JSON.parse(e.target.value); setError(null); onChange(v); } catch (err) { setError((err as Error).message); } }} />
       {error && <div style={{ fontSize: 12, color: 'var(--danger)', marginTop: 3 }}>Invalid JSON: {error}</div>}
     </>
@@ -48,16 +52,16 @@ export function ParamField({ spec, value, columns, datasets, onChange }: Props) 
   let body: React.ReactNode;
   switch (spec.type) {
     case 'boolean':
-      body = <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12 }}><input type="checkbox" checked={!!v} onChange={e => onChange(e.target.checked)} /> {spec.label}</label>;
+      body = <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12 }}><input name="paramfield-v" type="checkbox" checked={!!v} onChange={e => onChange(e.target.checked)} /> {spec.label}</label>;
       return <div>{body}{spec.help && <Help text={spec.help} />}</div>;
     case 'number':
     case 'integer':
-      body = <input style={input} type="number" step={spec.type === 'integer' ? 1 : 'any'} value={v === null || v === undefined ? '' : String(v)}
+      body = <input name="paramfield-number" style={input} type="number" step={spec.type === 'integer' ? 1 : 'any'} value={v === null || v === undefined ? '' : String(v)}
         onChange={e => onChange(e.target.value === '' ? null : spec.type === 'integer' ? parseInt(e.target.value, 10) : Number(e.target.value))} />;
       break;
     case 'select':
       body = (
-        <select style={input} value={String(v ?? '')} onChange={e => { const raw = e.target.value; onChange(typeof spec.default === 'number' ? Number(raw) : raw); }}>
+        <select name="paramfield-field" style={input} value={String(v ?? '')} onChange={e => { const raw = e.target.value; onChange(typeof spec.default === 'number' ? Number(raw) : raw); }}>
           {opts.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
         </select>
       );
@@ -65,12 +69,12 @@ export function ParamField({ spec, value, columns, datasets, onChange }: Props) 
     case 'text':
     case 'code':
     case 'expression':
-      body = <textarea style={{ ...input, height: 'auto', padding: '6px 8px', resize: 'vertical', minHeight: spec.type === 'text' ? 70 : 56, fontFamily: spec.type === 'text' ? undefined : '"IBM Plex Mono", Consolas, monospace', fontSize: 12 }}
+      body = <textarea name="paramfield-field-2" style={{ ...input, height: 'auto', padding: '6px 8px', resize: 'vertical', minHeight: spec.type === 'text' ? 70 : 56, fontFamily: spec.type === 'text' ? undefined : '"IBM Plex Mono", Consolas, monospace', fontSize: 12 }}
         value={String(v ?? '')} onChange={e => onChange(e.target.value)} spellCheck={spec.type === 'text'} />;
       break;
     case 'dataset':
       body = (
-        <select style={input} value={String(v ?? '')} onChange={e => onChange(e.target.value)}>
+        <select name="paramfield-field-3" style={input} value={String(v ?? '')} onChange={e => onChange(e.target.value)}>
           <option value="">— choose a dataset —</option>
           {datasets.map(d => <option key={d.id} value={d.id}>{d.name} ({d.row_count.toLocaleString()} rows)</option>)}
         </select>
@@ -82,13 +86,13 @@ export function ParamField({ spec, value, columns, datasets, onChange }: Props) 
     case 'columns': {
       const sel = Array.isArray(v) ? (v as string[]) : [];
       body = !columns ? (
-        <input style={input} value={sel.join(', ')} onChange={e => onChange(e.target.value.split(',').map(s => s.trim()).filter(Boolean))} placeholder="comma-separated (run upstream to list columns)" />
+        <input name="paramfield-comma-separated-run-upstream" style={input} value={sel.join(', ')} onChange={e => onChange(e.target.value.split(',').map(s => s.trim()).filter(Boolean))} placeholder="comma-separated (run upstream to list columns)" />
       ) : (
         <div style={{ maxHeight: 150, overflowY: 'auto', border: '1px solid var(--line)', borderRadius: 'var(--radius-control)', padding: 4 }}>
           {sel.filter(s => !columns.some(c => c.name === s)).map(s => <div key={s} style={{ fontSize: 12, color: 'var(--danger)', padding: '2px 4px' }}>{s} (missing)</div>)}
           {columns.map(c => (
             <label key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '2px 4px', cursor: 'pointer' }}>
-              <input type="checkbox" checked={sel.includes(c.name)}
+              <input name="paramfield-checkbox" type="checkbox" checked={sel.includes(c.name)}
                 onChange={() => onChange(sel.includes(c.name) ? sel.filter(x => x !== c.name) : [...sel, c.name])} />
               <span style={{ flex: 1 }}>{c.name}</span><span style={{ color: 'var(--text-3)', fontSize: 11 }}>{c.type.toLowerCase()}</span>
             </label>
@@ -108,11 +112,11 @@ export function ParamField({ spec, value, columns, datasets, onChange }: Props) 
           {list.map((c, k) => (
             <div key={k} style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 1fr auto', gap: 4 }}>
               <ColumnSelect value={c.field ?? ''} columns={columns} onChange={x => set(k, { field: x })} />
-              <select style={small} value={c.op ?? 'eq'} onChange={e => set(k, { op: e.target.value })}>
+              <select name="paramfield-field-4" style={small} value={c.op ?? 'eq'} onChange={e => set(k, { op: e.target.value })}>
                 {OPS.map(([o, l]) => <option key={o} value={o}>{l}</option>)}
               </select>
               {c.op === 'is_null' || c.op === 'not_null' ? <span /> : (
-                <input style={small} value={Array.isArray(c.value) ? c.value.join(', ') : String(c.value ?? '')} placeholder={c.op === 'in' || c.op === 'not_in' ? 'a, b, c' : 'value'}
+                <input name="paramfield-field-5" style={small} value={Array.isArray(c.value) ? c.value.join(', ') : String(c.value ?? '')} placeholder={c.op === 'in' || c.op === 'not_in' ? 'a, b, c' : 'value'}
                   onChange={e => {
                     const raw = e.target.value;
                     const num = raw.trim() !== '' && !Number.isNaN(Number(raw)) && !['contains', 'in', 'not_in'].includes(c.op);
@@ -134,9 +138,9 @@ export function ParamField({ spec, value, columns, datasets, onChange }: Props) 
         <div style={{ display: 'grid', gap: 4 }}>
           {list.map((a, k) => (
             <div key={k} style={{ display: 'grid', gridTemplateColumns: '0.9fr 1.2fr 1fr auto', gap: 4 }}>
-              <select style={small} value={a.fn} onChange={e => set(k, { fn: e.target.value })}>{AGG_FNS.map(f => <option key={f} value={f}>{f}</option>)}</select>
+              <select name="paramfield-fn" style={small} value={a.fn} onChange={e => set(k, { fn: e.target.value })}>{AGG_FNS.map(f => <option key={f} value={f}>{f}</option>)}</select>
               <ColumnSelect value={a.field ?? ''} columns={columns} onChange={x => set(k, { field: x || null })} />
-              <input style={small} value={a.alias ?? ''} placeholder="name" onChange={e => set(k, { alias: e.target.value })} />
+              <input name="paramfield-name" style={small} value={a.alias ?? ''} placeholder="name" onChange={e => set(k, { alias: e.target.value })} />
               <button style={iconBtn} onClick={() => onChange(list.filter((_, j) => j !== k))} aria-label="Remove aggregation"><X size={12} /></button>
             </div>
           ))}
@@ -155,10 +159,10 @@ export function ParamField({ spec, value, columns, datasets, onChange }: Props) 
             <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 4 }}>
               <ColumnSelect value={k} columns={columns} allowEmpty={false} onChange={x => write(entries.map(([a, b], j) => (j === idx ? [x, b] : [a, b])))} />
               {opts.length ? (
-                <select style={small} value={val} onChange={e => write(entries.map(([a, b], j) => (j === idx ? [a, e.target.value] : [a, b])))}>
+                <select name="paramfield-val" style={small} value={val} onChange={e => write(entries.map(([a, b], j) => (j === idx ? [a, e.target.value] : [a, b])))}>
                   {opts.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
                 </select>
-              ) : <input style={small} value={val} onChange={e => write(entries.map(([a, b], j) => (j === idx ? [a, e.target.value] : [a, b])))} />}
+              ) : <input name="paramfield-val-2" style={small} value={val} onChange={e => write(entries.map(([a, b], j) => (j === idx ? [a, e.target.value] : [a, b])))} />}
               <button style={iconBtn} onClick={() => write(entries.filter((_, j) => j !== idx))} aria-label="Remove"><X size={12} /></button>
             </div>
           ))}
@@ -173,7 +177,7 @@ export function ParamField({ spec, value, columns, datasets, onChange }: Props) 
     default:
       body = spec.type === 'string' && spec.key === 'folder'
         ? <FolderField value={String(v ?? '')} onChange={onChange} />
-        : <input style={input} value={String(v ?? '')} onChange={e => onChange(e.target.value)} />;
+        : <input name="paramfield-field-6" style={input} value={String(v ?? '')} onChange={e => onChange(e.target.value)} />;
   }
   return (
     <div>
@@ -210,7 +214,7 @@ function FolderField({ value, onChange }: { value: string; onChange: (v: unknown
   };
   return (
     <>
-      <input style={input} value={value} onChange={e => onChange(e.target.value)} placeholder="a folder path, or upload below" />
+      <input name="paramfield-a-folder-path-or" style={input} value={value} onChange={e => onChange(e.target.value)} placeholder="a folder path, or upload below" />
       <div style={{ display: 'flex', gap: 6, marginTop: 5, alignItems: 'center', flexWrap: 'wrap' }}>
         <button type="button" style={btn('ghost', progress !== null)} disabled={progress !== null} onClick={() => pick(false)}><Upload size={12} /> Upload files…</button>
         <button type="button" style={btn('ghost', progress !== null)} disabled={progress !== null} onClick={() => pick(true)}><FolderUp size={12} /> Upload a folder…</button>

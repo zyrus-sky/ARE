@@ -76,10 +76,10 @@ export function FilterEditor({ datasetId, field, kind, calculated, initial, onSa
             <Segmented label="Filter mode" value={mode} onChange={setMode} options={[['in', 'Keep'], ['not_in', 'Exclude'], ['contains', 'Contains']]} />
           </div>
           {mode === 'contains' ? (
-            <input style={input} value={text} onChange={e => setText(e.target.value)} placeholder="text to look for (case-insensitive)" autoFocus />
+            <input name="filtereditor-text-to-look-for" style={input} value={text} onChange={e => setText(e.target.value)} placeholder="text to look for (case-insensitive)" autoFocus />
           ) : (
             <>
-              <input style={{ ...input, marginBottom: 6 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search values" />
+              <input name="filtereditor-search-values" style={{ ...input, marginBottom: 6 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search values" />
               <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
                 <button style={btn()} onClick={() => setPicked(new Set(shown.map(x => String(x.v))))}>Select shown</button>
                 <button style={btn()} onClick={() => setPicked(new Set())}>Clear</button>
@@ -91,7 +91,7 @@ export function FilterEditor({ datasetId, field, kind, calculated, initial, onSa
                   const k = String(x.v);
                   return (
                     <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', fontSize: 12, cursor: 'pointer' }}>
-                      <input type="checkbox" checked={picked.has(k)} onChange={() => setPicked(p => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n; })} />
+                      <input name="filtereditor-checkbox" type="checkbox" checked={picked.has(k)} onChange={() => setPicked(p => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n; })} />
                       <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.v == null ? '∅ (empty)' : k}</span>
                       <span style={{ color: 'var(--text-3)', fontSize: 12 }}>{x.n.toLocaleString()}</span>
                     </label>
@@ -106,14 +106,14 @@ export function FilterEditor({ datasetId, field, kind, calculated, initial, onSa
           {range && <div style={{ fontSize: 12, color: 'var(--text-3)' }}>Values range from {String(range.min)} to {String(range.max)}</div>}
           <div>
             <span style={label}>Condition</span>
-            <select style={input} value={op} onChange={e => setOp(e.target.value as FilterOp)}>
+            <select name="filtereditor-op" style={input} value={op} onChange={e => setOp(e.target.value as FilterOp)}>
               {NUMERIC_OPS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
           </div>
           {op !== 'is_null' && op !== 'not_null' && (
             <div style={{ display: 'flex', gap: 6 }}>
-              <input style={input} type={kind === 'date' ? 'date' : 'number'} value={lo} onChange={e => setLo(e.target.value)} placeholder={op === 'between' ? 'from' : 'value'} />
-              {op === 'between' && <input style={input} type={kind === 'date' ? 'date' : 'number'} value={hi} onChange={e => setHi(e.target.value)} placeholder="to" />}
+              <input name="filtereditor-lo" style={input} type={kind === 'date' ? 'date' : 'number'} value={lo} onChange={e => setLo(e.target.value)} placeholder={op === 'between' ? 'from' : 'value'} />
+              {op === 'between' && <input name="filtereditor-to" style={input} type={kind === 'date' ? 'date' : 'number'} value={hi} onChange={e => setHi(e.target.value)} placeholder="to" />}
             </div>
           )}
         </div>

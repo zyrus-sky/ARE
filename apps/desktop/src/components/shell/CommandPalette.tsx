@@ -78,7 +78,7 @@ export function CommandPalette({ onClose, onNavigate, onOpenItem, onOpenTemplate
       <div role="dialog" aria-label="Command palette" onMouseDown={e => e.stopPropagation()} onKeyDown={onKey}
         style={{ width: 'min(620px, 92vw)', maxHeight: '64vh', display: 'flex', flexDirection: 'column', background: 'var(--surface)',
                  border: '1px solid var(--line-strong)', borderRadius: 'var(--radius-panel)', boxShadow: 'var(--shadow-float)', overflow: 'hidden', alignSelf: 'flex-start' }}>
-        <input ref={input} value={q} onChange={e => { setQ(e.target.value); setSel(0); }} placeholder="Type a page, dataset, pipeline or template — or a question to Ask"
+        <input name="commandpalette-search" ref={input} value={q} onChange={e => { setQ(e.target.value); setSel(0); }} placeholder="Type a page, dataset, pipeline or template — or a question to Ask"
           aria-label="Search" style={{ height: 44, padding: '0 14px', border: 'none', borderBottom: '1px solid var(--line)', outline: 'none', fontSize: 14, background: 'var(--surface)' }} />
         <div ref={listRef} style={{ overflowY: 'auto', padding: '4px 0' }} role="listbox">
           {entries.length === 0 && <div style={{ padding: '14px', color: 'var(--text-3)' }}>Nothing matches.</div>}

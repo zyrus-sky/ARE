@@ -53,14 +53,14 @@ export function PinDialog({ sheetId, title, onDone, onClose }: Props) {
       <div style={{ display: 'grid', gap: 6 }}>
         {list?.map(d => (
           <label key={d.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, cursor: 'pointer' }}>
-            <input type="radio" checked={target === d.id} onChange={() => setTarget(d.id!)} /> {d.name}
+            <input name="pin-radio" type="radio" checked={target === d.id} onChange={() => setTarget(d.id!)} /> {d.name}
             <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{d.widgets.length} widgets</span>
           </label>
         ))}
         <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, cursor: 'pointer' }}>
-          <input type="radio" checked={target === 'new'} onChange={() => setTarget('new')} /> New dashboard
+          <input name="pin-radio-2" type="radio" checked={target === 'new'} onChange={() => setTarget('new')} /> New dashboard
         </label>
-        {target === 'new' && <input style={input} value={newName} onChange={e => setNewName(e.target.value)} placeholder="Dashboard name" />}
+        {target === 'new' && <input name="pin-dashboard-name" style={input} value={newName} onChange={e => setNewName(e.target.value)} placeholder="Dashboard name" />}
       </div>
       {error && <div style={{ ...errorBox, marginTop: 10 }}>{error}</div>}
     </Dialog>

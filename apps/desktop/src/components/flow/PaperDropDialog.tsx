@@ -52,7 +52,7 @@ export function PaperDropDialog({ paper, datasets, onClose, onBuild, onUseCode, 
       {route === 'implement' && (
         <div style={{ marginTop: 14 }}>
           <span style={label}>Which method (optional)</span>
-          <input style={input} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. the estimator in Section 3 (Eq. 7)" />
+          <input name="paperdrop-e-g-the-estimator" style={input} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. the estimator in Section 3 (Eq. 7)" />
           <div style={{ fontSize: 12, color: 'var(--text-3)', lineHeight: 1.5, marginTop: 6 }}>
             The paper's text goes to agy (Google). Fine-tuning methods are written but not tested: they may be too heavy for this computer.
           </div>
@@ -62,14 +62,14 @@ export function PaperDropDialog({ paper, datasets, onClose, onBuild, onUseCode, 
         <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
           <div>
             <span style={label}>Data to apply it to</span>
-            <select style={input} value={dataset} onChange={e => setDataset(e.target.value)}>
+            <select name="paperdrop-dataset" style={input} value={dataset} onChange={e => setDataset(e.target.value)}>
               <option value="">Let the assistant choose (or leave it for me to set)</option>
               {datasets.map(d => <option key={d.id} value={d.id}>{d.name} ({d.row_count.toLocaleString()} rows)</option>)}
             </select>
           </div>
           <div>
             <span style={label}>Anything to focus on (optional)</span>
-            <input style={input} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. only the primary outcome; use my column 'rt' for reaction time" />
+            <input name="paperdrop-e-g-only-the" style={input} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. only the primary outcome; use my column 'rt' for reaction time" />
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-3)', lineHeight: 1.5 }}>
             The paper's text, and your datasets' column names, types and a few example values, go to agy (Google), as they

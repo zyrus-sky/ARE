@@ -217,14 +217,14 @@ export function PluginManager() {
                   {installing ? <Loader2 size={18} className="spin" color="var(--text-3)" /> : <Upload size={18} color="var(--text-3)" strokeWidth={1.75} />}
                   <span>{installing ? 'Installing…' : 'Drop a .zip here or click to choose'}</span>
                 </div>
-                <input ref={fileInputRef} type="file" accept=".zip" style={{ display: 'none' }} onChange={handleZipUpload} />
+                <input name="pluginmanager-file" ref={fileInputRef} type="file" accept=".zip" style={{ display: 'none' }} onChange={handleZipUpload} />
               </section>
 
               <section>
                 <h3 className="label-caps" style={{ marginBottom: 4 }}>From GitHub</h3>
                 <p style={hint}>A public repository with <code>plugin.json</code> (default branch, or <code>…/tree/&lt;branch&gt;/&lt;folder&gt;</code>)</p>
                 <div style={{ display: 'flex', gap: 6 }}>
-                  <input value={githubUrl} onChange={e => setGithubUrl(e.target.value)} placeholder="https://github.com/user/are-plugin-xyz" aria-label="GitHub repository URL"
+                  <input name="pluginmanager-github-repository-url" value={githubUrl} onChange={e => setGithubUrl(e.target.value)} placeholder="https://github.com/user/are-plugin-xyz" aria-label="GitHub repository URL"
                     style={input} onKeyDown={e => e.key === 'Enter' && handleGitHubInstall()} />
                   <button onClick={handleGitHubInstall} style={btn('ghost', installing)} disabled={installing}>
                     {installing ? <Loader2 size={13} className="spin" /> : <GitBranch size={13} />} Install
@@ -236,7 +236,7 @@ export function PluginManager() {
                 <h3 className="label-caps" style={{ marginBottom: 4 }}>From a folder</h3>
                 <p style={hint}>Absolute path of a folder on this computer with <code>plugin.json</code> at its top level</p>
                 <div style={{ display: 'flex', gap: 6 }}>
-                  <input value={folderPath} onChange={e => setFolderPath(e.target.value)} placeholder="D:\research\my-plugin" aria-label="Plugin folder path"
+                  <input name="pluginmanager-plugin-folder-path" value={folderPath} onChange={e => setFolderPath(e.target.value)} placeholder="D:\research\my-plugin" aria-label="Plugin folder path"
                     style={input} onKeyDown={e => e.key === 'Enter' && handleFolderInstall()} />
                   <button onClick={handleFolderInstall} style={btn('ghost', installing)} disabled={installing}>
                     {installing ? <Loader2 size={13} className="spin" /> : <Package size={13} />} Install

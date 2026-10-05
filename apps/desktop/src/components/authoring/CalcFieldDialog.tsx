@@ -59,10 +59,10 @@ export function CalcFieldDialog({ datasetId, columns, existing, editing, onSave,
         <button style={btn('primary', !canSave)} disabled={!canSave} onClick={() => onSave({ name: name.trim(), expr })}>Save field</button>
       </>}>
       <span style={label}>Name</span>
-      <input style={input} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Profit ratio" autoFocus />
+      <input name="calcfield-e-g-profit-ratio" style={input} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Profit ratio" autoFocus />
       {nameTaken && <div style={{ fontSize: 12, color: 'var(--danger)', marginTop: 4 }}>A field with this name already exists</div>}
       <span style={{ ...label, marginTop: 10 }}>Formula</span>
-      <textarea ref={area} style={{ ...input, height: 'auto', padding: '6px 8px', resize: 'vertical', minHeight: 90, fontFamily: '"IBM Plex Mono", Consolas, monospace', fontSize: 12.5 }} value={expr}
+      <textarea name="calcfield-sales-cost-if-qty" ref={area} style={{ ...input, height: 'auto', padding: '6px 8px', resize: 'vertical', minHeight: 90, fontFamily: '"IBM Plex Mono", Consolas, monospace', fontSize: 12.5 }} value={expr}
         onChange={e => setExpr(e.target.value)} placeholder="[Sales] - [Cost]   ·   if(qty > 0, revenue / qty, null)" />
       <div style={{ minHeight: 22, marginTop: 6, fontSize: 12 }}>
         {checking ? <span style={{ color: 'var(--text-3)' }}><Loader2 size={12} className="spin" /> Checking…</span>

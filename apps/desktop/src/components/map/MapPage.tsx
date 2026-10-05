@@ -169,7 +169,7 @@ function MapView({ onOpenItem }: { onOpenItem: (item: RecentItem) => void }) {
         actions={<>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--text-2)' }} title="Join two items when their similarity is at least this">
             Link at
-            <input type="range" min={0.2} max={0.95} step={0.05} value={threshold} disabled={!map?.enabled}
+            <input name="mappage-similarity-needed-for-a" type="range" min={0.2} max={0.95} step={0.05} value={threshold} disabled={!map?.enabled}
               onChange={e => setThreshold(Number(e.target.value))} aria-label="Similarity needed for a link" style={{ width: 110, accentColor: 'var(--accent)' }} />
             <span className="num" style={{ width: 30 }}>{threshold.toFixed(2)}</span>
           </label>

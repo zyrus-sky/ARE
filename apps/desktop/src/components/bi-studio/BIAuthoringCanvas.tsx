@@ -13,11 +13,13 @@ import type {
 } from '../../../../../packages/types/src/dataset';
 import { datasets as datasetsApi, queries, sheets as sheetsApi } from '../../lib/api';
 import { useDatasetStore } from '../../stores/DatasetStore';
-import { ChartView, PALETTES } from '../viz/ChartView';
+import { ChartView } from '../viz/ChartView';
+import { PALETTES } from '../viz/chartFormat';
 import { CalcFieldDialog } from '../authoring/CalcFieldDialog';
 import { FilterEditor } from '../authoring/FilterEditor';
 import { PinDialog } from '../authoring/PinDialog';
-import { FIELD_MIME, Shelf, readDrag, toShelfField, type DragField } from '../authoring/Shelf';
+import { Shelf } from '../authoring/Shelf';
+import { FIELD_MIME, readDrag, toShelfField, type DragField } from '../authoring/shelfFields';
 import { BORDER, MUTED, btn, errorBox, input } from '../data-sources/styles';
 import { Dialog } from '../ui/Dialog';
 import { PageHeader } from '../shell/PageHeader';
@@ -253,7 +255,7 @@ export function BIAuthoringCanvas({ onSaveToCanvas, initialChartType, initialShe
         {/* Fields */}
         <div style={{ borderRight: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <div style={{ padding: 10, borderBottom: `1px solid ${BORDER}` }}>
-            <select style={input} value={datasetId} onChange={e => setDatasetId(e.target.value)}>
+            <select name="biauthoringcanvas-datasetid" style={input} value={datasetId} onChange={e => setDatasetId(e.target.value)}>
               {datasets.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
           </div>
@@ -299,17 +301,17 @@ export function BIAuthoringCanvas({ onSaveToCanvas, initialChartType, initialShe
             <div style={{ padding: '10px 12px', display: 'grid', gap: 6, borderBottom: `1px solid ${BORDER}` }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 {renaming ? (
-                  <input style={{ ...input, width: 260 }} autoFocus value={sheet.name} onChange={e => update({ name: e.target.value })}
+                  <input name="biauthoringcanvas-name" style={{ ...input, width: 260 }} autoFocus value={sheet.name} onChange={e => update({ name: e.target.value })}
                     onBlur={() => setRenaming(false)} onKeyDown={e => e.key === 'Enter' && setRenaming(false)} />
                 ) : (
                   <button onClick={() => setRenaming(true)} style={{ background: 'none', border: 'none', color: 'var(--text)', fontSize: 15, fontWeight: 600, cursor: 'text', padding: 0 }} title="Rename">{sheet.name}</button>
                 )}
                 {dirty && <span style={{ fontSize: 11, color: 'var(--warning)' }}>● unsaved</span>}
                 <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <select style={{ ...input, width: 140 }} value={sheet.mark} onChange={e => update({ mark: e.target.value as Mark })} title="Chart type">
+                  <select name="biauthoringcanvas-mark" style={{ ...input, width: 140 }} value={sheet.mark} onChange={e => update({ mark: e.target.value as Mark })} title="Chart type">
                     {MARKS.map(m => <option key={m.id} value={m.id}>{m.label}{m.id !== 'auto' && !showMe.has(m.id) ? ' (needs other fields)' : ''}</option>)}
                   </select>
-                  <select style={{ ...input, width: 110 }} value={sheet.palette ?? 'vivid'} onChange={e => update({ palette: e.target.value })} title="Colours">
+                  <select name="biauthoringcanvas-field" style={{ ...input, width: 110 }} value={sheet.palette ?? 'vivid'} onChange={e => update({ palette: e.target.value })} title="Colours">
                     {Object.keys(PALETTES).map(p => <option key={p} value={p}>{p}</option>)}
                   </select>
                   <button style={{ ...btn('danger'), padding: '5px 8px' }} onClick={deleteSheet} title="Delete sheet"><Trash2 size={13} /></button>
@@ -335,7 +337,7 @@ export function BIAuthoringCanvas({ onSaveToCanvas, initialChartType, initialShe
                 ))}
                 {result && (
                   <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <select style={{ ...input, width: 180, padding: '3px 6px' }} value={sheet.sort ? `${sheet.sort.field}|${sheet.sort.desc ? 'd' : 'a'}` : ''}
+                    <select name="biauthoringcanvas-field-2" style={{ ...input, width: 180, padding: '3px 6px' }} value={sheet.sort ? `${sheet.sort.field}|${sheet.sort.desc ? 'd' : 'a'}` : ''}
                       onChange={e => { const [f, d] = e.target.value.split('|'); update({ sort: f ? { field: f, desc: d === 'd' } : null }); }} title="Sort">
                       <option value="">Default order</option>
                       {result.result.columns.flatMap(c => [<option key={`${c.name}a`} value={`${c.name}|a`}>{c.name} ↑</option>, <option key={`${c.name}d`} value={`${c.name}|d`}>{c.name} ↓</option>])}
@@ -390,7 +392,7 @@ export function BIAuthoringCanvas({ onSaveToCanvas, initialChartType, initialShe
             <button style={btn()} onClick={() => setDialog(null)}>Cancel</button>
             <button style={btn('primary', !deriveName.trim())} disabled={!deriveName.trim()} onClick={deriveDataset}>Save dataset</button>
           </>}>
-          <input style={input} value={deriveName} onChange={e => setDeriveName(e.target.value)} placeholder="Dataset name" autoFocus />
+          <input name="biauthoringcanvas-dataset-name" style={input} value={deriveName} onChange={e => setDeriveName(e.target.value)} placeholder="Dataset name" autoFocus />
           <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>All matching rows are written (no row limit). The new dataset appears on the Data page as “derived”.</div>
         </Dialog>
       )}

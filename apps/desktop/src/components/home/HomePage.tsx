@@ -133,7 +133,7 @@ export function HomePage({ sessionId, onSessionChange, onNavigate, onOpenItem, o
               placeholder={noData ? 'Add a dataset first' : 'e.g. Which regions grew fastest last year, and is growth related to price?'}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderTop: '1px solid var(--line)', background: 'var(--surface-2)' }}>
-              <select value={scope} onChange={e => setScope(e.target.value)} style={scopeSelect} aria-label="Datasets in scope">
+              <select name="homepage-datasets-in-scope" value={scope} onChange={e => setScope(e.target.value)} style={scopeSelect} aria-label="Datasets in scope">
                 <option value="">All datasets ({datasets.length})</option>
                 {datasets.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
               </select>

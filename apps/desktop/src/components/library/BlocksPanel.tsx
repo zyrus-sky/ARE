@@ -10,7 +10,7 @@ import { TRUST_STYLE } from '../flow/flowApi';
 export interface BlockSummary { manifest: BlockManifest; verification: BlockVerification }
 export interface BlockDetailData extends BlockSummary { adapter: string; method_card: unknown }
 
-export const blocksApi = {
+const blocksApi = {
   wrap: (buildId: string) => api<WrapJob>('/api/blocks/wrap', { method: 'POST', body: JSON.stringify({ build_id: buildId }) }),
   wraps: () => api<WrapJob[]>('/api/blocks/wraps?limit=100'),
   registry: () => api<BlockSummary[]>('/api/blocks/registry'),
@@ -29,7 +29,7 @@ const STAGE_TEXT: Record<WrapJob['stage'], string> = {
 };
 
 /** A canvas graph that feeds the block: a File folder (or Dataset) node per input, then the block. */
-export function canvasGraphFor(m: BlockManifest): IncomingPipeline {
+function canvasGraphFor(m: BlockManifest): IncomingPipeline {
   const nodes: NonNullable<IncomingPipeline['graph']>['nodes'] = [];
   const edges: NonNullable<IncomingPipeline['graph']>['edges'] = [];
   m.inputs.forEach((p, k) => {
@@ -49,7 +49,7 @@ export function TrustBadge({ level }: { level?: string | null }) {
   return <span title={t.hint} style={{ fontSize: 11, fontWeight: 600, color: t.color, border: `1px solid color-mix(in srgb, ${t.color} 40%, transparent)`, background: `color-mix(in srgb, ${t.color} 8%, transparent)`, borderRadius: 'var(--radius-control)', padding: '1px 7px' }}>{t.label}</span>;
 }
 
-export function useWraps(filter: (j: WrapJob) => boolean) {
+function useWraps(filter: (j: WrapJob) => boolean) {
   const [jobs, setJobs] = useState<WrapJob[]>([]);
   const load = useCallback(() => blocksApi.wraps().then(setJobs).catch(() => undefined), []);
   useEffect(() => { load(); }, [load]);
@@ -216,7 +216,7 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
           <Levels v={verifies[0] && ACTIVE(verifies[0]) ? null : detail.verification} />
           {verifying && <div style={muted}><Loader2 size={12} className="spin" /> {STAGE_TEXT[verifies[0].stage]}…</div>}
           <div style={sectionLabel}>Adapter (are_block.py)</div>
-          <textarea value={code} onChange={e => setCode(e.target.value)} spellCheck={false}
+          <textarea name="blocks-code" value={code} onChange={e => setCode(e.target.value)} spellCheck={false}
             style={{ width: '100%', boxSizing: 'border-box', minHeight: 260, fontFamily: '"IBM Plex Mono", Consolas, monospace', fontSize: 12, lineHeight: 1.45, color: 'var(--text)', background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 'var(--radius-panel)', padding: 10 }} />
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>
             <button style={btn('primary', !dirty)} disabled={!dirty} onClick={async () => {

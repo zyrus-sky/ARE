@@ -62,7 +62,7 @@ export function OutputView({ cacheKey, port, summary }: { cacheKey: string; port
         <div style={{ display: 'flex', gap: 6, marginTop: 8, alignItems: 'center' }}>
           {saving ? (
             <>
-              <input style={{ ...input, flex: 1 }} value={saveName} onChange={e => setSaveName(e.target.value)} placeholder="Dataset name" autoFocus />
+              <input name="outputview-dataset-name" style={{ ...input, flex: 1 }} value={saveName} onChange={e => setSaveName(e.target.value)} placeholder="Dataset name" autoFocus />
               <button style={btn('primary', !saveName.trim())} disabled={!saveName.trim()} onClick={async () => {
                 try { const d = await flowApi.saveOutput(cacheKey, port, saveName.trim()); upsert(d); setStatus(`Saved as “${d.name}”`); setSaving(false); }
                 catch (e) { setError((e as Error).message); }

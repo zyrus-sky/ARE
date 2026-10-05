@@ -117,7 +117,7 @@ export function LibraryPage({ initialJobId, onOpenInCanvas }: LibraryPageProps) 
           <div style={s.intake}>
             <div style={s.inputRow}>
               <Search size={14} color="var(--text-3)" />
-              <input
+              <input name="librarypage-arxiv-link-doi-github"
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && submitQuery()}
@@ -128,7 +128,7 @@ export function LibraryPage({ initialJobId, onOpenInCanvas }: LibraryPageProps) 
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={submitQuery} style={s.primaryBtn} disabled={!query.trim()}>Find</button>
               <button onClick={() => fileRef.current?.click()} style={s.ghostBtn}><Upload size={13} /> PDF</button>
-              <input ref={fileRef} type="file" accept="application/pdf" style={{ display: 'none' }} onChange={uploadPdf} />
+              <input name="librarypage-file" ref={fileRef} type="file" accept="application/pdf" style={{ display: 'none' }} onChange={uploadPdf} />
             </div>
             {error && <div style={s.error}>{error}</div>}
           </div>

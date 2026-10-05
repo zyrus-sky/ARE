@@ -54,7 +54,7 @@ export function WidgetCard({ widget, sheet, filters, refreshKey, editing, onChan
       background: 'var(--surface)', border: `1px solid ${editing ? 'color-mix(in srgb, var(--accent) 40%, transparent)' : 'var(--line)'}`, borderRadius: 'var(--radius-panel)', overflow: 'hidden' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 8px 4px 12px' }}>
         {editing ? (
-          <input value={widget.title ?? ''} placeholder={title} onChange={e => onChange({ ...widget, title: e.target.value })}
+          <input name="widgetcard-field" value={widget.title ?? ''} placeholder={title} onChange={e => onChange({ ...widget, title: e.target.value })}
             style={{ flex: 1, minWidth: 0, background: 'var(--surface-2)', border: '1px solid var(--line-strong)', borderRadius: 'var(--radius-control)', color: 'var(--text)', fontSize: 12, padding: '3px 6px' }} />
         ) : (
           <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
@@ -83,7 +83,7 @@ export function WidgetCard({ widget, sheet, filters, refreshKey, editing, onChan
       <div style={{ flex: 1, minHeight: 0, padding: '0 8px 8px' }}>
         {widget.kind === 'text' ? (
           editing ? (
-            <textarea value={widget.text ?? ''} onChange={e => onChange({ ...widget, text: e.target.value })} placeholder="# Heading, - bullet, **bold**"
+            <textarea name="widgetcard-heading-bullet-bold" value={widget.text ?? ''} onChange={e => onChange({ ...widget, text: e.target.value })} placeholder="# Heading, - bullet, **bold**"
               style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--radius-control)', color: 'var(--text)', fontSize: 12, padding: 8 }} />
           ) : <TextBlock text={widget.text ?? ''} />
         ) : error ? (

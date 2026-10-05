@@ -19,7 +19,7 @@ export function DatasetDetail({ dataset, onChanged, onDeleted, onOpenInGrid, onO
   const [full, setFull] = useState<DatasetInfo | null>(null);
   const [tab, setTab] = useState<'preview' | 'profile'>('preview');
   const [page, setPage] = useState(0);
-  const [rows, setRows] = useState<QueryResult | null>(null);
+  const [preview, setPreview] = useState<{ key: string; data: QueryResult } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -28,18 +28,25 @@ export function DatasetDetail({ dataset, onChanged, onDeleted, onOpenInGrid, onO
   const [dbUrl, setDbUrl] = useState('');
 
   const load = useCallback(async () => {
-    setError(null);
-    try { setFull(await api.get(dataset.id)); } catch (e) { setError((e as Error).message); }
+    try { const info = await api.get(dataset.id); setFull(info); setError(null); }
+    catch (e) { setError((e as Error).message); }
   }, [dataset.id]);
 
-  useEffect(() => { setFull(null); setPage(0); setEditing(false); setConfirmDelete(false); load(); }, [load, dataset.updated_at]);
+  // the dataset changed (edited, refreshed): start again from its first page
+  const [seen, setSeen] = useState(dataset.updated_at);
+  if (seen !== dataset.updated_at) {
+    setSeen(dataset.updated_at); setFull(null); setPage(0); setEditing(false); setConfirmDelete(false);
+  }
+  useEffect(() => { load(); }, [load, dataset.updated_at]);
 
+  const previewKey = `${dataset.id}:${dataset.updated_at}:${page}`;
+  const rows = preview?.key === previewKey ? preview.data : null;     // null while this page loads
   useEffect(() => {
     let alive = true;
-    setRows(null);
-    api.preview(dataset.id, PAGE, page * PAGE).then(r => { if (alive) setRows(r); }).catch(e => alive && setError((e as Error).message));
+    api.preview(dataset.id, PAGE, page * PAGE).then(r => { if (alive) setPreview({ key: previewKey, data: r }); })
+      .catch(e => alive && setError((e as Error).message));
     return () => { alive = false; };
-  }, [dataset.id, dataset.updated_at, page]);
+  }, [dataset.id, page, previewKey]);
 
   const d = full ?? dataset;
   const color = KIND_COLORS[d.kind] ?? 'var(--text-3)';
@@ -74,9 +81,9 @@ export function DatasetDetail({ dataset, onChanged, onDeleted, onOpenInGrid, onO
       <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--line-strong)', background: 'var(--surface)' }}>
         {editing ? (
           <div style={{ display: 'grid', gap: 8 }}>
-            <input style={input} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} placeholder="Name" />
-            <textarea style={{ ...input, height: 'auto', padding: '6px 8px', resize: 'vertical', minHeight: 50 }} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} placeholder="Description" />
-            <input style={input} value={draft.tags} onChange={e => setDraft({ ...draft, tags: e.target.value })} placeholder="tags, comma, separated" />
+            <input name="datasetdetail-name" style={input} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} placeholder="Name" />
+            <textarea name="datasetdetail-description" style={{ ...input, height: 'auto', padding: '6px 8px', resize: 'vertical', minHeight: 50 }} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} placeholder="Description" />
+            <input name="datasetdetail-tags-comma-separated" style={input} value={draft.tags} onChange={e => setDraft({ ...draft, tags: e.target.value })} placeholder="tags, comma, separated" />
             <div style={{ display: 'flex', gap: 6 }}>
               <button style={btn('primary', !draft.name.trim())} disabled={!draft.name.trim() || !!busy} onClick={save}>Save</button>
               <button style={btn()} onClick={() => setEditing(false)}>Cancel</button>
@@ -125,7 +132,7 @@ export function DatasetDetail({ dataset, onChanged, onDeleted, onOpenInGrid, onO
           )}
         </div>
         {needsDbUrl && refreshable && (
-          <input style={{ ...input, marginTop: 8 }} value={dbUrl} onChange={e => setDbUrl(e.target.value)}
+          <input name="datasetdetail-re-enter-the-connection" style={{ ...input, marginTop: 8 }} value={dbUrl} onChange={e => setDbUrl(e.target.value)}
             placeholder="Re-enter the connection URL (with password) to refresh" />
         )}
         {error && <div style={{ ...errorBox, marginTop: 10 }}>{error}</div>}

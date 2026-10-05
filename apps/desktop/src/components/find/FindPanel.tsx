@@ -63,7 +63,7 @@ export function FindPanel({ kind: initialKind, allowKindSwitch = false, compact 
       <div style={{ display: 'flex', gap: 6, flexDirection: compact ? 'column' : 'row' }}>
         <div style={{ position: 'relative', flex: 1 }}>
           <Search size={13} style={{ position: 'absolute', left: 9, top: 9, color: 'var(--text-3)' }} />
-          <input value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') search(); }}
+          <input name="find-query" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') search(); }}
             placeholder={EXAMPLES[kind]} aria-label={`Describe the ${kind} you need`} style={{ ...input, paddingLeft: 28 }} />
         </div>
         <button style={btn('primary', running || !query.trim())} disabled={running || !query.trim()} onClick={search}>

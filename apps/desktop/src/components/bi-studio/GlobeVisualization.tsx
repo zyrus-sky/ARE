@@ -12,7 +12,7 @@ import { useDatasetStore } from '../../stores/DatasetStore';
 import { AddDataDialog } from '../data-sources/AddDataDialog';
 import { PageHeader } from '../shell/PageHeader';
 import { PinDialog } from '../authoring/PinDialog';
-import { PALETTES, formatNumber } from '../viz/ChartView';
+import { PALETTES, formatNumber } from '../viz/chartFormat';
 import { BORDER, MUTED, btn, errorBox, input } from '../data-sources/styles';
 
 interface GeoPoint {
@@ -294,7 +294,7 @@ export function GlobeVisualization({ onOpenAuthoring, onPinToDashboard, onOpenIn
           <button style={{ ...btn(), width: 28, padding: 0 }} onClick={() => setSidebarOpen(o => !o)} aria-label={sidebarOpen ? 'Hide the point list' : 'Show the point list'} title={sidebarOpen ? 'Hide the point list' : 'Show the point list'}>{sidebarOpen ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}</button>
         </>}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '0 20px 10px' }}>
-          <select aria-label="Dataset" style={{ ...input, width: 240 }} value={external ? '__external' : datasetId} onChange={e => { setExternal(null); setDatasetId(e.target.value); }}>
+          <select name="globevisualization-dataset" aria-label="Dataset" style={{ ...input, width: 240 }} value={external ? '__external' : datasetId} onChange={e => { setExternal(null); setDatasetId(e.target.value); }}>
             {external && <option value="__external">{external.label} (from canvas)</option>}
             {!geoSets.length && <option value="">No dataset with coordinates</option>}
             {geoSets.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -302,24 +302,24 @@ export function GlobeVisualization({ onOpenAuthoring, onPinToDashboard, onOpenIn
           {!external && info && (
             <>
               <label style={{ fontSize: 12.5, color: 'var(--text-2)', display: 'flex', alignItems: 'center' }}>Height
-                <select style={{ ...input, width: 140, marginLeft: 4 }} value={heightField} onChange={e => setHeightField(e.target.value)}>
+                <select name="globevisualization-heightfield" style={{ ...input, width: 140, marginLeft: 4 }} value={heightField} onChange={e => setHeightField(e.target.value)}>
                   <option value="">(same for all)</option>
                   {fieldOptions('measure').map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
                 </select>
               </label>
               <label style={{ fontSize: 12.5, color: 'var(--text-2)', display: 'flex', alignItems: 'center' }}>Colour
-                <select style={{ ...input, width: 140, marginLeft: 4 }} value={colorField} onChange={e => setColorField(e.target.value)}>
+                <select name="globevisualization-colorfield" style={{ ...input, width: 140, marginLeft: 4 }} value={colorField} onChange={e => setColorField(e.target.value)}>
                   <option value="">(single colour)</option>
                   {fieldOptions().map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
                 </select>
               </label>
               <label style={{ fontSize: 12.5, color: 'var(--text-2)', display: 'flex', alignItems: 'center' }}>Label
-                <select style={{ ...input, width: 130, marginLeft: 4 }} value={labelField} onChange={e => setLabelField(e.target.value)}>
+                <select name="globevisualization-labelfield" style={{ ...input, width: 130, marginLeft: 4 }} value={labelField} onChange={e => setLabelField(e.target.value)}>
                   <option value="">(coordinates)</option>
                   {fieldOptions().map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
                 </select>
               </label>
-              <select style={{ ...input, width: 110 }} value={limit} onChange={e => setLimit(Number(e.target.value))} title="Maximum points">
+              <select name="globevisualization-limit" style={{ ...input, width: 110 }} value={limit} onChange={e => setLimit(Number(e.target.value))} title="Maximum points">
                 {LIMITS.map(l => <option key={l} value={l}>max {l.toLocaleString()}</option>)}
               </select>
             </>
@@ -346,7 +346,7 @@ export function GlobeVisualization({ onOpenAuthoring, onPinToDashboard, onOpenIn
         {sidebarOpen && (
           <div style={{ width: 300, flexShrink: 0, borderLeft: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column', background: 'var(--surface)' }}>
             <div style={{ padding: 10, borderBottom: `1px solid ${BORDER}` }}>
-              <input style={input} value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${labelField || 'points'}…`} />
+              <input name="globevisualization-search" style={input} value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${labelField || 'points'}…`} />
             </div>
             <div style={{ flex: 1, overflowY: 'auto', padding: 6 }}>
               {shownList.map((p, i) => (

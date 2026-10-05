@@ -62,21 +62,21 @@ export function UserProfilePanel() {
         </div>
       </div>
       <div style={{ display: 'grid', gap: 12 }}>
-        <Field label="Display name"><input style={input} value={localName} onChange={e => setLocalName(e.target.value)} placeholder="Your name" /></Field>
-        <Field label="Email"><input style={input} type="email" value={localEmail} onChange={e => setLocalEmail(e.target.value)} placeholder="you@institution.edu" /></Field>
-        <Field label="Role or title"><input style={input} value={localRole} onChange={e => setLocalRole(e.target.value)} placeholder="Research scientist" /></Field>
+        <Field label="Display name"><input name="userprofile-your-name" style={input} value={localName} onChange={e => setLocalName(e.target.value)} placeholder="Your name" /></Field>
+        <Field label="Email"><input name="userprofile-you-institution-edu" style={input} type="email" value={localEmail} onChange={e => setLocalEmail(e.target.value)} placeholder="you@institution.edu" /></Field>
+        <Field label="Role or title"><input name="userprofile-research-scientist" style={input} value={localRole} onChange={e => setLocalRole(e.target.value)} placeholder="Research scientist" /></Field>
         <Field label="Main field">
-          <select style={input} value={localSector} onChange={e => setLocalSector(e.target.value as UserSector)}>
+          <select name="userprofile-localsector" style={input} value={localSector} onChange={e => setLocalSector(e.target.value as UserSector)}>
             {SECTORS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
         </Field>
         <Field label="GitHub profile">
           <div style={{ display: 'flex', gap: 6 }}>
-            <input style={input} value={localGithub} onChange={e => setLocalGithub(e.target.value)} placeholder="https://github.com/username" />
+            <input name="userprofile-https-github-com-username" style={input} value={localGithub} onChange={e => setLocalGithub(e.target.value)} placeholder="https://github.com/username" />
             {localGithub && <a href={localGithub} target="_blank" rel="noreferrer" style={{ ...btn(), width: 30, padding: 0, flexShrink: 0 }} aria-label="Open GitHub profile"><ExternalLink size={13} /></a>}
           </div>
         </Field>
-        <Field label="Avatar image URL"><input style={input} value={localAvatar} onChange={e => setLocalAvatar(e.target.value)} placeholder="https://…/avatar.png" /></Field>
+        <Field label="Avatar image URL"><input name="userprofile-https-avatar-png" style={input} value={localAvatar} onChange={e => setLocalAvatar(e.target.value)} placeholder="https://…/avatar.png" /></Field>
       </div>
     </Dialog>
   );

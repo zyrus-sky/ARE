@@ -50,16 +50,16 @@ export function SaveTemplateDialog({ graph, defaultName, onClose, onSaved }: {
       <div style={{ display: 'grid', gap: 12 }}>
         <div>
           <span style={label}>Name</span>
-          <input style={input} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Reaction time by sleep group" autoFocus />
+          <input name="savetemplate-e-g-reaction-time" style={input} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Reaction time by sleep group" autoFocus />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
           <div>
             <span style={label}>Description</span>
-            <input style={input} value={description} onChange={e => setDescription(e.target.value)} placeholder="What it computes and when to use it" />
+            <input name="savetemplate-what-it-computes-and" style={input} value={description} onChange={e => setDescription(e.target.value)} placeholder="What it computes and when to use it" />
           </div>
           <div>
             <span style={label}>Category</span>
-            <input style={input} value={category} onChange={e => setCategory(e.target.value)} placeholder="My templates" />
+            <input name="savetemplate-my-templates" style={input} value={category} onChange={e => setCategory(e.target.value)} placeholder="My templates" />
           </div>
         </div>
         <div>
@@ -70,9 +70,9 @@ export function SaveTemplateDialog({ graph, defaultName, onClose, onSaved }: {
               <div className="list-rows" style={{ maxHeight: 300, overflowY: 'auto' }}>
                 {inputs.map((i, k) => (
                   <div key={i.key} style={{ display: 'grid', gridTemplateColumns: '20px 1fr 70px', gap: 8, alignItems: 'center', padding: '6px 10px' }}>
-                    <input type="checkbox" checked={i.use} onChange={e => set(k, { use: e.target.checked })} aria-label={`Use ${i.label} as an input`} />
+                    <input name="savetemplate-use" type="checkbox" checked={i.use} onChange={e => set(k, { use: e.target.checked })} aria-label={`Use ${i.label} as an input`} />
                     <div style={{ minWidth: 0 }}>
-                      <input value={i.label} onChange={e => set(k, { label: e.target.value })} disabled={!i.use} aria-label="Input label"
+                      <input name="savetemplate-input-label" value={i.label} onChange={e => set(k, { label: e.target.value })} disabled={!i.use} aria-label="Input label"
                         style={{ ...input, height: 26, fontSize: 12.5, opacity: i.use ? 1 : 0.6 }} />
                       {i.help && <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>{i.help}</div>}
                     </div>

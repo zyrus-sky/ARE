@@ -148,7 +148,7 @@ def pseudo_semantic_embedding(text: str, dim: int = EMBEDDING_DIM) -> list[float
     return vec.tolist()
 
 
-def test_lancedb_vector_store(data_path: Path):
+def index_interviews_in_lancedb(data_path: Path):
     print("\n--- Testing LanceDB Vector Database ---")
     db_dir = Path.home() / ".are" / "lancedb_psychology_test"
     store = VectorStore(db_path=db_dir)
@@ -369,5 +369,5 @@ def perform_professional_thematic_coding(data_path: Path, output_dir: Path):
 if __name__ == "__main__":
     out_dir = Path("tests/data")
     json_path, _ = generate_mock_datasets(out_dir)
-    test_lancedb_vector_store(json_path)
+    index_interviews_in_lancedb(json_path)
     perform_professional_thematic_coding(json_path, out_dir)

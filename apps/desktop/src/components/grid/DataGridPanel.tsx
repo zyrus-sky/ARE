@@ -22,7 +22,10 @@ interface DataGridPanelProps {
  */
 export function DataGridPanel({ open, datasetRef, filePath, datasetLabel = 'Dataset', onOpenInPipeline }: DataGridPanelProps) {
   const { datasets, loaded, refresh } = useDatasetStore();
-  const [currentRef, setCurrentRef] = useState(datasetRef ?? '');
+  const [picked, setPicked] = useState<{ ref: string; forProp: string | undefined } | null>(null);
+  // the user's choice, until the page is opened on another dataset; else that dataset; else the first one
+  const currentRef = (picked && picked.forProp === datasetRef ? picked.ref : '') || datasetRef || datasets[0]?.id || '';
+  const setCurrentRef = (ref: string) => setPicked({ ref, forProp: datasetRef });
   const [aiSidebarOpen, setAiSidebarOpen] = useState(true);
   const [selectedRange, setSelectedRange] = useState('');
   const [schema, setSchema] = useState<SheetColumn[]>([]);
@@ -34,8 +37,6 @@ export function DataGridPanel({ open, datasetRef, filePath, datasetLabel = 'Data
   const sheetRef = useRef<UniverSheetHandle>(null);
 
   useEffect(() => { if (!loaded) refresh(); }, [loaded, refresh]);
-  useEffect(() => { if (datasetRef) setCurrentRef(datasetRef); }, [datasetRef]);
-  useEffect(() => { if (!currentRef && datasets[0]) setCurrentRef(datasets[0].id); }, [currentRef, datasets]);
 
   const handleLoaded = useCallback((i: LoadedInfo | null, error?: string) => { setInfo(i); setLoadError(error ?? null); }, []);
   const consumeFormula = useCallback(() => setPendingFormula(null), []);
@@ -70,7 +71,7 @@ export function DataGridPanel({ open, datasetRef, filePath, datasetLabel = 'Data
             : `${info.rowCount.toLocaleString()} rows · edits are saved as the dataset's new version; the previous one is kept`)
           : 'A dataset as an Excel-compatible spreadsheet'}
         actions={<>
-          <select value={currentRef} onChange={e => { setCurrentRef(e.target.value); setSaveMsg(null); }} aria-label="Dataset"
+          <select name="datagrid-dataset" value={currentRef} onChange={e => { setCurrentRef(e.target.value); setSaveMsg(null); }} aria-label="Dataset"
             style={{ height: 28, background: 'var(--surface)', border: '1px solid var(--line-control)', color: 'var(--text)', borderRadius: 'var(--radius-control)', padding: '0 6px', fontSize: 12.5, maxWidth: 300 }}>
             {datasets.length === 0 && <option value="">No datasets: add one on the Data page</option>}
             {datasets.map(d => <option key={d.id} value={d.id}>{d.name} ({d.row_count.toLocaleString()} rows)</option>)}

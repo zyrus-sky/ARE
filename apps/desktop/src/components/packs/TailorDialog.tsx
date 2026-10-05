@@ -69,7 +69,7 @@ export function TailorDialog({ tool, initialRequest, onClose, onInstalled }: Pro
         <div style={{ fontSize: 12, color: 'var(--text-2)', lineHeight: 1.5 }}>{tool.description}</div>
         <div>
           <div style={sectionLabel}>What should it do differently?</div>
-          <textarea style={{ ...inputStyle, height: 'auto', padding: '6px 8px', minHeight: 110, resize: 'vertical' }} value={request} disabled={RUNNING(job) || review}
+          <textarea name="tailor-e-g-also-report" style={{ ...inputStyle, height: 'auto', padding: '6px 8px', minHeight: 110, resize: 'vertical' }} value={request} disabled={RUNNING(job) || review}
             placeholder="e.g. Also report the restricted mean survival time up to a horizon I choose"
             onChange={e => setRequest(e.target.value)} />
           <button style={{ ...btn('primary', !request.trim() || RUNNING(job) || review), marginTop: 8 }}
