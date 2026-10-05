@@ -1,9 +1,12 @@
 /**
- * Dashboards (F2): saved, named boards of widgets. A sheet widget re-runs its saved sheet on every refresh, with the
- * dashboard's filters applied to every widget whose dataset has that field. Text widgets hold notes.
+ * Dashboards (F2, refined in implementation_plan.md §21.2): saved, named boards of widgets. A sheet widget re-runs its
+ * saved sheet on every refresh, with the dashboard's filters applied to every widget whose dataset has that field.
+ * Clicking a bar, slice, point or row filters the other widgets by its values (cross-filters, shown as chips and not
+ * saved). In Edit layout, widgets are dragged by their grip and resized from their corner. Report makes a report of
+ * the board as shown. Text widgets hold notes.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FileText, Filter as FilterIcon, Loader2, Pencil, Plus, Printer, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FileText, Filter as FilterIcon, Loader2, MousePointerClick, Pencil, Plus, Printer, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import type { DashboardSpec, DashboardWidget, DatasetInfo, QueryFilter, SheetSpec } from '../../../../../packages/types/src/dataset';
 import { dashboards as dashApi, datasets as datasetsApi, sheets as sheetsApi } from '../../lib/api';
 import { useDatasetStore } from '../../stores/DatasetStore';
@@ -11,8 +14,16 @@ import { FilterEditor } from '../authoring/FilterEditor';
 import { BORDER, MUTED, btn, errorBox, input } from '../data-sources/styles';
 import { WidgetCard } from './WidgetCard';
 import { Dialog } from '../ui/Dialog';
+import { ReportDialog } from '../reports/ReportDialog';
 
 const ROW_PX = 64;
+const GAP = 12;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** A value picked on a chart, filtering the other widgets. */
+interface CrossFilter { field: string; value: unknown; from: string }
+const asFilter = (c: CrossFilter): QueryFilter => (c.value == null ? { field: c.field, op: 'is_null' } : { field: c.field, op: 'in', value: [c.value] });
+const shown = (v: unknown) => (v == null ? 'empty' : typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T00:00:00/.test(v) ? v.slice(0, 10) : String(v));
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 12);
 
 /** Remove overlaps: walk widgets top-to-bottom and push each one below anything it collides with. */
@@ -43,6 +54,10 @@ export function AnalysisDashboard({ onOpenSheet, initialDashboardId }: Props) {
   const [filterPick, setFilterPick] = useState<{ field: string; datasetId: string; kind: 'text' | 'number' | 'date'; index?: number } | null>(null);
   const [fieldMenu, setFieldMenu] = useState(false);
   const [infos, setInfos] = useState<Record<string, DatasetInfo>>({});
+  const [cross, setCross] = useState<CrossFilter[]>([]);
+  const [drag, setDrag] = useState<{ id: string; x: number; y: number; w: number; h: number } | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const gridRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (!loaded) refreshDatasets(); }, [loaded, refreshDatasets]);
   const loadAll = useCallback(async () => {
@@ -95,8 +110,53 @@ export function AnalysisDashboard({ onOpenSheet, initialDashboardId }: Props) {
 
   const select = (d: DashboardSpec) => {
     if (dirty && !window.confirm('Discard unsaved changes to this dashboard?')) return;
-    setCurrent(d); setDirty(false); setEditing(false);
+    setCurrent(d); setDirty(false); setEditing(false); setCross([]);
   };
+
+  // cross-filters: a widget's picks replace its earlier ones; picking the same again clears them
+  const pickOn = (widgetId: string, picks: { field: string; value: unknown }[]) => setCross(cs => {
+    const mine = cs.filter(c => c.from === widgetId), rest = cs.filter(c => c.from !== widgetId);
+    const same = mine.length === picks.length && picks.every(p => mine.some(m => m.field === p.field && shown(m.value) === shown(p.value)));
+    return same ? rest : [...rest.filter(c => !picks.some(p => p.field === c.field)), ...picks.map(p => ({ ...p, from: widgetId }))];
+  });
+  const filtersFor = (widgetId: string) => [...(current?.filters ?? []), ...cross.filter(c => c.from !== widgetId).map(asFilter)];
+  const pickedOn = (widgetId: string) => {
+    const mine = cross.filter(c => c.from === widgetId);
+    return mine.length ? Object.fromEntries(mine.map(c => [c.field, c.value])) : null;
+  };
+
+  // drag a widget's grip to move it, its corner to resize; the others make room as it goes
+  const startDrag = (w: DashboardWidget, mode: 'move' | 'resize', e: React.PointerEvent) => {
+    const grid = gridRef.current;
+    if (!grid || !current || e.button !== 0) return;
+    e.preventDefault();
+    const colW = (grid.clientWidth - 11 * GAP) / 12 + GAP, rowH = ROW_PX + GAP;
+    const sx = e.clientX, sy = e.clientY, widgets = current.widgets;
+    let now = { x: w.x, y: w.y, w: w.w, h: w.h };
+    const onMove = (ev: PointerEvent) => {
+      const dc = Math.round((ev.clientX - sx) / colW), dr = Math.round((ev.clientY - sy) / rowH);
+      now = mode === 'move'
+        ? { ...now, x: clamp(w.x + dc, 0, 12 - w.w), y: Math.max(0, w.y + dr) }
+        : { ...now, w: clamp(w.w + dc, 2, 12 - w.x), h: clamp(w.h + dr, 2, 12) };
+      setDrag({ id: w.id, ...now });
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setDrag(null);
+      if (now.x !== w.x || now.y !== w.y || now.w !== w.w || now.h !== w.h) {
+        setWidgets([{ ...w, ...now }, ...widgets.filter(x => x.id !== w.id)]);
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+  const laidOut = useMemo(() => {
+    if (!current) return [];
+    if (!drag) return current.widgets;
+    const w = current.widgets.find(x => x.id === drag.id);
+    return w ? compact([{ ...w, ...drag }, ...current.widgets.filter(x => x.id !== drag.id)]) : current.widgets;
+  }, [current, drag]);
 
   const moveWidget = (id: string, dir: 'up' | 'down') => {
     if (!current) return;
@@ -165,6 +225,8 @@ export function AnalysisDashboard({ onOpenSheet, initialDashboardId }: Props) {
               <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
                 <button style={btn()} onClick={() => setRefreshKey(k => k + 1)} title="Re-run every widget"><RefreshCw size={13} /> Refresh</button>
                 <button style={btn()} onClick={() => setAdding(true)}><Plus size={13} /> Add widget</button>
+                <button style={btn()} onClick={() => setReporting(true)} disabled={!current.widgets.length}
+                  title="A report of this board as shown: each widget's chart and table, with the filters in force"><FileText size={13} /> Report</button>
                 <button style={{ ...btn(), ...(editing ? { background: 'var(--surface-3)' } : {}) }} aria-pressed={editing} onClick={() => setEditing(e => !e)}><Pencil size={13} /> {editing ? 'Done editing' : 'Edit layout'}</button>
                 <button style={btn('primary', !dirty)} disabled={!dirty} onClick={save}><Save size={13} /> Save</button>
                 <button style={{ ...btn(), width: 28, padding: 0 }} onClick={() => window.print()} title="Print or save as PDF" aria-label="Print or save as PDF"><Printer size={13} /></button>
@@ -180,9 +242,24 @@ export function AnalysisDashboard({ onOpenSheet, initialDashboardId }: Props) {
                     style={{ display: 'inline-flex', border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', padding: 2 }}><X size={11} /></button>
                 </span>
               ))}
+              {cross.map(c => {
+                const from = current.widgets.find(w => w.id === c.from);
+                return (
+                  <span key={`${c.from}:${c.field}`} title={`Picked on “${from?.title || sheetById[from?.sheet_id ?? '']?.name || 'a chart'}”; filters the other widgets`}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 4px 0 6px', lineHeight: '22px', borderRadius: 'var(--radius-tag)', fontSize: 12, background: 'var(--accent-soft)', border: '1px solid color-mix(in srgb, var(--accent) 35%, transparent)', color: 'var(--text)' }}>
+                    <MousePointerClick size={11} color="var(--accent)" /> {c.field} = {shown(c.value)}
+                    <button aria-label={`Remove the pick on ${c.field}`} onClick={() => setCross(cs => cs.filter(x => x !== c))}
+                      style={{ display: 'inline-flex', border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', padding: 2 }}><X size={11} /></button>
+                  </span>
+                );
+              })}
+              {cross.length > 1 && <button style={{ ...btn('ghost'), height: 24, padding: '0 8px', fontSize: 12 }} onClick={() => setCross([])}>Clear picks</button>}
               <span style={{ position: 'relative' }}>
                 <button style={{ ...btn('ghost', !fieldsForFilters.length), height: 24, padding: '0 8px', fontSize: 12 }} disabled={!fieldsForFilters.length} onClick={() => setFieldMenu(o => !o)}
                   title={fieldsForFilters.length ? 'Filter every widget that has this field' : 'Add sheet widgets first'}>+ Add filter</button>
+                {!cross.length && !editing && current.widgets.some(w => w.kind === 'sheet') && (
+                  <span style={{ fontSize: 12, color: MUTED, marginLeft: 8 }}>Click a bar, slice or row to filter the other widgets</span>
+                )}
                 {fieldMenu && (
                   <div role="menu" onMouseLeave={() => setFieldMenu(false)} style={{ position: 'absolute', top: '110%', left: 0, zIndex: 30, background: 'var(--surface)', border: '1px solid var(--line-strong)', boxShadow: 'var(--shadow-float)', borderRadius: 'var(--radius-panel)', padding: 4, maxHeight: 280, overflowY: 'auto', minWidth: 200 }}>
                     {fieldsForFilters.map(f => (
@@ -200,10 +277,11 @@ export function AnalysisDashboard({ onOpenSheet, initialDashboardId }: Props) {
                   This dashboard is empty. <b style={{ color: 'var(--text)' }}>Add widget</b> to place saved sheets or notes, or pin a chart from Authoring.
                 </div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gridAutoRows: `${ROW_PX}px`, gap: 12 }}>
-                  {current.widgets.map(w => (
-                    <WidgetCard key={w.id} widget={w} sheet={w.sheet_id ? sheetById[w.sheet_id] : undefined} filters={current.filters} refreshKey={refreshKey}
+                <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gridAutoRows: `${ROW_PX}px`, gap: GAP, userSelect: drag ? 'none' : undefined }}>
+                  {laidOut.map(w => (
+                    <WidgetCard key={w.id} widget={w} sheet={w.sheet_id ? sheetById[w.sheet_id] : undefined} filters={filtersFor(w.id)} refreshKey={refreshKey}
                       editing={editing} onOpenSheet={onOpenSheet}
+                      onPick={picks => pickOn(w.id, picks)} picked={pickedOn(w.id)} onDragStart={(e, mode) => startDrag(w, mode, e)}
                       onChange={nw => setWidgets(current.widgets.map(x => (x.id === w.id ? nw : x)))}
                       onRemove={() => setWidgets(current.widgets.filter(x => x.id !== w.id))}
                       onMove={dir => moveWidget(w.id, dir)} />
@@ -215,6 +293,9 @@ export function AnalysisDashboard({ onOpenSheet, initialDashboardId }: Props) {
         )}
       </div>
 
+      {reporting && current && (
+        <ReportDialog from={{ kind: 'dashboard', dashboard: current, filters: [...current.filters, ...cross.map(asFilter)] }} onClose={() => setReporting(false)} />
+      )}
       {adding && current && <AddWidgetDialog sheets={sheets} datasets={datasets} onClose={() => setAdding(false)} onAdd={addWidgets} />}
       {filterPick && current && (
         <FilterEditor datasetId={filterPick.datasetId} field={filterPick.field} kind={filterPick.kind} calculated={[]} onClose={() => setFilterPick(null)}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Download, ExternalLink, Loader2, Maximize2, Minimize2, RefreshCw, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Download, ExternalLink, GripVertical, Loader2, Maximize2, Minimize2, RefreshCw, X } from 'lucide-react';
 import type { DashboardWidget, QueryFilter, SheetResult, SheetSpec } from '../../../../../packages/types/src/dataset';
 import { sheets as sheetsApi } from '../../lib/api';
 import { ChartView } from '../viz/ChartView';
@@ -14,11 +14,17 @@ interface Props {
   onRemove: () => void;
   onMove: (dir: 'up' | 'down') => void;
   onOpenSheet?: (sheetId: string) => void;
+  /** a click on a bar, slice, point or row: the sheet's plain fields (no aggregate, date part or bins) and their values */
+  onPick?: (picks: { field: string; value: unknown }[]) => void;
+  /** what was picked on this widget, shown by dimming the rest */
+  picked?: Record<string, unknown> | null;
+  /** editing: drag the grip to move, the corner to resize */
+  onDragStart?: (e: React.PointerEvent, mode: 'move' | 'resize') => void;
 }
 
 const iconBtn: React.CSSProperties = { display: 'inline-flex', padding: 4, borderRadius: 'var(--radius-control)', border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer' };
 
-export function WidgetCard({ widget, sheet, filters, refreshKey, editing, onChange, onRemove, onMove, onOpenSheet }: Props) {
+export function WidgetCard({ widget, sheet, filters, refreshKey, editing, onChange, onRemove, onMove, onOpenSheet, onPick, picked, onDragStart }: Props) {
   const [result, setResult] = useState<SheetResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -49,10 +55,21 @@ export function WidgetCard({ widget, sheet, filters, refreshKey, editing, onChan
   };
 
   const title = widget.title || sheet?.name || (widget.kind === 'text' ? 'Note' : 'Sheet');
+  // fields a click can filter by: the result column is the field itself
+  const plain = sheet ? [...sheet.columns, ...sheet.rows, sheet.color, sheet.label, ...(sheet.detail ?? [])]
+    .filter((f): f is NonNullable<typeof f> => !!f && !f.agg && !f.date_part && !f.bin).map(f => f.field) : [];
+  const pick = onPick && !editing && plain.length ? (row: Record<string, unknown>) => {
+    const picks = plain.filter(f => f in row).map(f => ({ field: f, value: row[f] }));
+    if (picks.length) onPick(picks);
+  } : undefined;
   return (
-    <div className="dash-widget" style={{ gridColumn: `${widget.x + 1} / span ${widget.w}`, gridRow: `${widget.y + 1} / span ${widget.h}`, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0,
+    <div className="dash-widget" style={{ gridColumn: `${widget.x + 1} / span ${widget.w}`, gridRow: `${widget.y + 1} / span ${widget.h}`, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, position: 'relative',
       background: 'var(--surface)', border: `1px solid ${editing ? 'color-mix(in srgb, var(--accent) 40%, transparent)' : 'var(--line)'}`, borderRadius: 'var(--radius-panel)', overflow: 'hidden' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 8px 4px 12px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: `6px 8px 4px ${editing && onDragStart ? 4 : 12}px` }}>
+        {editing && onDragStart && (
+          <span className="no-print" onPointerDown={e => onDragStart(e, 'move')} title="Drag to move" aria-hidden
+            style={{ display: 'inline-flex', cursor: 'grab', color: 'var(--text-3)', touchAction: 'none', padding: 2 }}><GripVertical size={13} /></span>
+        )}
         {editing ? (
           <input name="widgetcard-field" value={widget.title ?? ''} placeholder={title} onChange={e => onChange({ ...widget, title: e.target.value })}
             style={{ flex: 1, minWidth: 0, background: 'var(--surface-2)', border: '1px solid var(--line-strong)', borderRadius: 'var(--radius-control)', color: 'var(--text)', fontSize: 12, padding: '3px 6px' }} />
@@ -90,13 +107,18 @@ export function WidgetCard({ widget, sheet, filters, refreshKey, editing, onChan
           <div style={{ fontSize: 12, color: 'var(--danger)', padding: 8 }}>{error}</div>
         ) : result ? (
           <>
-            <ChartView sheet={result} palette={sheet?.palette} compact />
+            <ChartView sheet={result} palette={sheet?.palette} compact onPick={pick} picked={picked} />
             {result.notes.length > 0 && (
               <div style={{ fontSize: 11.5, color: 'var(--warning)', padding: '4px 8px 0' }}>{result.notes.join('; ')}</div>
             )}
           </>
         ) : null}
       </div>
+      {editing && onDragStart && (
+        <span className="no-print" onPointerDown={e => onDragStart(e, 'resize')} title="Drag to resize" aria-hidden
+          style={{ position: 'absolute', right: 0, bottom: 0, width: 14, height: 14, cursor: 'nwse-resize', touchAction: 'none',
+            borderRight: '2px solid var(--accent)', borderBottom: '2px solid var(--accent)', borderBottomRightRadius: 'var(--radius-panel)' }} />
+      )}
     </div>
   );
 }

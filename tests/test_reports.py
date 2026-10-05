@@ -188,3 +188,44 @@ def test_api(ws, monkeypatch):
     assert results.count("### ") == 1 and "mean_price" not in results
     assert c.post("/api/reports", json={"ask_session": "nope"}, headers=H).status_code == 404
     assert io.BytesIO(dl.content).read(2) == b"PK"
+
+
+def test_dashboard_report(ws, monkeypatch):
+    """§21.2: each widget in reading order, its chart from its own rows and a table, the filters in force."""
+    from services.common.are_types import DashboardSpec, DashboardWidget, Filter, ShelfField, SheetSpec
+    from services.data import workbook_api
+    from services.data.sheets import WorkbookStore
+    wb = WorkbookStore(ws.tmp / "wb.db")
+    monkeypatch.setattr(workbook_api, "_store", wb)
+    bar = wb.save_sheet(SheetSpec(name="Units by region", dataset_id=ws.info.id, mark="bar", filters=[], calculated=[],
+                                  columns=[ShelfField(field="region")], rows=[ShelfField(field="qty", agg="sum")]))
+    table = wb.save_sheet(SheetSpec(name="By product", dataset_id=ws.info.id, mark="table", filters=[], calculated=[],
+                                    columns=[ShelfField(field="product")], rows=[ShelfField(field="price", agg="avg")]))
+    dash = DashboardSpec(id="d1", name="Sales board", filters=[], widgets=[
+        DashboardWidget(id="t", kind="sheet", sheet_id=table.id, x=0, y=5, w=12, h=4),
+        DashboardWidget(id="b", kind="sheet", sheet_id=bar.id, x=0, y=0, w=6, h=5),
+        DashboardWidget(id="n", kind="text", text="# Notes\n- check the **South**", x=6, y=0, w=6, h=2),
+        DashboardWidget(id="gone", kind="sheet", sheet_id="000000000000", title="Old chart", x=0, y=9, w=6, h=4),
+    ])
+    rep = ws.store.create_dashboard(dash, [Filter(field="region", op="in", value=["North"]), Filter(field="nope", op="eq", value=1)])
+    text = rep["markdown"]
+    assert rep["source"] == "dashboard" and rep["title"] == "Sales board" and rep["charts"] == 1
+    assert "- region is North" in text and "- nope = 1" in text
+    widgets = text.split("## Widgets")[1]
+    # reading order: top row left to right, then down; the note's heading sits below the report's own
+    assert widgets.index("### Units by region") < widgets.index("#### Notes") < widgets.index("### By product") < widgets.index("### Old chart")
+    assert "filtered by region is North." in widgets and "filtered by nope" not in widgets
+    assert "![Units by region](charts/chart-1.png)" in widgets and (ws.store._dir(rep["id"]) / "charts" / "chart-1.png").is_file()
+    units = widgets.split("### Units by region")[1].split("####")[0]
+    assert "| North |" in units and "South" not in units          # the chart's table, filtered
+    assert rep["warnings"] == ["“Old chart”: its sheet no longer exists."]
+    with pytest.raises(pipeline_report.ReportError):
+        ws.store.create_dashboard(DashboardSpec(name="Empty", widgets=[], filters=[]), [])
+
+    monkeypatch.setattr(pipeline_report, "_store", ws.store)
+    app = FastAPI()
+    app.include_router(reports_api.router)
+    c = TestClient(app)
+    got = c.post("/api/reports", json={"dashboard": dash.model_dump(), "filters": [], "title": "Board"}, headers=H).json()
+    assert got["title"] == "Board" and got["dashboard_id"] == "d1" and "- None: every widget shows all its rows." in got["markdown"]
+    assert c.get(f"/api/reports/{got['id']}/view").status_code == 200

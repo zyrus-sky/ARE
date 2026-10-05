@@ -380,11 +380,31 @@ class ReportStore:
         except Exception:
             shutil.rmtree(folder, ignore_errors=True)
             raise
+        return self._write(folder, text, {
+            "id": rid, "title": title.strip() or "Report", "template": tmpl.id, "template_label": tmpl.label,
+            "source": source, "pipeline_id": pipeline_id, "run_id": ctx["run_id"], "ran_now": ctx["ran_now"],
+            "charts": ctx["charts"], "citations": len(ctx["citations"]), "warnings": ctx["warnings"],
+            "unfilled": [s for s in tmpl.sections if s not in ctx]})
+
+    def create_dashboard(self, dash, filters: list, *, title: str = "") -> dict[str, Any]:
+        """A report of a dashboard's widgets with the given filters in force (services/reports/dashboard_report.py)."""
+        from services.reports import dashboard_report
+        rid = uuid.uuid4().hex[:12]
+        folder = self._dir(rid)
+        title = title.strip() or dash.name
+        try:
+            text, info = dashboard_report.build(dash, filters, folder, title=title)
+        except Exception:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        return self._write(folder, text, {
+            "id": rid, "title": title, "template": "builtin:dashboard", "template_label": "Dashboard report",
+            "source": "dashboard", "pipeline_id": None, "dashboard_id": dash.id, "run_id": "", "ran_now": False,
+            "charts": info["charts"], "citations": info["citations"], "warnings": info["warnings"], "unfilled": []})
+
+    def _write(self, folder: Path, text: str, meta: dict[str, Any]) -> dict[str, Any]:
         (folder / "report.md").write_text(text, encoding="utf-8")
-        meta = {"id": rid, "title": title.strip() or "Report", "template": tmpl.id, "template_label": tmpl.label,
-                "source": source, "pipeline_id": pipeline_id, "run_id": ctx["run_id"], "ran_now": ctx["ran_now"],
-                "charts": ctx["charts"], "citations": len(ctx["citations"]), "warnings": ctx["warnings"],
-                "unfilled": [s for s in tmpl.sections if s not in ctx], "created": time.time()}
+        meta = {**meta, "created": time.time()}
         (folder / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
         return {**meta, "markdown": text}
 

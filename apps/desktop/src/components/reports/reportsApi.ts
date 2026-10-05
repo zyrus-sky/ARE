@@ -1,16 +1,18 @@
-/** Reports (/api/reports, services/reports/pipeline_report.py): built from a pipeline's run or an Ask answer. */
+/** Reports (/api/reports, services/reports/): built from a pipeline's run, an Ask answer or a dashboard as shown. */
+import type { DashboardSpec, QueryFilter } from '../../../../../packages/types/src/dataset';
 import { API_BASE, api } from '../../lib/api';
 import type { EngineGraph } from '../flow/flowApi';
 
 export interface ReportTemplate { id: string; label: string; source: string; sections: string[] }
 export interface Report {
-  id: string; title: string; template: string; template_label: string; source: 'canvas' | 'ask'; pipeline_id: string | null;
+  id: string; title: string; template: string; template_label: string; source: 'canvas' | 'ask' | 'dashboard'; pipeline_id: string | null;
   run_id: string; ran_now: boolean; charts: number; citations: number; warnings: string[]; unfilled: string[]; created: number;
   markdown?: string;
 }
 export type ReportFrom =
   | { kind: 'canvas'; graph: EngineGraph; runId?: string; pipelineId?: string; pipelineName: string }
-  | { kind: 'ask'; sessionId: string; title: string };
+  | { kind: 'ask'; sessionId: string; title: string }
+  | { kind: 'dashboard'; dashboard: DashboardSpec; filters: QueryFilter[] };
 export type ReportFormat = 'docx' | 'html' | 'md';
 
 export const reportsApi = {
@@ -19,7 +21,9 @@ export const reportsApi = {
     method: 'POST',
     body: JSON.stringify(from.kind === 'ask'
       ? { ask_session: from.sessionId, title, template }
-      : { graph: from.graph, run_id: from.runId, pipeline_id: from.pipelineId, pipeline_name: from.pipelineName, title, template }),
+      : from.kind === 'dashboard'
+        ? { dashboard: from.dashboard, filters: from.filters, title }
+        : { graph: from.graph, run_id: from.runId, pipeline_id: from.pipelineId, pipeline_name: from.pipelineName, title, template }),
   }),
   viewUrl: (id: string) => `${API_BASE}/api/reports/${id}/view`,
   /** The report as a standalone HTML page (charts embedded, its own content policy), for showing in the app. */

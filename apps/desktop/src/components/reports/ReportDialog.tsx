@@ -10,7 +10,8 @@ import { Dialog } from '../ui/Dialog';
 import { reportsApi, type Report, type ReportFrom, type ReportTemplate } from './reportsApi';
 
 export function ReportDialog({ from, onClose }: { from: ReportFrom; onClose: () => void }) {
-  const [title, setTitle] = useState(from.kind === 'ask' ? from.title : from.pipelineName === 'Untitled pipeline' ? '' : from.pipelineName);
+  const [title, setTitle] = useState(from.kind === 'ask' ? from.title : from.kind === 'dashboard' ? from.dashboard.name
+    : from.pipelineName === 'Untitled pipeline' ? '' : from.pipelineName);
   const [templates, setTemplates] = useState<ReportTemplate[] | null>(null);
   const [template, setTemplate] = useState('builtin:full');
   const [report, setReport] = useState<Report | null>(null);
@@ -18,9 +19,12 @@ export function ReportDialog({ from, onClose }: { from: ReportFrom; onClose: () 
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState<string | null>(null);
 
+  // a dashboard report has its own layout; pipelines and Ask answers pick a template
   useEffect(() => {
+    if (from.kind === 'dashboard') return;
     reportsApi.templates().then(setTemplates).catch(e => { setTemplates([]); setError((e as Error).message); });
-  }, []);
+  }, [from.kind]);
+  const ready = from.kind === 'dashboard' || templates != null;
 
   const make = async () => {
     setBusy(true); setError(null);
@@ -33,6 +37,8 @@ export function ReportDialog({ from, onClose }: { from: ReportFrom; onClose: () 
 
   const runNote = from.kind === 'ask'
     ? 'From the question’s pipeline and its run: the answer and caveats become the summary, labelled as written by the agent.'
+    : from.kind === 'dashboard'
+      ? `Each widget's chart and its first rows, run now with ${from.filters.length ? `the ${from.filters.length} filter${from.filters.length === 1 ? '' : 's'} in force` : 'no filters'}.`
     : from.runId
       ? 'From the pipeline and its last run on the canvas.'
       : 'The pipeline has not been run yet, so it will be run first (cached results are reused).';
@@ -43,7 +49,7 @@ export function ReportDialog({ from, onClose }: { from: ReportFrom; onClose: () 
     );
     return (
       <Dialog title={report.title} width="min(1040px, 96vw)" height="88vh" flush onClose={onClose}
-        context={`${report.template_label} · ${report.citations} source${report.citations === 1 ? '' : 's'} · ${report.charts} chart${report.charts === 1 ? '' : 's'}${report.ran_now ? ' · pipeline run for this report' : ''}`}
+        context={`${report.template_label} · ${report.citations} ${report.source === 'dashboard' ? 'dataset' : 'source'}${report.citations === 1 ? '' : 's'} · ${report.charts} chart${report.charts === 1 ? '' : 's'}${report.ran_now ? ' · pipeline run for this report' : ''}`}
         footer={<>
           <button style={{ ...btn('ghost'), marginRight: 'auto' }} onClick={() => setReport(null)}><ArrowLeft size={13} /> Another report</button>
           <a href={reportsApi.viewUrl(report.id)} target="_blank" rel="noreferrer" style={{ ...btn('ghost'), textDecoration: 'none' }}
@@ -74,7 +80,7 @@ export function ReportDialog({ from, onClose }: { from: ReportFrom; onClose: () 
     <Dialog title="Make a report" context={runNote} width={520} onClose={onClose} busy={busy}
       footer={<>
         <button style={btn('ghost', busy)} disabled={busy} onClick={onClose}>Cancel</button>
-        <button style={btn('primary', busy || !templates)} disabled={busy || !templates} onClick={make}>
+        <button style={btn('primary', busy || !ready)} disabled={busy || !ready} onClick={make}>
           {busy ? <Loader2 size={13} className="spin" /> : <FileText size={13} />} {busy ? 'Making…' : 'Make report'}
         </button>
       </>}>
@@ -84,7 +90,7 @@ export function ReportDialog({ from, onClose }: { from: ReportFrom; onClose: () 
           <input id="report-title" style={input} value={title} onChange={e => setTitle(e.target.value)} maxLength={200}
             placeholder={from.kind === 'ask' ? from.title : 'Report'} autoFocus />
         </div>
-        <div>
+        {from.kind !== 'dashboard' && <div>
           <div style={label}>Template</div>
           {!templates && <div style={{ fontSize: 12.5, color: 'var(--text-3)' }}><Loader2 size={12} className="spin" /> Loading templates…</div>}
           {templates && (
@@ -102,7 +108,7 @@ export function ReportDialog({ from, onClose }: { from: ReportFrom; onClose: () 
               ))}
             </div>
           )}
-        </div>
+        </div>}
         {error && <div style={errorBox}>{error}</div>}
       </div>
     </Dialog>

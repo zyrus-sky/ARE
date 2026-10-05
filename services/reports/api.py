@@ -1,4 +1,5 @@
-"""Reports API (implementation_plan.md §20): a report from a Canvas pipeline or an Ask answer, its exports."""
+"""Reports API (implementation_plan.md §20, §21.2): a report from a Canvas pipeline, an Ask answer or a dashboard, its
+exports."""
 
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
+from services.common.are_types import DashboardSpec, Filter
 from services.data.api import require_client
 from services.reports import pipeline_report
 from services.reports.export import CSP
@@ -24,6 +26,8 @@ class CreateReport(BaseModel):
     pipeline_id: str | None = None
     pipeline_name: str = ""
     ask_session: str | None = None            # or an Ask answer: its pipeline, run, answer and caveats
+    dashboard: DashboardSpec | None = None    # or a dashboard as shown (saved or not) …
+    filters: list[Filter] = []                # … with the filters in force (the board's and its cross-filters)
 
 
 @router.get("/templates")
@@ -39,6 +43,11 @@ def recent(limit: int = 30) -> list[dict]:
 @router.post("", dependencies=[Depends(require_client)])
 def create(req: CreateReport) -> dict:
     kw: dict[str, Any] = {}
+    if req.dashboard:
+        try:
+            return pipeline_report.get_store().create_dashboard(req.dashboard, req.filters, title=req.title)
+        except pipeline_report.ReportError as e:
+            raise HTTPException(400, str(e)) from e
     if req.ask_session:
         from services.flow.agent import get_store as ask_store
         s = ask_store().get(req.ask_session)
