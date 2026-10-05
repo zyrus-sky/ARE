@@ -89,7 +89,12 @@ export function WidgetCard({ widget, sheet, filters, refreshKey, editing, onChan
         ) : error ? (
           <div style={{ fontSize: 12, color: 'var(--danger)', padding: 8 }}>{error}</div>
         ) : result ? (
-          <ChartView sheet={result} palette={sheet?.palette} compact />
+          <>
+            <ChartView sheet={result} palette={sheet?.palette} compact />
+            {result.notes.length > 0 && (
+              <div style={{ fontSize: 11.5, color: 'var(--warning)', padding: '4px 8px 0' }}>{result.notes.join('; ')}</div>
+            )}
+          </>
         ) : null}
       </div>
     </div>

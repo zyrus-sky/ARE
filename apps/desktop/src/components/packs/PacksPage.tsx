@@ -211,7 +211,7 @@ export function PacksPage({ onUseTemplate }: Props) {
                               <b style={{ color: 'var(--text-2)', fontWeight: 600 }}>{m.name}</b> · {m.license} · {m.source}{m.notes ? ` — ${m.notes}` : ''}
                             </div>
                           ))}
-                          {rt.error && !job && <BuildError text={rt.error} />}
+                          {rt.error && rt.status === 'failed' && !job && <BuildError text={rt.error} previous={built} />}
                           {job && <div className="mono" style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 6 }}>{job.log.slice(-1)[0]?.text}</div>}
                         </div>
                       );
@@ -284,14 +284,15 @@ export function PacksPage({ onUseTemplate }: Props) {
 }
 
 /** A failed build: its first line, with the full log (often pages of image-layer output) behind a toggle. */
-function BuildError({ text }: { text: string }) {
+function BuildError({ text, previous }: { text: string; previous: boolean }) {
   const [open, setOpen] = useState(false);
   const first = text.split('\n')[0].slice(0, 240);
+  const lead = previous ? 'The last rebuild failed; the previous build is still used.' : 'The build failed:';
   const more = text.length > first.length;
   return (
     <div style={{ ...errorBox, marginTop: 6 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
-        <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>Last build failed: {first}{more && !open ? '…' : ''}</span>
+        <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{lead} {first}{more && !open ? '…' : ''}</span>
         {more && <button onClick={() => setOpen(o => !o)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--danger)', textDecoration: 'underline', cursor: 'pointer', font: 'inherit', whiteSpace: 'nowrap' }}>{open ? 'Hide log' : 'Show log'}</button>}
       </div>
       {open && <pre style={{ margin: '6px 0 0', maxHeight: 240, overflow: 'auto', fontSize: 11.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: 'var(--text-2)' }}>{text}</pre>}

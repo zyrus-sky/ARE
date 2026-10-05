@@ -135,7 +135,8 @@ class PackJobs:
             self.registry.set_runtime_state(rt, status="failed", error="; ".join(res.notes[-2:])[:500])
             raise RuntimeError(f"build {res.status}: {'; '.join(res.notes[-2:])[:500]}")
         self.registry.set_runtime_state(rt, status="built", hash=rt.hash, image=res.image, content=content,
-                                        assets=record, lockfile=res.lockfile, built_at=now(), duration_s=res.duration_s)
+                                        assets=record, lockfile=res.lockfile, built_at=now(), duration_s=res.duration_s,
+                                        error=None)        # an earlier failure no longer applies
         self._note(job.id, f"Built {res.image} in {res.duration_s:.0f} s")
         # a freshly built runtime: check its tools straight away
         pack = self.registry.packs()[job.pack]

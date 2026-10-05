@@ -1,0 +1,47 @@
+Proposal (needs approval, AGENTS.md §2): show the real reason a container commit failed.
+
+Podman writes image-copy progress ("Getting image source signatures", "Copying blob ...") to stderr before any
+error. The builder kept only the first 300 characters of stderr, so a failed commit was reported as
+"docker commit failed: Getting image source signatures Copying blob ..." and the cause was lost (seen on the medical
+pack's biomedclip runtime). This keeps the lines that are not progress output, and the last 300 characters of them.
+No change to what is built, run or allowed.
+
+diff --git a/services/sandbox/container/builder.py b/services/sandbox/container/builder.py
+--- a/services/sandbox/container/builder.py
++++ b/services/sandbox/container/builder.py
+@@ -411,6 +411,17 @@ def _slug(s: str) -> str:
+     return re.sub(r"[^a-z0-9._-]+", "-", s.lower()).strip("-.")[:100] or "block"
+
+
++_PROGRESS = re.compile(r"^(Getting image source signatures|Copying (blob|config) |Writing manifest|Storing signatures|[0-9a-f]{64}$)")
++
++
++def _cause(err: str, limit: int = 300) -> str:
++    """The part of a failed command's stderr that explains it: podman prints image-copy progress first, so the
++    first 300 characters were only "Copying blob ..." lines and the real error was cut off."""
++    lines = [l for l in (err or "").strip().splitlines() if l.strip() and not _PROGRESS.match(l.strip())]
++    text = "\n".join(lines) or (err or "").strip()
++    return text[-limit:]
++
++
+ class ContainerBuilder:
+     def __init__(self, docker: DockerCLI | None = None, work_root: Path = WORK_ROOT, fetch_bytes=None,
+                  allowlist: tuple[str, ...] = policy.BUILD_ALLOWLIST, limits: policy.Limits = policy.BUILD_LIMITS):
+@@ -818,7 +829,7 @@ class ContainerBuilder:
+                                  "--change", f"LABEL are.block={_slug(req.block_id)} are.repo={req.repo_url} are.commit={req.commit}",
+                                  builder, image], timeout=COMMIT_TIMEOUT_S)
+                 if not c.ok:
+-                    result.notes.append(f"docker commit failed: {c.err.strip()[:300]}")
++                    result.notes.append(f"docker commit failed: {_cause(c.err)}")
+                     return result
+                 # An image whose core imports fail is not a usable block (e.g. the repo never declared torch)
+                 if smoke_modules and not self._smoke_test(image, smoke_modules, result):
+@@ -947,7 +958,7 @@ class ContainerBuilder:
+                                  "--change", f"LABEL are.block={_slug(req.block_id)} are.repo={req.repo_url} are.commit={req.commit} are.language=r",
+                                  builder, image], timeout=COMMIT_TIMEOUT_S)
+                 if not c.ok:
+-                    result.notes.append(f"docker commit failed: {c.err.strip()[:300]}")
++                    result.notes.append(f"docker commit failed: {_cause(c.err)}")
+                     return result
+                 if not self._smoke_test_r(image, packages, result):
+                     self.docker(["rmi", "-f", image], timeout=300)

@@ -105,11 +105,15 @@ def compile_sheet(sheet: SheetSpec, info: DatasetInfo, extra_filters: list[Filte
     raw_measures = [f for f in axis + extras if f.agg == "none"]
     dims = [f for f in axis + extras if not _is_measure(f)]
 
-    if not measures and raw_measures and not dims:
-        # Disaggregated: every row, e.g. a scatter of two measures
-        select = list(dict.fromkeys(f.field for f in raw_measures))
+    if not measures and raw_measures and axis and all(f.agg == "none" for f in axis):
+        # Disaggregated: every row, e.g. a scatter of two measures, or one line per colour category. Colour, size
+        # and label fields come along as plain columns (grouping by them would add a record count to plot).
+        select = list(dict.fromkeys(f.field for f in raw_measures + dims))
+        order = [sheet.sort] if sheet.sort else []
+        if not order and mark in ("line", "area") and sheet.columns:
+            order = [OrderBy(field=sheet.columns[0].field)]          # lines are drawn in x order
         q = QuerySpec(dataset_id=info.id, select=select, calculated=sheet.calculated, filters=filters,
-                      limit=sheet.limit, order_by=[sheet.sort] if sheet.sort else [], count_total=True)
+                      limit=sheet.limit, order_by=order, count_total=True)
         enc = Encoding(x=[f.field for f in sheet.columns], y=[f.field for f in sheet.rows],
                        color=sheet.color.field if sheet.color else None, size=sheet.size.field if sheet.size else None,
                        label=sheet.label.field if sheet.label else None)
@@ -170,6 +174,9 @@ def run_sheet(sheet: SheetSpec, info: DatasetInfo, parquet: Path, extra_filters:
     result = query.run_query(q, info, parquet)
     if result.truncated:
         notes.append(f"showing {len(result.rows):,} of {result.total:,} rows" if result.total else "result truncated")
+    coarse = next((f for f in sheet.columns if f.date_part in ("week", "month", "quarter", "year")), None)
+    if coarse and len(result.rows) == 1 and mark in ("line", "area", "bar"):
+        notes.append(f"every row falls in one {coarse.date_part}; group '{coarse.field}' by day to see a trend")
     return SheetResult(mark=mark, encoding=enc, result=result, notes=notes)
 
 

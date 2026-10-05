@@ -127,3 +127,24 @@ def test_suggestion_picks_grouping_and_aggregation_from_the_data(tmp_path):
     s = suggest_sheet(info)
     assert s.columns[0].date_part == "day" and s.rows[0].agg == "avg"
     assert len(run_sheet(s, info, cat.parquet_path(info.id)).result.rows) == 28
+
+
+def test_raw_values_with_a_colour_plot_every_row_without_a_record_count(sales):
+    # the Canvas chart node with "aggregate: none": one line per colour category, no count series
+    cat, info = sales
+    r = _run(cat, info, mark="line", columns=[ShelfField(field="day", agg="none")],
+             rows=[ShelfField(field="qty", agg="none")], color=ShelfField(field="country"))
+    assert r.encoding.y == ["qty"] and r.encoding.color == "country"
+    assert RECORDS not in [c.name for c in r.result.columns] and len(r.result.rows) == 4
+    days = [row["day"] for row in r.result.rows]
+    assert days == sorted(days)                                   # lines are drawn in x order
+
+
+def test_a_coarse_date_grouping_that_collapses_to_one_point_says_so(sales):
+    cat, info = sales
+    r = _run(cat, info, mark="line", columns=[ShelfField(field="day", date_part="year")],
+             rows=[ShelfField(field="qty", agg="sum")])
+    assert len(r.result.rows) == 1 and any("group 'day' by day" in n for n in r.notes)
+    fine = _run(cat, info, mark="line", columns=[ShelfField(field="day", date_part="month")],
+                rows=[ShelfField(field="qty", agg="sum")])
+    assert len(fine.result.rows) == 3 and not any("by day" in n for n in fine.notes)
