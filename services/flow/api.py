@@ -305,3 +305,35 @@ async def upload_files(files: list[UploadFile] = File(...), paths: list[str] = F
         shutil.rmtree(folder, ignore_errors=True)
         raise
     return {"folder": str(folder.resolve()), "files": len(files), "bytes": total}
+
+
+# ─── pipeline outputs for the Globe ───────────────────────────────────────────
+
+_LAT = {"lat", "latitude"}
+_LON = {"lon", "lng", "long", "longitude"}
+
+
+@router.get("/api/flow/geo-outputs")
+def geo_outputs(limit: int = 30) -> list[dict]:
+    """Tables from recent runs that have latitude and longitude columns, newest first (one entry per output), so the
+    Globe can show a pipeline's result as a layer. Runs are kept in memory, so this lists this session's runs."""
+    seen: set[tuple[str, str]] = set()
+    out: list[dict] = []
+    for run in engine.recent_runs():
+        labels = {n["id"]: (n.get("data") or {}).get("label") or n.get("type") for n in run.graph.get("nodes") or []}
+        for nid, st in run.states.items():
+            if st.status not in ("done", "cached") or not st.key:
+                continue
+            for port, summ in (st.outputs or {}).items():
+                if summ.get("kind") != "table" or (st.key, port) in seen:
+                    continue
+                cols = [c.get("name", "") for c in summ.get("columns") or []]
+                lat = next((c for c in cols if c.lower() in _LAT), None)
+                lon = next((c for c in cols if c.lower() in _LON), None)
+                if not (lat and lon):
+                    continue
+                seen.add((st.key, port))
+                out.append({"key": st.key, "port": port, "label": str(labels.get(nid, nid)), "run_id": run.id,
+                            "source": run.source, "finished": run.finished, "rows": summ.get("rows"),
+                            "columns": summ.get("columns") or [], "lat": lat, "lon": lon})
+    return out[: max(1, min(limit, 100))]

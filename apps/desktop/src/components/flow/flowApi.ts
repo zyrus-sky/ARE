@@ -6,6 +6,12 @@ export type PortType = 'table' | 'model' | 'text' | 'json' | 'chart' | 'report' 
 export type ParamType = 'string' | 'text' | 'number' | 'integer' | 'boolean' | 'select' | 'column' | 'columns' | 'dataset'
   | 'expression' | 'code' | 'json' | 'conditions' | 'aggregations' | 'mapping';
 
+/** A pipeline output table that has coordinates (GET /api/flow/geo-outputs). */
+export interface GeoOutput {
+  key: string; port: string; label: string; run_id: string; source: string; finished: number | null;
+  rows: number | null; columns: { name: string; type: string; role?: string }[]; lat: string; lon: string;
+}
+
 /** data_type: for files ports, what the files hold (Image2D, Volume, Audio, …: packages/types/src/data.ts). */
 export interface PortSpec { id: string; label: string; type: PortType; optional: boolean; data_type?: string | null }
 export interface ParamSpec {
@@ -56,6 +62,8 @@ export const flowApi = {
   output: (key: string, port: string, limit = 100, offset = 0) =>
     api<{ kind: 'table'; table: QueryResult } | { kind: Exclude<PortType, 'table'>; value: unknown }>(
       `/api/flow/outputs/${key}?port=${encodeURIComponent(port)}&limit=${limit}&offset=${offset}`),
+  /** recent table outputs with latitude/longitude columns, for Globe layers */
+  geoOutputs: () => api<GeoOutput[]>('/api/flow/geo-outputs'),
   saveOutput: (key: string, port: string, name: string) =>
     api<DatasetInfo>(`/api/flow/outputs/${key}/save-dataset`, { method: 'POST', body: JSON.stringify({ port, name }) }),
   schema: (graph: EngineGraph, nodeId: string) =>

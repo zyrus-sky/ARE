@@ -73,3 +73,24 @@ def test_the_file_folder_node_reads_the_upload(client):
     st = run.states["src"]
     assert st.status == "done", st.error
     assert st.outputs["out"]["value"]["count"] == 2
+
+
+def test_geo_outputs_list_tables_with_coordinates(client, tmp_path, monkeypatch):
+    import pandas as pd
+    from services.data import api as data_api
+    from services.data import ingest
+    from services.data.catalog import Catalog
+    cat = Catalog(tmp_path / "datasets")
+    monkeypatch.setattr(data_api, "_catalog", cat)
+    csv = tmp_path / "sites.csv"
+    pd.DataFrame({"site": ["a", "b"], "latitude": [10.0, 11.0], "longitude": [76.0, 77.0], "v": [1, 2]}).to_csv(csv, index=False)
+    [info] = ingest.import_file(cat, csv)
+    graph = {"nodes": [{"id": "src", "type": "dataset_source", "data": {"label": "Sites", "params": {"dataset": info.id}}},
+                       {"id": "lim", "type": "limit_rows", "data": {"label": "First 1", "params": {"n": 1}}}],
+             "edges": [{"source": "src", "target": "lim", "sourceHandle": None, "targetHandle": None}]}
+    run = engine.register(graph)
+    engine.execute(run)
+    got = client.get("/api/flow/geo-outputs").json()
+    labels = {g["label"]: g for g in got}
+    assert set(labels) == {"Sites", "First 1"}
+    assert labels["First 1"]["rows"] == 1 and labels["First 1"]["lat"] == "latitude" and labels["First 1"]["lon"] == "longitude"
