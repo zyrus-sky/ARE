@@ -1,14 +1,16 @@
-/** Command palette (Ctrl/⌘ K): jump to any page, recent item, dataset, pipeline or template, or send the text to Ask.
+/** Command palette (Ctrl/⌘ K): jump to any page, recent item, dataset, pipeline, template, pack tool or plugin
+ *  reference, or send the text to Ask.
  *  Keyboard-first: type to filter, ↑ ↓ to move, Enter to open, Esc to close (Nielsen heuristic 7, docs/DESIGN.md). */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, BookOpen, Box, CornerDownLeft, Database, GitBranch, Layers, LayoutTemplate, MessageSquare, type LucideIcon } from 'lucide-react';
+import { BarChart3, BookMarked, BookOpen, Box, CornerDownLeft, Database, GitBranch, Layers, LayoutTemplate, MessageSquare, Wrench, type LucideIcon } from 'lucide-react';
 import { useDatasetStore } from '../../stores/DatasetStore';
 import { flowApi } from '../flow/flowApi';
 import { homeApi, type RecentItem } from '../home/homeApi';
 import { NAV_GROUPS, type AppPage } from '../nav/navItems';
 import { packsApi, type TemplateSummary } from '../packs/packsApi';
+import { knowledgeApi, type Reference } from '../library/knowledgeApi';
 
-interface Entry { key: string; group: string; label: string; detail?: string; icon: LucideIcon; run: () => void }
+interface Entry { key: string; group: string; label: string; detail?: string; search?: string; icon: LucideIcon; run: () => void }
 
 interface Props {
   onClose: () => void;
@@ -20,6 +22,7 @@ interface Props {
 
 const KIND_ICON: Record<RecentItem['kind'], LucideIcon> = {
   dataset: Database, sheet: BarChart3, dashboard: Layers, pipeline: GitBranch, ask: MessageSquare, paper: BookOpen, build: Box,
+  reference: BookMarked, tool: Wrench,
 };
 
 const item = (kind: RecentItem['kind'], id: string, title: string): RecentItem =>
@@ -31,6 +34,8 @@ export function CommandPalette({ onClose, onNavigate, onOpenItem, onOpenTemplate
   const [recent, setRecent] = useState<RecentItem[]>([]);
   const [pipelines, setPipelines] = useState<{ id: string; name: string; nodes: number }[]>([]);
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
+  const [tools, setTools] = useState<{ key: string; name: string; description: string; pack: string; packName: string; tags: string[] }[]>([]);
+  const [refs, setRefs] = useState<Reference[]>([]);
   const { datasets, loaded, refresh } = useDatasetStore();
   const input = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -41,6 +46,9 @@ export function CommandPalette({ onClose, onNavigate, onOpenItem, onOpenTemplate
     homeApi.recent(12).then(setRecent).catch(() => undefined);
     flowApi.pipelines().then(setPipelines).catch(() => undefined);
     packsApi.templates().then(setTemplates).catch(() => undefined);
+    packsApi.list().then(ps => setTools(ps.flatMap(p => (p.tools ?? []).map(t =>
+      ({ key: t.key, name: t.name, description: t.description, pack: p.id, packName: p.name, tags: t.tags ?? [] }))))).catch(() => undefined);
+    knowledgeApi.list().then(setRefs).catch(() => undefined);
   }, []);
 
   const entries = useMemo<Entry[]>(() => {
@@ -51,16 +59,21 @@ export function CommandPalette({ onClose, onNavigate, onOpenItem, onOpenTemplate
       ...datasets.map(d => ({ key: `ds:${d.id}`, group: 'Datasets', label: d.name, detail: `${d.row_count.toLocaleString()} rows`, icon: Database, run: done(() => onOpenItem(item('dataset', d.id, d.name))) })),
       ...pipelines.map(p => ({ key: `pl:${p.id}`, group: 'Pipelines', label: p.name, detail: `${p.nodes} nodes`, icon: GitBranch, run: done(() => onOpenItem(item('pipeline', p.id, p.name))) })),
       ...templates.map(t => ({ key: `tpl:${t.id}`, group: 'Templates', label: t.name, detail: t.pack_name, icon: LayoutTemplate, run: done(() => onOpenTemplate(t.id)) })),
+      // tools and references are found by their descriptions and tags too, which are not shown
+      ...tools.map(t => ({ key: `tool:${t.key}`, group: 'Pack tools', label: t.name, detail: t.packName, search: `${t.description} ${t.tags.join(' ')}`,
+        icon: Wrench, run: done(() => onOpenItem({ ...item('tool', t.key, t.name), ref: { pack: t.pack } })) })),
+      ...refs.map(r => ({ key: `ref:${r.id}`, group: 'References', label: r.title, detail: `${r.type.replace(/_/g, ' ')} · ${r.plugin_name}`,
+        search: `${r.description} ${r.tags.join(' ')}`, icon: BookMarked, run: done(() => onOpenItem(item('reference', r.id, r.title))) })),
     ];
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const recentIds = new Set(recent.map(r => `${r.kind}:${r.id}`));
     const dup = (e: Entry) => (e.key.startsWith('ds:') && recentIds.has(`dataset:${e.key.slice(3)}`)) || (e.key.startsWith('pl:') && recentIds.has(`pipeline:${e.key.slice(3)}`));
     const hits = words.length
-      ? all.filter(e => !dup(e) && words.every(w => `${e.label} ${e.detail ?? ''} ${e.group}`.toLowerCase().includes(w)))
+      ? all.filter(e => !dup(e) && words.every(w => `${e.label} ${e.detail ?? ''} ${e.group} ${e.search ?? ''}`.toLowerCase().includes(w)))
       : all.filter(e => e.group === 'Go to' || e.group === 'Recent');
     if (q.trim().length > 2) hits.push({ key: 'ask', group: 'Ask', label: `Ask: ${q.trim()}`, detail: 'Plan and run it on your data', icon: MessageSquare, run: done(() => onAsk(q.trim())) });
     return hits.slice(0, 60);
-  }, [q, recent, datasets, pipelines, templates, onClose, onNavigate, onOpenItem, onOpenTemplate, onAsk]);
+  }, [q, recent, datasets, pipelines, templates, tools, refs, onClose, onNavigate, onOpenItem, onOpenTemplate, onAsk]);
 
   const active = Math.min(sel, Math.max(entries.length - 1, 0));
   useEffect(() => { listRef.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: 'nearest' }); }, [active]);
@@ -78,7 +91,7 @@ export function CommandPalette({ onClose, onNavigate, onOpenItem, onOpenTemplate
       <div role="dialog" aria-label="Command palette" onMouseDown={e => e.stopPropagation()} onKeyDown={onKey}
         style={{ width: 'min(620px, 92vw)', maxHeight: '64vh', display: 'flex', flexDirection: 'column', background: 'var(--surface)',
                  border: '1px solid var(--line-strong)', borderRadius: 'var(--radius-panel)', boxShadow: 'var(--shadow-float)', overflow: 'hidden', alignSelf: 'flex-start' }}>
-        <input name="commandpalette-search" ref={input} value={q} onChange={e => { setQ(e.target.value); setSel(0); }} placeholder="Type a page, dataset, pipeline or template — or a question to Ask"
+        <input name="commandpalette-search" ref={input} value={q} onChange={e => { setQ(e.target.value); setSel(0); }} placeholder="Type a page, dataset, pipeline, template, tool or reference — or a question to Ask"
           aria-label="Search" style={{ height: 44, padding: '0 14px', border: 'none', borderBottom: '1px solid var(--line)', outline: 'none', fontSize: 14, background: 'var(--surface)' }} />
         <div ref={listRef} style={{ overflowY: 'auto', padding: '4px 0' }} role="listbox">
           {entries.length === 0 && <div style={{ padding: '14px', color: 'var(--text-3)' }}>Nothing matches.</div>}

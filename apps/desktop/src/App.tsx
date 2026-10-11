@@ -44,7 +44,7 @@ function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   // Which item a page opens on when it is reached from Home (cleared when the rail is used)
-  const [focus, setFocus] = useState<{ dataset?: string; dashboard?: string; paper?: string }>({});
+  const [focus, setFocus] = useState<{ dataset?: string; dashboard?: string; paper?: string; reference?: string; tool?: { pack: string; tool: string } }>({});
   if (activePage === 'canvas' && !canvasMounted) setCanvasMounted(true);   // adjust state during render, no extra effect pass
 
   const navigate = useCallback((page: AppPage) => { setFocus({}); setAuthoring(null); setActivePage(page); }, []);
@@ -72,6 +72,8 @@ function App() {
       case 'pipeline': openInCanvas({ name: item.title, pipelineId: item.id }); break;
       case 'paper': setFocus({ paper: item.id }); setActivePage('library'); break;
       case 'build': setFocus({ paper: item.ref.intake_job_id }); setActivePage('library'); break;
+      case 'reference': setFocus({ reference: item.id }); setActivePage('library'); break;
+      case 'tool': setFocus({ tool: { pack: item.ref.pack, tool: item.id } }); setActivePage('packs'); break;
       default: break;
     }
   }, [openInCanvas, openSheet]);
@@ -93,10 +95,10 @@ function App() {
           <BIAuthoringCanvas onBack={() => setActivePage('bi_home')} initialChartType={authoring?.chartType} initialSheetId={authoring?.sheetId}
             onSaveToCanvas={meta => openInCanvas({ name: `${meta.title} pipeline`, sheet: meta })} />
         )}
-        {activePage === 'library' && <LibraryPage onNavigate={navigate} initialJobId={focus.paper} onOpenInCanvas={openInCanvas} />}
+        {activePage === 'library' && <LibraryPage onNavigate={navigate} initialJobId={focus.paper} initialReference={focus.reference} onOpenInCanvas={openInCanvas} />}
         {activePage === 'map' && <MapPage onOpenItem={openItem} />}
         {activePage === 'plugins' && <PluginManager />}
-        {activePage === 'packs' && <PacksPage onUseTemplate={id => setTemplates({ id })} />}
+        {activePage === 'packs' && <PacksPage onUseTemplate={id => setTemplates({ id })} focusTool={focus.tool} />}
         {activePage === 'grid' && (
           <div style={{ width: '100%', height: '100%', position: 'relative' }}>
             <DataGridPanel open datasetRef={gridDatasetRef} datasetLabel={gridLabel} onClose={() => setActivePage('data_sources')} />

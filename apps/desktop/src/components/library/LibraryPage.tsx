@@ -7,6 +7,7 @@ import { PageHeader } from '../shell/PageHeader';
 import { Segmented } from '../ui/Segmented';
 import { btn } from '../data-sources/styles';
 import { BlocksPanel, WrapSection } from './BlocksPanel';
+import { ReferencesPanel } from './ReferencesPanel';
 import type { IncomingPipeline } from '../flow/FlowEditor';
 import {
   BookOpen, CheckCircle, AlertCircle, Circle, Loader2, Upload, Search,
@@ -21,6 +22,7 @@ import type {
 interface LibraryPageProps {
   onNavigate: (page: AppPage) => void;
   initialJobId?: string;     // a paper opened from Home
+  initialReference?: string;  // a knowledge-bank reference opened from the Map or the command palette
   onOpenInCanvas?: (p: IncomingPipeline) => void;
 }
 
@@ -31,8 +33,14 @@ const ACCENT = 'var(--accent)';
 const FUTURE_STAGES = ['Verifying', 'Ready'];
 const STAGE_LABEL: Record<string, string> = { resolving: 'Found', researching: 'Researched', understanding: 'Understood' };
 
-export function LibraryPage({ initialJobId, onOpenInCanvas }: LibraryPageProps) {
-  const [tab, setTab] = useState<'papers' | 'blocks'>('papers');
+export function LibraryPage({ initialJobId, initialReference, onOpenInCanvas }: LibraryPageProps) {
+  const [tab, setTab] = useState<'papers' | 'blocks' | 'references'>(initialReference ? 'references' : 'papers');
+  // opened on a reference (from the Map or the command palette) while already on this page
+  const [seenReference, setSeenReference] = useState(initialReference);
+  if (initialReference !== seenReference) {
+    setSeenReference(initialReference);
+    if (initialReference) setTab('references');
+  }
   const [finding, setFinding] = useState(false);
   const [query, setQuery] = useState('');
   const [jobs, setJobs] = useState<IntakeJob[]>([]);
@@ -99,7 +107,7 @@ export function LibraryPage({ initialJobId, onOpenInCanvas }: LibraryPageProps) 
       <PageHeader title="Library" context="Turn a paper into a runnable block: find its code, weights and licence, build it, verify it, run it on the Canvas"
         actions={<>
           <button style={btn()} onClick={() => setFinding(true)} title="Have agy find papers on the web"><Globe size={13} /> Find papers</button>
-          <Segmented value={tab} options={[['papers', 'Papers'], ['blocks', 'Blocks']]} onChange={setTab} />
+          <Segmented value={tab} options={[['papers', 'Papers'], ['blocks', 'Blocks'], ['references', 'References']]} onChange={setTab} />
         </>} />
       {finding && (
         <Dialog title="Find papers online" context="agy searches arXiv, journals and paper indexes; ARE confirms each one on its page"
@@ -112,7 +120,8 @@ export function LibraryPage({ initialJobId, onOpenInCanvas }: LibraryPageProps) 
         <div style={s.banner}><AlertCircle size={14} /> Backend offline — start the ARE orchestrator to use the Library</div>
       )}
 
-      {tab === 'blocks' ? <div style={{ flex: 1, overflow: 'auto', padding: 20 }}><BlocksPanel onOpenInCanvas={onOpenInCanvas} /></div> : (
+      {tab === 'references' ? <div style={{ flex: 1, overflow: 'auto', padding: 20 }}><ReferencesPanel focusId={initialReference} /></div>
+        : tab === 'blocks' ? <div style={{ flex: 1, overflow: 'auto', padding: 20 }}><BlocksPanel onOpenInCanvas={onOpenInCanvas} /></div> : (
       <div style={s.body}>
         {/* Left: intake + history */}
         <div style={s.left}>

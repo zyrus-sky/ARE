@@ -27,7 +27,8 @@ export interface Suggestion {
   plan: { summary: string; nodes: { id: string; type: string }[] };
 }
 
-export type RecentKind = 'dataset' | 'sheet' | 'dashboard' | 'pipeline' | 'ask' | 'paper' | 'build';
+export type RecentKind = 'dataset' | 'sheet' | 'dashboard' | 'pipeline' | 'ask' | 'paper' | 'build'
+  | 'reference' | 'tool';      // a plugin knowledge-bank reference; a pack tool (ref.pack names its pack)
 export interface RecentItem {
   kind: RecentKind; id: string; title: string; subtitle: string; updated_at: string;
   status: string | null; ref: Record<string, string>;

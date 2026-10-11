@@ -46,7 +46,8 @@ services/orchestrator/api.py  (FastAPI :8000) ── includes the routers below
    ├─ services/blocks    paper repositories → built images → verified blocks
    ├─ services/packs     domain packs: tools, runtimes, templates, golden tests, methods from papers
    ├─ services/embeddings  workspace map (local embeddings, LanceDB, UMAP)
-   ├─ services/reports   reports from a pipeline run (templates, charts, exports)
+   ├─ services/reports   reports from a pipeline run or a dashboard (templates, charts, exports)
+   ├─ services/orchestrator/knowledge.py  plugins' knowledge banks; webapp.py  the built app at / and the tunnel gate
    └─ services/sandbox   container tier (Podman or Docker) that runs every untrusted tool
 ```
 
@@ -74,11 +75,11 @@ question for Ask.
 | **Canvas** | Build, run and save pipelines; describe a change to the assistant; drop a paper to turn its analysis into a pipeline; save templates; make a report; export a Python script | `components/flow/` | `services/flow/{engine,api,assist,export}.py` (`/api/flow`, `/api/assist`) |
 | **Data** | Import files, URLs and databases; profile columns; find datasets online | `components/data-sources/`, `components/find/` | `services/data/` (`/api/datasets`, `/api/query`), `services/intake/finder.py` (`/api/find`) |
 | **Grid** | Browse a dataset as a spreadsheet; generate formulas | `components/grid/` | `/api/query`, `services/orchestrator/formula_gen` (`/api/agent/formula_gen`) |
-| **Authoring** | Build charts by dragging fields onto shelves; save sheets | `components/bi-studio/BIAuthoringCanvas.tsx`, `components/authoring/` | `services/data/sheets.py`, `workbook_api.py` |
-| **Dashboards** | Pin sheets and notes to a grid | `components/dashboard/` | `workbook_api.py` |
-| **Globe** | Plot geographic datasets | `components/bi-studio/GlobeVisualization.tsx` | `/api/query` |
-| **Library** | Add papers (arXiv, DOI, URL, PDF); read the Method Card; build the paper's code; wrap it as a verified block; find papers online | `components/library/` | `services/intake/` (`/api/intake`), `services/blocks/` (`/api/blocks`) |
-| **Map** | See datasets, papers and pipelines placed by how alike they are; follow links to the most similar items; leave items out | `components/map/` | `services/embeddings/workspace_map.py` (`/api/map`) |
+| **Authoring** | Build charts by dragging fields onto shelves (bar, line, area, scatter, pie, histogram, box plot, heatmap, KPI, table, map); search fields; save sheets | `components/bi-studio/BIAuthoringCanvas.tsx`, `components/authoring/` | `services/data/sheets.py`, `workbook_api.py` |
+| **Dashboards** | Pin sheets and notes to a grid; drag to move and resize; click a bar, slice or row to filter the other widgets; make a report of the board | `components/dashboard/` | `workbook_api.py`, `services/reports/dashboard_report.py` (`/api/reports`) |
+| **Globe** | Layers of datasets and pipeline outputs with coordinates; a time slider; a legend; select an area and save it as a dataset | `components/bi-studio/GlobeVisualization.tsx` | `/api/query`, `/api/flow/geo-outputs` |
+| **Library** | Add papers (arXiv, DOI, URL, PDF); read the Method Card; build the paper's code; wrap it as a verified block; find papers online; read the references of plugins' knowledge banks | `components/library/` | `services/intake/` (`/api/intake`), `services/blocks/` (`/api/blocks`), `services/orchestrator/knowledge.py` (`/api/knowledge`) |
+| **Map** | See datasets, papers, pipelines and plugin references placed by how alike they are; follow links to the most similar items; leave items out | `components/map/` | `services/embeddings/workspace_map.py` (`/api/map`) |
 | **Packs** | Browse domain tools and their trust levels; run golden tests; tailor a tool; install third-party packs; turn a method in a paper into a tool | `components/packs/` | `services/packs/` (`/api/packs`, `/api/templates`, `/api/methods`) |
 | **Plugins** | Install or remove v2 plugins (zip, GitHub, folder) | `components/plugins/PluginManager.tsx` | `/api/plugins/*` in `services/orchestrator/api.py`, `plugin_install.py` |
 
@@ -254,14 +255,13 @@ Everything in §3 and §4:
 | `apps/canvas-engine/` (Rust/Wasm), `components/canvas-host/CanvasHost.tsx` | v2 infinite canvas | compiles and has tests; not mounted. React Flow is the canvas. |
 | `services/orchestrator/graph/` | v2 LangGraph orchestrator | replaced by the Ask agent and the Canvas assistant; only `tests/test_agent_orchestrator.py` uses it |
 | `services/transcription/` | Whisper transcription, diarization, theme coding | has tests; no API or UI |
-| `services/superset/`, `components/superset/SupersetPanel.tsx` | Apache Superset embedding | the guest-token endpoint exists; the panel is not mounted |
-| `services/embeddings/script_indexer.py` | search over pack scripts | `/api/scripts/*` endpoints, no UI |
-| plugin `knowledge_bank/` | per-plugin reference lists | validated on install; not indexed or shown |
+| `services/superset/`, `components/superset/SupersetPanel.tsx` | Apache Superset embedding | the guest-token endpoint exists; the panel stays unmounted on purpose: it needs a running Superset server, and Dashboards cover the same ground |
+| `services/embeddings/script_indexer.py` | semantic search over the older `script_library/` | `/api/scripts/*` endpoints, no UI; the command palette finds pack tools instead (by name, description and tags, from `/api/packs`) |
 
 ### Planned (see `implementation_plan.md`)
-- Report details for paper blocks: the commit, the weights hash and the license of each block (plan §3).
 - AI fine-tuning methods actually run (they are written with a device warning and stay untested, DECISION-022).
-- Plugin knowledge banks shown on the map.
+- The rest of the roadmap: implementation_plan.md §21 (intake accuracy, two pilot builds, stronger block checks,
+  research objects and lenses, registry sharing, sector plugins).
 
 ---
 

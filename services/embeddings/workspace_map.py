@@ -1,4 +1,5 @@
-"""The workspace map (implementation_plan.md §20): the user's datasets, papers and pipelines laid out by similarity.
+"""The workspace map (implementation_plan.md §20): the user's datasets, papers, pipelines and the references of installed
+plugins' knowledge banks (§21.9) laid out by similarity.
 
 The similarity layout of the v2 architecture (§4A) as a lens on the workspace, not the main surface. Each item is
 described in text (a dataset by its name, description, tags and columns; a paper by its title, abstract and Method
@@ -58,7 +59,7 @@ def shared_terms(a: Counter, b: Counter, doc_freq: dict[str, int], titles: set[s
 @dataclass
 class Item:
     id: str              # "<kind>:<ref>"
-    kind: str            # dataset | paper | pipeline
+    kind: str            # dataset | paper | pipeline | reference
     ref: str             # the dataset, intake job or pipeline id
     label: str
     sublabel: str
@@ -110,8 +111,14 @@ def _pipeline_item(path: Path, dataset_names: dict[str, str]) -> Item | None:
                 f"{len(nodes)} nodes", text[:MAX_TEXT])
 
 
-def collect_items(datasets: list, intake_jobs: list, pipelines_dir: Path | None) -> list[Item]:
-    """Every dataset, Library paper (once per title: the newest intake) and saved pipeline."""
+def _reference_item(r) -> Item:
+    """A knowledge-bank reference (services/orchestrator/knowledge.py)."""
+    text = f"{r.title}. {r.description} Tags: {', '.join(r.tags)}. A {r.type.replace('_', ' ')} from {r.plugin_name}."
+    return Item(f"reference:{r.id}", "reference", r.id, r.title, f"{r.type.replace('_', ' ')} · {r.plugin_name}", text[:MAX_TEXT])
+
+
+def collect_items(datasets: list, intake_jobs: list, pipelines_dir: Path | None, references: list = ()) -> list[Item]:
+    """Every dataset, Library paper (once per title: the newest intake), saved pipeline and knowledge-bank reference."""
     items = [_dataset_item(d) for d in datasets]
     seen: set[str] = set()
     for job in intake_jobs:                       # newest first
@@ -124,6 +131,7 @@ def collect_items(datasets: list, intake_jobs: list, pipelines_dir: Path | None)
         for f in sorted(pipelines_dir.glob("*.json")):
             if it := _pipeline_item(f, names):
                 items.append(it)
+    items += [_reference_item(r) for r in references]
     return items
 
 
@@ -154,7 +162,8 @@ class WorkspaceMap:
         from services.data.api import get_catalog
         from services.flow.api import PIPELINES
         from services.intake.jobs import get_store
-        return collect_items(get_catalog().list(), get_store().list(200), PIPELINES)
+        from services.orchestrator.knowledge import references
+        return collect_items(get_catalog().list(), get_store().list(200), PIPELINES, references())
 
     # ─── the §4A.1 toggle ───
     def _skipped_path(self) -> Path:

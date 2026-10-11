@@ -12,7 +12,7 @@ import { Trust } from './Trust';
 import { MethodDialog } from './MethodDialog';
 import type { MethodJob } from './packsApi';
 
-interface Props { onUseTemplate: (id: string) => void }
+interface Props { onUseTemplate: (id: string) => void; focusTool?: { pack: string; tool: string } }
 
 const ACTIVE = (j: PackJob) => j.status === 'queued' || j.status === 'running';
 
@@ -44,10 +44,10 @@ function CodeView({ code }: { code: ToolCode }) {
   );
 }
 
-interface ToolRowProps { tool: PackTool; onTest: () => void; testing: boolean; onTailor: () => void; onRemoved: () => void }
+interface ToolRowProps { tool: PackTool; onTest: () => void; testing: boolean; onTailor: () => void; onRemoved: () => void; focused?: boolean }
 
-function ToolRow({ tool, onTest, testing, onTailor, onRemoved }: ToolRowProps) {
-  const [open, setOpen] = useState(false);
+function ToolRow({ tool, onTest, testing, onTailor, onRemoved, focused = false }: ToolRowProps) {
+  const [open, setOpen] = useState(focused);
   const [code, setCode] = useState<ToolCode | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -105,9 +105,15 @@ function ToolRow({ tool, onTest, testing, onTailor, onRemoved }: ToolRowProps) {
   );
 }
 
-export function PacksPage({ onUseTemplate }: Props) {
+export function PacksPage({ onUseTemplate, focusTool }: Props) {
   const [packs, setPacks] = useState<Pack[] | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(focusTool?.pack ?? null);
+  // opened on a tool (from the command palette) while already on this page
+  const [seenFocus, setSeenFocus] = useState(focusTool);
+  if (focusTool !== seenFocus) {
+    setSeenFocus(focusTool);
+    if (focusTool) setSelected(focusTool.pack);
+  }
   const [detail, setDetail] = useState<Pack | null>(null);
   const [jobs, setJobs] = useState<PackJob[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -235,8 +241,8 @@ export function PacksPage({ onUseTemplate }: Props) {
                     {jobFor('test', '*') ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />} Test all
                   </button>}>
                   <div className="list-rows">
-                    {d.tools.map(t => <ToolRow key={t.id} tool={t} testing={!!jobFor('test', t.id)} onTest={() => start(() => packsApi.test(d.id, t.id))}
-                      onTailor={() => setTailoring(t)} onRemoved={load} />)}
+                    {d.tools.map(t => <ToolRow key={`${t.id}:${focusTool?.tool === t.key}`} tool={t} testing={!!jobFor('test', t.id)} onTest={() => start(() => packsApi.test(d.id, t.id))}
+                      onTailor={() => setTailoring(t)} onRemoved={load} focused={focusTool?.tool === t.key} />)}
                   </div>
                 </Section>
               )}

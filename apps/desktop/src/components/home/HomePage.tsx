@@ -2,7 +2,7 @@
  *  reopen recent work, or start from a suggestion or a template. Lists, not card grids; no hero. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight, BarChart3, BookOpen, Box, ChevronRight, Database, GitBranch, Layers, Loader2, MessageSquare, Mic, Square, Upload,
+  ArrowRight, BarChart3, BookMarked, BookOpen, Box, ChevronRight, Database, GitBranch, Layers, Loader2, MessageSquare, Mic, Square, Upload, Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import { datasets as datasetsApi } from '../../lib/api';
@@ -23,6 +23,8 @@ const KIND: Record<RecentKind, { icon: LucideIcon; label: string }> = {
   ask: { icon: MessageSquare, label: 'Question' },
   paper: { icon: BookOpen, label: 'Paper' },
   build: { icon: Box, label: 'Build' },
+  reference: { icon: BookMarked, label: 'Reference' },
+  tool: { icon: Wrench, label: 'Tool' },
 };
 const SUGGESTION_LABEL: Record<Suggestion['kind'], string> = {
   by_category: 'Compare groups', trend: 'Trend', correlation: 'Correlation', outliers: 'Outliers', segments: 'Segments', distribution: 'Distribution',

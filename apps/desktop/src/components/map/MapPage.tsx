@@ -1,5 +1,5 @@
 /**
- * The workspace map (implementation_plan.md §20): every dataset, paper and pipeline placed by how alike their
+ * The workspace map (implementation_plan.md §20): every dataset, paper, pipeline and plugin reference placed by how alike their
  * descriptions are (local sentence embeddings, UMAP). A line joins two items above the threshold and names the words
  * they share. Similarity can be switched off (nothing is embedded) and any item can be left out.
  */
@@ -13,9 +13,10 @@ import { mapApi, type MapItem, type MapKind, type WorkspaceMap } from './mapApi'
 
 const KINDS: [MapKind, string, string][] = [
   ['dataset', 'Datasets', 'var(--viz-1)'], ['paper', 'Papers', 'var(--viz-3)'], ['pipeline', 'Pipelines', 'var(--viz-5)'],
+  ['reference', 'References', 'var(--viz-2)'],
 ];
 const COLOR = Object.fromEntries(KINDS.map(([k, , c]) => [k, c])) as Record<MapKind, string>;
-const KIND_LABEL: Record<MapKind, string> = { dataset: 'Dataset', paper: 'Paper', pipeline: 'Pipeline' };
+const KIND_LABEL: Record<MapKind, string> = { dataset: 'Dataset', paper: 'Paper', pipeline: 'Pipeline', reference: 'Reference' };
 const CARD_W = 190, CARD_H = 64, GAP = 18;
 
 /**
@@ -87,7 +88,7 @@ function MapView({ onOpenItem }: { onOpenItem: (item: RecentItem) => void }) {
   const [map, setMap] = useState<WorkspaceMap | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [shown, setShown] = useState<Record<MapKind, boolean>>({ dataset: true, paper: true, pipeline: true });
+  const [shown, setShown] = useState<Record<MapKind, boolean>>({ dataset: true, paper: true, pipeline: true, reference: true });
   const [selected, setSelected] = useState<string | null>(null);
   const [hoverEdge, setHoverEdge] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -165,7 +166,7 @@ function MapView({ onOpenItem }: { onOpenItem: (item: RecentItem) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg)' }}>
       <PageHeader title="Map"
-        context={map ? `Datasets, papers and pipelines placed by how alike their descriptions are · ${map.backend}` : 'Datasets, papers and pipelines placed by how alike their descriptions are'}
+        context={map ? `Datasets, papers, pipelines and plugin references placed by how alike their descriptions are · ${map.backend}` : 'Datasets, papers, pipelines and plugin references placed by how alike their descriptions are'}
         actions={<>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--text-2)' }} title="Join two items when their similarity is at least this">
             Link at
