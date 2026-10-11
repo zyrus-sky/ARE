@@ -1,2 +1,4 @@
 # shell scripts keep LF endings on every checkout (bash rejects CRLF)
 *.sh text eol=lf
+# patches keep LF endings so git apply reads them as written
+*.diff text eol=lf
