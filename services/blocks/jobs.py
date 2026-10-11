@@ -1,7 +1,8 @@
 """Build jobs: turn an intake job's Readiness Report into a sandboxed container build (P2).
 
 Builds run one at a time (they are memory- and bandwidth-heavy) in a background worker thread and
-are persisted as JSON under data/blocks/builds/.
+are persisted as JSON under data/blocks/builds/. A build's stages follow the progress lines the container builder
+logs for its block (services/sandbox/container/builder.py is not changed for this).
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+from services.blocks import stages
 from services.common.are_types import BuildJob, IntakeJob
 from services.sandbox.container.builder import BuildRequest, ContainerBuilder
 
@@ -26,6 +28,36 @@ DEFAULT_BUILDS_DIR = _PROJECT_ROOT / "data" / "blocks" / "builds"
 
 class BuildRequestError(ValueError):
     pass
+
+
+BUILD_STAGES = (("source", "Getting the code at the pinned commit"), ("install", "Installing dependencies"),
+                ("check", "Weights, safety scan and import test"))
+_ATTEMPT = re.compile(r"attempt (\d+) on (\S+): installing (\d+) requirement")
+
+
+class _Progress(logging.Handler):
+    """Moves a build's stages on from the builder's log lines for its block ("[block-id] attempt 1 on …")."""
+
+    def __init__(self, block_id: str, step: Callable[[str, str | None], None]):
+        super().__init__(logging.INFO)
+        self.prefix, self.step = f"[{block_id}] ", step
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            msg = record.getMessage()
+        except Exception:
+            return
+        if not msg.startswith(self.prefix):
+            return
+        msg = msg[len(self.prefix):]
+        if m := _ATTEMPT.match(msg):
+            self.step("install", f"attempt {m[1]} on {m[2]}, {m[3]} requirement{'s' * (m[3] != '1')}")
+        elif msg.startswith("repair: "):
+            self.step("install", "repairing: " + msg[8:200])
+        elif "rebuilding on" in msg:
+            self.step("install", msg[:200])
+        elif msg.startswith("dependencies installed"):
+            self.step("check", None)
 
 
 def _now() -> str:
@@ -93,7 +125,8 @@ class BuildJobStore:
     def submit(self, intake: IntakeJob, gpu: bool = False, wait: bool = False) -> BuildJob:
         req = request_from_intake(intake, gpu)
         job = BuildJob(id=uuid.uuid4().hex[:12], intake_job_id=intake.id, block_id=req.block_id, repo_url=req.repo_url,
-                       commit=req.commit, weights=req.weights, gpu=gpu, created_at=_now(), updated_at=_now())
+                       commit=req.commit, weights=req.weights, gpu=gpu, created_at=_now(), updated_at=_now(),
+                       stages=stages.new(*BUILD_STAGES))
         with self._lock:
             self._jobs[job.id] = job
         self._save(job)
@@ -125,14 +158,35 @@ class BuildJobStore:
                 setattr(job, k, v)
             self._save(job)
 
+    def _step(self, job_id: str, key: str, detail: str | None) -> None:
+        with self._lock:
+            job = self._jobs[job_id]
+            stages.advance(job.stages, key, detail)
+            self._save(job)
+
     def _run(self, job_id: str, req: BuildRequest) -> None:
         self._update(job_id, status="running")
+        self._step(job_id, "source", req.commit[:12])
+        builder_log = logging.getLogger("services.sandbox.container.builder")
+        progress = _Progress(req.block_id, lambda key, detail: self._step(job_id, key, detail))
+        level = builder_log.level
+        builder_log.addHandler(progress)
+        if not builder_log.isEnabledFor(logging.INFO):
+            builder_log.setLevel(logging.INFO)
         try:
             result = self.builder_factory().build(req)
+            with self._lock:
+                stages.finish(self._jobs[job_id].stages, result.status == "built",
+                              "; ".join(result.notes[-2:])[:300] or result.status)
             self._update(job_id, status=result.status, result=result.to_dict())
         except Exception as e:  # never let a build take the API down
             log.exception("Build %s failed", job_id)
+            with self._lock:
+                stages.finish(self._jobs[job_id].stages, False, f"{type(e).__name__}: {e}"[:300])
             self._update(job_id, status="failed", error=f"{type(e).__name__}: {e}")
+        finally:
+            builder_log.removeHandler(progress)
+            builder_log.setLevel(level)
 
 
 _store: BuildJobStore | None = None

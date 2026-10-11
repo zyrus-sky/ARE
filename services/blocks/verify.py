@@ -29,6 +29,13 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
 LOG_TAIL = 4000
 
 
+NO_ENGINE = "No container engine is running: start the Podman machine (podman machine start) or Docker Desktop"
+
+
+class EngineUnavailable(RuntimeError):
+    """The container engine is down: nothing was run, so nothing about the block may be recorded."""
+
+
 def execute(image: str, code: str, params: dict[str, Any], stage_inputs: Callable[[Path], None], work: Path,
             docker: DockerCLI | None = None, limits: policy.Limits = BLOCK_LIMITS) -> tuple[RunResult, Path]:
     """Stage the adapter, its parameters and the inputs under ``work/in``, run the block, return (result, out dir)."""
@@ -40,7 +47,8 @@ def execute(image: str, code: str, params: dict[str, Any], stage_inputs: Callabl
     stage_inputs(stage)
     if run_in_block is _sandbox_runner.run_in_block:   # the real sandbox (tests substitute a fake runner)
         docker = docker or DockerCLI()
-        docker.available(retries=6, delay_s=5)     # ride out an engine busy with a build or a large commit
+        if not docker.available(retries=6, delay_s=5):     # ride out an engine busy with a build or a large commit
+            raise EngineUnavailable(NO_ENGINE)
     return run_in_block(image, adapter.COMMAND, stage, out, limits=limits, docker=docker), out
 
 

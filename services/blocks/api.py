@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from services.blocks import wrap
+from services.blocks import verify, wrap
 from services.blocks.jobs import BuildRequestError, get_store
 from services.blocks.registry import get_registry
 from services.common.are_types import BuildJob, WrapJob
@@ -76,6 +76,8 @@ def start_wrap(req: WrapStart) -> WrapJob:
         raise HTTPException(400, "give a build_id, or an are-block/… image built by ARE")
     if intake_id and not get_intake_store().get(intake_id):
         raise HTTPException(404, "intake job not found")
+    if not DockerCLI().available():
+        raise HTTPException(503, verify.NO_ENGINE)
     return wrap.get_store().submit(image, intake_job_id=intake_id, build_id=req.build_id)
 
 
@@ -129,6 +131,8 @@ def edit_adapter(block_id: str, req: AdapterEdit) -> dict:
 @router.post("/registry/{block_id}/verify", response_model=WrapJob, status_code=202, dependencies=[Depends(require_client)])
 def reverify(block_id: str) -> WrapJob:
     m = _block(block_id)
+    if not DockerCLI().available():          # a check that cannot run must not replace the block's last result
+        raise HTTPException(503, verify.NO_ENGINE)
     return wrap.get_store().submit(m.runtime.image or "", block_id=block_id, mode="verify")
 
 

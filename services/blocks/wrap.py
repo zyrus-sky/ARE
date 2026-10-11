@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from services.blocks import adapter, verify
+from services.blocks import adapter, stages, verify
 from services.blocks.registry import BlockRegistry, block_id_for, get_registry
 from services.common.are_types import (BlockLicense, BlockManifest, BlockRuntime, BlockSource, ParamSpec, PortSpec,
                                        WrapJob)
@@ -38,6 +38,10 @@ log = logging.getLogger(__name__)
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_WRAPS_DIR = _PROJECT_ROOT / "data" / "blocks" / "wraps"
 MAX_REPAIRS = 2
+WRAP_STAGES = (("inspecting", "Reading the built repository"), ("writing", "Writing the adapter"),
+               ("verifying", "Verifying in the sandbox"), ("registering", "Registering the block"))
+VERIFY_STAGES = (("verifying", "Verifying in the sandbox"),)
+WRAP_STAGE_KEY = {"repairing": "verifying"}
 MAX_FILES = 14
 ENTRY_HINT = re.compile(r"(predict|infer|demo|build|model|run|main|cli|app|segment|detect|pipeline|api)", re.I)
 LLM_TIMEOUT_S = 600
@@ -330,6 +334,7 @@ class WrapStore:
             return None
         if job.status in ("queued", "running"):
             job.status, job.stage, job.error = "failed", "failed", job.error or "interrupted: the backend restarted"
+            stages.finish(job.stages, False, job.error)
         return job
 
     def list(self, limit: int = 50) -> list[WrapJob]:
@@ -343,6 +348,16 @@ class WrapStore:
             job = self._jobs[job_id]
             for k, v in fields.items():
                 setattr(job, k, v)
+            stage = fields.get("stage")
+            if stage == "done":
+                stages.finish(job.stages, True)
+            elif stage == "failed":
+                stages.finish(job.stages, False, (note or "")[:300] or None)
+            elif stage:
+                # a repair belongs to verifying: the adapter is rewritten from the sandbox error, then checked again
+                stages.advance(job.stages, WRAP_STAGE_KEY.get(stage, stage), note[:200] if note else None)
+            elif note and job.status == "running":
+                stages.note(job.stages, note[:200])
             if note:
                 job.log.append({"t": time.time(), "text": note})
                 log.info("[wrap %s] %s", job_id, note)
@@ -354,7 +369,8 @@ class WrapStore:
                block_id: str | None = None, mode: str = "wrap", wait: bool = False) -> WrapJob:
         now = _now()
         job = WrapJob(id=uuid.uuid4().hex[:12], mode=mode, image=image, intake_job_id=intake_job_id, build_id=build_id,
-                      block_id=block_id, created_at=now, updated_at=now)
+                      block_id=block_id, created_at=now, updated_at=now,
+                      stages=stages.new(*(VERIFY_STAGES if mode == "verify" else WRAP_STAGES)))
         with self._lock:
             self._jobs[job.id] = job
             self._save(job)

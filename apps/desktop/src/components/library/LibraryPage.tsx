@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MethodDialog } from '../packs/MethodDialog';
 import { Dialog } from '../ui/Dialog';
+import { Stepper } from '../ui/Stepper';
 import { FindPanel } from '../find/FindPanel';
 import { PageHeader } from '../shell/PageHeader';
 import { Segmented } from '../ui/Segmented';
@@ -315,6 +316,7 @@ function BuildView({ build }: { build: BuildJob }) {
         </span>
         <span style={{ ...s.muted2, marginLeft: 'auto' }}>{build.gpu ? 'GPU' : 'CPU'} · commit {build.commit.slice(0, 7)}</span>
       </div>
+      {build.stages?.length ? <div style={{ margin: '8px 0 4px' }}><Stepper steps={build.stages} /></div> : null}
       {!res && <p style={s.muted2}>Building in an isolated container. Its only network access is an allowlist proxy for package and model hosts; nothing from the repository runs on this machine.</p>}
       {res && (
         <>

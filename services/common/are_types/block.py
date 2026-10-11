@@ -80,6 +80,7 @@ class WrapJob(BaseModel):
     trust: str | None = None
     verification: dict[str, Any] | None = None
     log: list[dict[str, Any]] = Field(default_factory=list)
+    stages: list[dict[str, Any]] = Field(default_factory=list)   # services/blocks/stages.py, shown by the Stepper
     error: str | None = None
     created_at: str
     updated_at: str
@@ -97,6 +98,7 @@ class BuildJob(BaseModel):
     weights: list[str] = Field(default_factory=list)
     gpu: bool = False
     result: dict[str, Any] | None = None
+    stages: list[dict[str, Any]] = Field(default_factory=list)   # services/blocks/stages.py, shown by the Stepper
     error: str | None = None
     created_at: str
     updated_at: str

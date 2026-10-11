@@ -1,6 +1,7 @@
 /** Paper blocks in the Library (P3/P4): wrap a built paper, follow verification, browse and edit registered blocks. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle, ChevronDown, ChevronRight, Circle, Code2, GitBranch, Loader2, RefreshCw, Trash2, XCircle } from 'lucide-react';
+import { Stepper } from '../ui/Stepper';
 import type { BlockManifest, BlockVerification, WrapJob } from '../../../../../packages/types/src/block';
 import { api } from '../../lib/api';
 import { btn, errorBox } from '../data-sources/styles';
@@ -122,8 +123,11 @@ export function WrapSection({ buildId, onOpenInCanvas }: { buildId: string; onOp
       {!latest && <p style={muted}>Writes an adapter that runs the paper's code on your data, checks it on a synthetic input and on the repository's own example in the sandbox, then adds it to the Canvas as a node.</p>}
       {latest && (
         <>
+          {latest.stages?.length ? (
+            <div style={{ margin: '8px 0 2px' }}><Stepper steps={latest.stages} /></div>
+          ) : null}
           <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 6 }}>
-            {ACTIVE(latest) ? `${STAGE_TEXT[latest.stage]}…` : latest.status === 'done' ? `Registered as ${latest.block_id}` : 'Wrapping failed'}
+            {ACTIVE(latest) ? (latest.stages?.length ? 'Wrapping…' : `${STAGE_TEXT[latest.stage]}…`) : latest.status === 'done' ? `Registered as ${latest.block_id}` : 'Wrapping failed'}
             {latest.attempts > 1 && ` · ${latest.attempts} attempts`}{latest.backend && ` · adapter by ${latest.backend}`}
           </div>
           <Levels v={latest.verification} />
@@ -214,7 +218,9 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
           ))}
           <div style={sectionLabel}>Verification</div>
           <Levels v={verifies[0] && ACTIVE(verifies[0]) ? null : detail.verification} />
-          {verifying && <div style={muted}><Loader2 size={12} className="spin" /> {STAGE_TEXT[verifies[0].stage]}…</div>}
+          {verifying && (verifies[0].stages?.length
+            ? <Stepper steps={verifies[0].stages} />
+            : <div style={muted}><Loader2 size={12} className="spin" /> {STAGE_TEXT[verifies[0].stage]}…</div>)}
           <div style={sectionLabel}>Adapter (are_block.py)</div>
           <textarea name="blocks-code" value={code} onChange={e => setCode(e.target.value)} spellCheck={false}
             style={{ width: '100%', boxSizing: 'border-box', minHeight: 260, fontFamily: '"IBM Plex Mono", Consolas, monospace', fontSize: 12, lineHeight: 1.45, color: 'var(--text)', background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 'var(--radius-panel)', padding: 10 }} />

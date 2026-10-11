@@ -123,3 +123,35 @@ def test_api_build_and_errors(client):
     assert client.post("/api/blocks/build", json={"intake_job_id": "nocommit"}).status_code == 400
     assert client.get("/api/blocks/builds/nope").status_code == 404
     assert set(client.get("/api/blocks/status").json()) == {"container_runtime", "engine", "running", "gpu"}
+
+
+class LoggingBuilder:
+    """Logs progress the way services/sandbox/container/builder.py does, for its block and for another."""
+
+    def __init__(self, status="built"):
+        self.status = status
+
+    def build(self, req):
+        import logging
+        log = logging.getLogger("services.sandbox.container.builder")
+        log.info("[other-block] attempt 9 on python:3.9: installing 1 requirement(s) (requirements)")
+        log.info("[%s] attempt %d on %s: installing %d requirement(s) (%s)", req.block_id, 1, "python:3.11-slim", 4, "requirements")
+        log.info("[%s] repair: pin numpy<2", req.block_id)
+        if self.status != "built":
+            return BuildResult(status=self.status, notes=["dependency installation failed and no automatic repair applies"])
+        log.info("[%s] dependencies installed; fetching %d weight source(s) and scanning", req.block_id, 1)
+        return BuildResult(status="built", image="are-block/x:1")
+
+
+def test_build_stages_follow_the_builders_progress(tmp_path):
+    import logging
+    builder_log = logging.getLogger("services.sandbox.container.builder")
+    level = builder_log.level
+    job = BuildJobStore(builds_dir=tmp_path, builder_factory=LoggingBuilder).submit(_intake(), wait=True)
+    assert [(s["key"], s["state"]) for s in job.stages] == [("source", "done"), ("install", "done"), ("check", "done")]
+    assert job.stages[1]["detail"] == "repairing: pin numpy<2" and job.stages[0]["detail"] == SHA[:12]
+    assert builder_log.level == level and not any(type(h).__name__ == "_Progress" for h in builder_log.handlers)
+
+    failed = BuildJobStore(builds_dir=tmp_path, builder_factory=lambda: LoggingBuilder("failed")).submit(_intake(), wait=True)
+    assert [s["state"] for s in failed.stages] == ["done", "failed", "skipped"]
+    assert "no automatic repair" in failed.stages[1]["detail"]

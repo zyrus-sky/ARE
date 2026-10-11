@@ -90,6 +90,12 @@ export interface BlockVerification {
   verified_at?: string;
 }
 
+/** A stage of a build or wrap job (services/blocks/stages.py); times are seconds since the epoch. */
+export interface JobStage {
+  key: string; label: string; state: 'pending' | 'running' | 'done' | 'failed' | 'skipped'; detail: string | null;
+  started: number | null; finished: number | null;
+}
+
 /** Wrapping a built image as a verified block, or re-verifying one (Python: are_types/block.py WrapJob). */
 export interface WrapJob {
   id: string;
@@ -105,6 +111,8 @@ export interface WrapJob {
   trust: TrustLevel | null;
   verification: BlockVerification | null;
   log: { t: number; text: string }[];
+  /** absent on jobs from before stages were recorded */
+  stages?: JobStage[];
   error: string | null;
   created_at: string;
   updated_at: string;
@@ -307,6 +315,7 @@ export interface BuildJob {
   weights: string[];
   gpu: boolean;
   result?: BuildResultPayload | null;
+  stages?: JobStage[];
   error?: string | null;
   created_at: string;
   updated_at: string;

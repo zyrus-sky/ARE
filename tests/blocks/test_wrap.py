@@ -247,6 +247,9 @@ def test_wrap_repairs_from_sandbox_errors_and_registers(sandbox, registry, monke
     job = store.submit("are-block/thresh:abc1234", wait=True)
     assert job.status == "done", job.log
     assert job.attempts == 3 and job.trust == "smoke"
+    assert [(st["key"], st["state"]) for st in job.stages] == [
+        ("inspecting", "done"), ("writing", "done"), ("verifying", "done"), ("registering", "done")]
+    assert all(st["started"] and st["finished"] >= st["started"] for st in job.stages)
     assert "syntax error" in model.prompts[1] and "model weights not found" in model.prompts[2]
     m = registry.get(job.block_id)
     assert m.trust["level"] == "smoke" and m.inputs[0].type == "Image2D" and m.params[0].default == 50
@@ -265,6 +268,8 @@ def test_wrap_gives_up_when_nothing_passes(sandbox, registry, monkeypatch):
                            docker_factory=lambda: None)
     job = store.submit("are-block/thresh:abc1234", wait=True)
     assert job.status == "failed" and "passed the smoke test" in job.error
+    assert [st["state"] for st in job.stages] == ["done", "done", "failed", "skipped"]
+    assert "passed the smoke test" in job.stages[2]["detail"]
     assert registry.list() == []
 
 
@@ -401,3 +406,29 @@ def test_detections_are_matched_to_the_authors_boxes():
                          "score": [0.9, 0.8, 0.7, 0.6], "image_path": "/data/a.png"})
     # two true positives; the duplicate of the first box and the far box are false positives; one tree is missed
     assert verify.match_boxes(pred, truth) == (2, 4, 3)
+
+
+def test_a_stopped_engine_fails_the_check_without_recording_it(registry, tmp_path, monkeypatch):
+    """With no container engine, nothing ran: the job fails at verifying and the block keeps its last verification."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from services.blocks import api
+    from services.sandbox.container import runner as sandbox_runner
+
+    class Offline:
+        def available(self, retries=1, delay_s=0):
+            return False
+    monkeypatch.setattr(verify, "run_in_block", sandbox_runner.run_in_block)     # the real runner: the engine is checked
+    m = registry.save(manifest(), GOOD_ADAPTER, None, {"trust": "smoke", "levels": [{"level": "L0", "status": "pass"}]})
+    store = wrap.WrapStore(tmp_path / "wraps", registry=registry, docker_factory=Offline)
+    job = store.submit(m.runtime.image, block_id=m.id, mode="verify", wait=True)
+    assert job.status == "failed" and verify.NO_ENGINE in job.error
+    assert [(s["key"], s["state"]) for s in job.stages] == [("verifying", "failed")]
+    assert registry.verification(m.id)["trust"] == "smoke"
+
+    monkeypatch.setattr(api, "DockerCLI", Offline)
+    app = FastAPI()
+    app.include_router(api.router)
+    c = TestClient(app)
+    assert c.post(f"/api/blocks/registry/{m.id}/verify", headers={"X-ARE-Client": "t"}).status_code == 503
+    assert c.post("/api/blocks/wrap", json={"image": "are-block/thresh:abc1234"}, headers={"X-ARE-Client": "t"}).status_code == 503
