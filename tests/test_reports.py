@@ -229,3 +229,42 @@ def test_dashboard_report(ws, monkeypatch):
     got = c.post("/api/reports", json={"dashboard": dash.model_dump(), "filters": [], "title": "Board"}, headers=H).json()
     assert got["title"] == "Board" and got["dashboard_id"] == "d1" and "- None: every widget shows all its rows." in got["markdown"]
     assert c.get(f"/api/reports/{got['id']}/view").status_code == 200
+
+
+def test_paper_block_details(ws, tmp_path, monkeypatch):
+    """§21.8: a block's code at its full commit, image, adapter, last check, weight fingerprints and licences."""
+    from services.blocks.registry import BlockRegistry
+    from services.common.are_types import BlockLicense, BlockManifest, BlockRuntime, BlockSource, PortSpec
+    from services.flow import nodes_blocks
+    from services.flow.core import REGISTRY
+    reg = BlockRegistry(tmp_path / "registry")
+    monkeypatch.setattr("services.blocks.registry._registry", reg)
+    reg.on_change(nodes_blocks.sync)
+    commit = "dca509fe793f601edb92606367a655c15ac00fdf"
+
+    def block(bid, weights):
+        return BlockManifest(id=bid, name="Segment Anything", version="dca509f+ae76ed63",
+                             source=BlockSource(paper={"title": "Segment Anything", "arxiv": "2304.02643"},
+                                                repo={"url": "https://github.com/facebookresearch/segment-anything", "commit": commit},
+                                                weights=weights or []),
+                             inputs=[PortSpec(name="image", type="Image2D")], outputs=[PortSpec(name="masks", type="LabelMap")],
+                             runtime=BlockRuntime(tier="container", image="are-block/sam:dca509fe793f"),
+                             trust={"level": "smoke", "adapter": "ae76ed635454"},
+                             license=BlockLicense(code="Apache-2.0", weights="Apache-2.0", commercial_use=True))
+    try:
+        w = [{"file": "sam_vit_b.pth", "bytes": "375042383", "sha256": "ec2df62732614e57411cdcf32a23ffdf28910380d03139ee0f4fcbe91eb8c912"}]
+        reg.save(block("paper.sam.new", w), "print(1)", None, {"levels": [{"level": "L0", "status": "pass"}],
+                                                                "verified_at": "2026-10-01T16:54:46+00:00", "weights": w})
+        reg.save(block("paper.sam.old", None), "print(1)", None, {"levels": [{"level": "L0", "status": "pass"}]})
+        graph = {"nodes": [n("a", "block:paper.sam.new"), n("b", "block:paper.sam.old")], "edges": []}
+        text = ws.store.create(graph, title="Masks", states={})["markdown"]
+        part = text.split("## Paper blocks")[1].split("## Results")[0]
+        assert f"at commit `{commit}`" in part and "`are-block/sam:dca509fe793f`" in part and "`ae76ed635454`" in part
+        assert "Weights: `sam_vit_b.pth` (357.7 MB), SHA-256" in part
+        assert "SHA-256 `ec2df62732614e57411cdcf32a23ffdf28910380d03139ee0f4fcbe91eb8c912`" in part and "357.7 MB" in part
+        assert "Last check: ran on a synthetic input and produced valid output (L0 pass), 2026-10-01" in part
+        assert "Licences: code Apache-2.0; weights Apache-2.0; commercial use allowed" in part
+        assert "arXiv:2304.02643" in part and "not recorded (the block was wrapped before" in part
+    finally:
+        for k in [k for k in REGISTRY if k.startswith("block:paper.sam")]:
+            REGISTRY.pop(k)

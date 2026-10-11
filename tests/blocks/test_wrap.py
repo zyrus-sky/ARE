@@ -196,7 +196,7 @@ def test_output_that_contradicts_the_ground_truth_is_unverified(sandbox, monkeyp
 
 def test_wrap_does_not_register_a_block_that_contradicts_the_ground_truth(sandbox, registry, monkeypatch):
     monkeypatch.setitem(TRUTH_BOX, "box", (0, 0, 12, 12))
-    monkeypatch.setattr(wrap, "inspect_image", lambda image, want, docker=None: {
+    monkeypatch.setattr(wrap, "inspect_image", lambda image, want, docker=None, digest=False: {
         "tree": [], "readme": "", "python": "3.11", "files": {}, "weights": [], "packages": []})
     bad = proposal(example={"inputs": {"image": "assets/dog.png"}, "truth": {"output": "mask", "path": "m.png"}})
     model = Model(bad, bad, bad)
@@ -238,9 +238,10 @@ class Model:
 
 
 def test_wrap_repairs_from_sandbox_errors_and_registers(sandbox, registry, monkeypatch):
-    monkeypatch.setattr(wrap, "inspect_image", lambda image, want, docker=None: {
+    monkeypatch.setattr(wrap, "inspect_image", lambda image, want, docker=None, digest=False: {
         "tree": [["thresh/__init__.py", 10], ["thresh/predict.py", 100]], "readme": "Thresholding", "python": "3.11",
-        "files": {w: "def predict(): ..." for w in want}, "weights": [], "packages": ["pillow==11.0"]})
+        "files": {w: "def predict(): ..." for w in want}, "packages": ["pillow==11.0"],
+        "weights": [["/opt/block/weights/thresh/model.pt", 2048, "ab" * 32 if digest else ""]]})
     broken = GOOD_ADAPTER.replace("    params = json.load", "    raise RuntimeError('no weights')\n    params = json.load")
     model = Model(proposal(code="def main(:"), proposal(code=broken), proposal())
     store = wrap.WrapStore(sandbox / "wraps", registry=registry, complete=model, docker_factory=lambda: None)
@@ -254,6 +255,8 @@ def test_wrap_repairs_from_sandbox_errors_and_registers(sandbox, registry, monke
     m = registry.get(job.block_id)
     assert m.trust["level"] == "smoke" and m.inputs[0].type == "Image2D" and m.params[0].default == 50
     assert registry.adapter_code(m.id) == GOOD_ADAPTER
+    want = [{"file": "thresh/model.pt", "bytes": "2048", "sha256": "ab" * 32}]          # fingerprinted when wrapping
+    assert m.source.weights == want and registry.verification(m.id)["weights"] == want
     spec = REGISTRY[f"block:{m.id}"]                                  # the canvas catalog follows the registry
     assert spec.category == "Paper blocks" and spec.badge["trust"] == "smoke"
     assert [(p.id, p.type, p.data_type) for p in spec.inputs] == [("image", "files", "Image2D")]
@@ -261,7 +264,7 @@ def test_wrap_repairs_from_sandbox_errors_and_registers(sandbox, registry, monke
 
 
 def test_wrap_gives_up_when_nothing_passes(sandbox, registry, monkeypatch):
-    monkeypatch.setattr(wrap, "inspect_image", lambda image, want, docker=None: {
+    monkeypatch.setattr(wrap, "inspect_image", lambda image, want, docker=None, digest=False: {
         "tree": [], "readme": "", "python": "3.11", "files": {}, "weights": [], "packages": []})
     broken = GOOD_ADAPTER.replace("    params = json.load", "    raise RuntimeError('x')\n    params = json.load")
     store = wrap.WrapStore(sandbox / "wraps", registry=registry, complete=Model(*[proposal(code=broken)] * 3),

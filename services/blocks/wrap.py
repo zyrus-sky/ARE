@@ -49,8 +49,8 @@ LLM_TIMEOUT_S = 600
 Complete = Callable[[str, str, dict, float], tuple[dict, str]]
 
 _INSPECT = r'''
-import json, os, sys
-root = "/opt/block/src"; want = json.loads(sys.argv[1])
+import hashlib, json, os, sys
+root = "/opt/block/src"; want = json.loads(sys.argv[1]); digest = sys.argv[2:] == ["hash"]
 skip = {".git", "__pycache__", "node_modules", ".github", "docs", "doc", "tests", "test", ".ipynb_checkpoints"}
 tree = []
 for d, dirs, files in os.walk(root):
@@ -82,10 +82,17 @@ for rel in want:
         break
     budget -= len(text)
     files[rel] = text
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 weights = []
 for d, _, fs in os.walk("/opt/block/weights"):
-    for f in fs:
-        weights.append([os.path.join(d, f), os.path.getsize(os.path.join(d, f))])
+    for f in sorted(fs):
+        p = os.path.join(d, f)
+        weights.append([p, os.path.getsize(p), sha256(p) if digest else ""])
 try:
     from importlib import metadata
     pkgs = sorted(f"{x.metadata['Name']}=={x.version}" for x in metadata.distributions() if x.metadata["Name"])
@@ -161,14 +168,22 @@ SCHEMA: dict[str, Any] = {
 
 # ─── inspection ───────────────────────────────────────────────────────────────
 
-def inspect_image(image: str, want: list[str], docker: DockerCLI | None = None) -> dict:
-    r = run_in_block(image, ["python", "-c", _INSPECT, json.dumps(want)], None, None, docker=docker)
+def inspect_image(image: str, want: list[str], docker: DockerCLI | None = None, digest: bool = False) -> dict:
+    """The image's repository tree, README, the ``want`` source files, weight files (with their SHA-256 when
+    ``digest``) and packages."""
+    r = run_in_block(image, ["python", "-c", _INSPECT, json.dumps(want), *(["hash"] if digest else [])], None, None, docker=docker)
     if r.status != "ok":
         raise WrapError(f"could not inspect the image ({r.status}): {verify.run_log(r)[-500:]}")
     try:
         return json.loads(r.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError) as e:
         raise WrapError("the image inspection printed no result") from e
+
+
+def weight_records(found: list[list]) -> list[dict[str, str]]:
+    """The image's weight files as the manifest keeps them: file (under /opt/block/weights), bytes and SHA-256."""
+    return [{"file": str(w[0]).removeprefix("/opt/block/weights/"), "bytes": str(w[1]), "sha256": str(w[2] if len(w) > 2 else "")}
+            for w in found]
 
 
 def pick_files(tree: list[list], entry_points: list[str]) -> list[str]:
@@ -186,7 +201,7 @@ def pick_files(tree: list[list], entry_points: list[str]) -> list[str]:
 def prompt(card: dict | None, info: dict) -> str:
     tree = "\n".join(f"{p} ({s:,} B)" for p, s in info["tree"][:900])
     files = "\n\n".join(f"### {p}\n```python\n{t}\n```" for p, t in info["files"].items())
-    weights = "\n".join(f"{p} ({s:,} B)" for p, s in info["weights"]) or "(none were downloaded)"
+    weights = "\n".join(f"{w[0]} ({w[1]:,} B)" for w in info["weights"]) or "(none were downloaded)"
     pkgs = ", ".join(info["packages"][:250])
     return (f"Method Card:\n{json.dumps(card or {}, default=str)[:12000]}\n\nPython {info['python']}. Installed packages: {pkgs}\n\n"
             f"Weights downloaded at build time:\n{weights}\n\nRepository tree (/opt/block/src):\n{tree}\n\n"
@@ -433,7 +448,7 @@ class WrapStore:
         self._update(job.id, "Inspecting the built image", stage="inspecting")
         first = inspect_image(job.image, [], docker)
         entries = [e.get("path", "") for e in ((card or {}).get("entry_points") or {}).get("value") or [] if isinstance(e, dict)]
-        info = inspect_image(job.image, pick_files(first["tree"], entries), docker)
+        info = inspect_image(job.image, pick_files(first["tree"], entries), docker, digest=True)
         self._update(job.id, f"Read {len(info['tree'])} files in the tree, {len(info['files'])} source files, "
                              f"{len(info['weights'])} weight file(s)")
         user = prompt(card, info)
@@ -475,22 +490,24 @@ class WrapStore:
             raise WrapError("no adapter both passed the smoke test and agreed with the repository's example: " + "; ".join(
                 f"{lv['level']}: {lv['detail'][:300]}" for lv in v.levels if lv["status"] == "fail"))
         self._update(job.id, "Registering the block", stage="registering")
-        manifest = self._manifest(job, proposal, card, paper, repo, commit, v, license_)
+        weights = weight_records(info["weights"])
+        manifest = self._manifest(job, proposal, card, paper, repo, commit, v, license_, weights)
         verification = {**v.to_dict(), "image": job.image, "commit": commit, "adapter": adapter.adapter_hash(proposal["adapter"]),
-                        "backend": backend, "notes": proposal["notes"], "example": proposal["example"], "verified_at": _now()}
+                        "backend": backend, "notes": proposal["notes"], "example": proposal["example"], "verified_at": _now(),
+                        "weights": weights}
         self.registry.save(manifest, proposal["adapter"], card, verification, "\n".join(info["packages"]))
         self._update(job.id, f"Registered {manifest.id} ({v.trust})", status="done", stage="done", block_id=manifest.id,
                      trust=v.trust, verification=verification)
 
     def _manifest(self, job: WrapJob, proposal: dict, card: dict | None, paper: dict, repo: str, commit: str,
-                  v: verify.Verification, license_: str | None = None) -> BlockManifest:
+                  v: verify.Verification, license_: str | None = None, weights: list[dict] | None = None) -> BlockManifest:
         task = ((card or {}).get("task") or {}).get("value")
         slug = job.image.split("/")[-1].split(":")[0]
         block_id = job.block_id or block_id_for(paper, slug, task)
         title = paper.get("title") or slug
         return BlockManifest(
             id=block_id, name=f"{title}"[:120], version=f"{commit[:7] or 'local'}+{adapter.adapter_hash(proposal['adapter'])[:8]}",
-            source=BlockSource(paper=paper or None, repo={"url": repo, "commit": commit} if repo else None),
+            source=BlockSource(paper=paper or None, repo={"url": repo, "commit": commit} if repo else None, weights=weights or []),
             inputs=[PortSpec(name=p["name"], type=p["type"], doc=p["doc"], optional=p["optional"]) for p in proposal["inputs"]],
             outputs=[PortSpec(name=p["name"], type=p["type"], doc=p["doc"]) for p in proposal["outputs"]],
             params=[ParamSpec(name=p["name"], type=p["type"], default=p["default"], range=p["range"], choices=p["choices"],

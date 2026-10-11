@@ -4,6 +4,8 @@ What a report holds comes from the run, never from a model:
 - **data:** each dataset node's dataset (rows, columns, where it came from, tags);
 - **methods:** every node in run order with its settings, how it ran, and for pack tools and paper blocks their
   trust level and references;
+- **paper blocks:** for each block, the repository and its full commit, the image, the adapter, the last check, the
+  weight files with their SHA-256 fingerprints and the licences, so a reader can tell exactly what ran;
 - **results:** the outputs of the result nodes (the Ask answer nodes, or the pipeline's last nodes): tables (first
   rows), charts (drawn with matplotlib from the chart's own rows), text, models and files;
 - **sources:** the citation tracker numbers every dataset, referenced method and result, and each section cites them.
@@ -44,6 +46,8 @@ TRUST_TEXT = {
     "failed": "failed its tests",
     "untested": "not tested",
     "unverified": "not verified",
+    "example": "agrees with the repository's own example output or ground truth",     # paper blocks
+    "smoke": "ran on a synthetic input and produced valid output",
 }
 STATUS_TEXT = {
     "done": "Ran", "cached": "Reused a cached result", "error": "Failed", "skipped": "Skipped: an upstream step failed",
@@ -142,6 +146,55 @@ def _ancestors(nid: str, edges: list[dict]) -> set[str]:
                 out.add(e["source"])
                 stack.append(e["source"])
     return out
+
+
+def _size(n: str | int | None) -> str:
+    try:
+        b = float(n or 0)
+    except ValueError:
+        return ""
+    for unit in ("B", "KB", "MB", "GB"):
+        if b < 1024 or unit == "GB":
+            return f"{b:.0f} {unit}" if unit == "B" else f"{b:.1f} {unit}"
+        b /= 1024
+    return ""
+
+
+def _block_detail(spec, label: str, n: int) -> dict[str, Any] | None:
+    """What a paper block node ran: code at its commit, image, adapter, last check, weights and licences."""
+    block_id = (spec.badge or {}).get("block_id")
+    if not block_id:
+        return None
+    from services.blocks.registry import get_registry as blocks
+    reg = blocks()
+    m = reg.get(block_id)
+    if not m:
+        return {"n": n, "label": md(label), "name": md(block_id), "missing": True}
+    v = reg.verification(m.id) or {}
+    paper, repo, lic = m.source.paper or {}, m.source.repo or {}, m.license
+    recorded = v.get("weights") if isinstance(v.get("weights"), list) else (m.source.weights or None)
+    weights = [f"{_code(w.get('file') or w.get('uri') or '?')} ({_size(w.get('bytes'))}), SHA-256 {_code(w['sha256'])}"
+               if w.get("sha256") else f"{_code(w.get('file') or w.get('uri') or '?')} ({_size(w.get('bytes'))}), not fingerprinted"
+               for w in recorded or []]
+    if recorded is None:
+        weights_note = "not recorded (the block was wrapped before ARE kept weight fingerprints; wrap it again to record them)"
+    elif not recorded:
+        weights_note = "none: no weight files were downloaded into the image at build time"
+    else:
+        weights_note = ""
+    levels = "; ".join(f"{lv.get('level')} {lv.get('status')}" for lv in v.get("levels") or [] if isinstance(lv, dict))
+    licence = "; ".join(x for x in (f"code {md(lic.code)}" if lic.code else "code: not stated",
+                                     f"weights {md(lic.weights)}" if lic.weights else "weights: not stated",
+                                     "commercial use allowed" if lic.commercial_use else "commercial use not allowed"
+                                     if lic.commercial_use is False else "") if x)
+    paper_ref = paper.get("arxiv") and f"arXiv:{paper['arxiv']}" or paper.get("doi") and f"doi:{paper['doi']}" or ""
+    return {"n": n, "label": md(label), "name": md(m.name), "id": _code(m.id), "missing": False,
+            "paper": md(paper.get("title") or "") + (f" ({md(paper_ref)})" if paper_ref else ""),
+            "code": md(repo.get("url") or ""), "commit": _code(repo.get("commit") or "unknown"),
+            "image": _code(m.runtime.image or "none"), "adapter": _code((m.trust or {}).get("adapter") or v.get("adapter") or "unknown"),
+            "trust": TRUST_TEXT.get(str((m.trust or {}).get("level")), str((m.trust or {}).get("level") or "unverified")),
+            "checks": md(levels), "verified_at": md(str(v.get("verified_at") or (m.trust or {}).get("verified_at") or "")[:10]),
+            "weights": weights, "weights_note": weights_note, "licence": licence}
 
 
 class _Results:
@@ -261,7 +314,7 @@ def build_context(graph: dict, folder: Path, *, title: str, states: dict | None 
                          "source": md(origin[0].upper() + origin[1:]) + ".", "tags": md(", ".join(info.tags)),
                          "description": md(info.description), "cite": dataset_cite[nid]})
 
-    steps, code = [], []
+    steps, code, blocks = [], [], []
     for nid in seq:
         node, spec = nodes[nid], REGISTRY[nodes[nid]["type"]]
         params = engine._params(node)                # the settings the node ran with, defaults included
@@ -276,6 +329,8 @@ def build_context(graph: dict, folder: Path, *, title: str, states: dict | None 
                 lang = "sql" if "sql" in spec.id else "r" if spec.id.endswith("_r") else "python"
                 code.append({"n": number[nid], "label": md(label[nid]), "lang": lang, "text": str(params[p.key]).strip()})
         refs, trust = _references(spec)
+        if (detail := _block_detail(spec, label[nid], number[nid])) is not None:
+            blocks.append(detail)
         cite = tracker.add_citation(nid, "method", label[nid], "; ".join(refs), "Methods") if refs else None
         status_text = STATUS_TEXT.get(status, status)
         if status == "done" and st.get("duration_ms") is not None:
@@ -325,7 +380,7 @@ def build_context(graph: dict, folder: Path, *, title: str, states: dict | None 
         "title": md(title), "report_title": md(title), "generated": when.strftime("%d %B %Y, %H:%M"),
         "generated_date": when.strftime("%d %B %Y"), "pipeline": md(pipeline), "question": md(question),
         "summary": (summary or "").strip()[:MAX_TEXT], "caveats": [md(c) for c in caveats or []],
-        "datasets": datasets, "steps": steps, "results": results, "citations": citations, "code": code,
+        "datasets": datasets, "steps": steps, "results": results, "citations": citations, "code": code, "blocks": blocks,
         "run_id": run_id or "", "ran_now": ran_now, "warnings": warnings, "charts": res.charts,
     }
     ctx.update(_legacy(ctx))

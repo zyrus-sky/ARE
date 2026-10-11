@@ -200,8 +200,20 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
           {m.trust.summary && <p style={{ fontSize: 12.5, color: 'var(--text-2)', margin: '8px 0 0' }}>{m.trust.summary}</p>}
           <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 6 }}>
             {m.source.repo && <>Code <a href={m.source.repo.url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>{m.source.repo.url.replace('https://github.com/', '')}</a> @ {m.source.repo.commit.slice(0, 7)} · </>}
-            licence {m.license.code ?? 'unknown'} · image <code>{m.runtime.image}</code>
+            licence {m.license.code ?? 'unknown'}{m.license.weights ? ` (weights ${m.license.weights})` : ''} · image <code>{m.runtime.image}</code>
           </div>
+          {(m.source.weights?.length ?? 0) > 0 && (
+            <>
+              <div style={sectionLabel}>Weights</div>
+              {m.source.weights!.map(w => (
+                <div key={w.file ?? w.uri} style={{ fontSize: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <code>{w.file ?? w.uri}</code>
+                  {w.bytes && <span className="num" style={{ color: 'var(--text-3)' }}>{(Number(w.bytes) / 1e6).toFixed(1)} MB</span>}
+                  {w.sha256 && <span className="num" title={`SHA-256 ${w.sha256}`} style={{ color: 'var(--text-3)' }}>sha256 {w.sha256.slice(0, 16)}…</span>}
+                </div>
+              ))}
+            </>
+          )}
           <div style={sectionLabel}>Ports</div>
           {[...m.inputs.map(p => ({ ...p, dir: 'in' })), ...m.outputs.map(p => ({ ...p, dir: 'out' }))].map(p => (
             <div key={`${p.dir}${p.name}`} style={{ fontSize: 12, display: 'flex', gap: 8 }}>

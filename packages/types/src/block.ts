@@ -43,7 +43,8 @@ export interface BlockRuntime {
 export interface BlockSource {
   paper?: { arxiv?: string; doi?: string; title?: string };
   repo?: { url: string; commit: string };
-  weights?: { uri: string; sha256?: string; license?: string }[];
+  /** weight files in the image, fingerprinted when the block was wrapped (file under /opt/block/weights, bytes as text) */
+  weights?: { uri?: string; file?: string; bytes?: string; sha256?: string; license?: string }[];
 }
 
 export interface BlockLicense {

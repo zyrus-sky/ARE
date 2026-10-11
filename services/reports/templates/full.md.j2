@@ -34,6 +34,23 @@ This pipeline reads no dataset from the catalog.
 {{ s.n }}. **{{ s.label }}**{% if s.kind %} ({{ s.kind }}){% endif %}{% if s.cite %} [{{ s.cite }}]{% endif %}.{% if s.inputs %} Takes {{ s.inputs | join(", ") }}.{% endif %}{% if s.settings_text %} {{ s.settings_text }}.{% endif %} {{ s.status_text }}{% if s.trust %} Trust: {{ s.trust_text }}.{% endif %}
 
 {% endfor %}
+{% if blocks %}
+## Paper blocks
+
+{% for b in blocks %}
+{% if b.missing %}
+- Step {{ b.n }}, **{{ b.label }}**: the block {{ b.name }} is no longer in this ARE's registry.
+{% else %}
+**Step {{ b.n }}, {{ b.label }}** ({{ b.id }}){% if b.paper %}: {{ b.paper }}{% endif %}.
+
+- Code: {{ b.code }} at commit {{ b.commit }}, in the image {{ b.image }}, run by the adapter {{ b.adapter }}.
+- Last check: {{ b.trust }}{% if b.checks %} ({{ b.checks }}){% endif %}{% if b.verified_at %}, {{ b.verified_at }}{% endif %}.
+- Weights: {% if b.weights %}{{ b.weights | join("; ") }}{% else %}{{ b.weights_note }}{% endif %}.
+- Licences: {{ b.licence }}.
+{% endif %}
+
+{% endfor %}
+{% endif %}
 {% if ran_now %}
 *No earlier run was given, so the pipeline was run to make this report (cached results were reused where nothing had changed).*
 
