@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle, GitBranch, Loader2, Package, RefreshCw, Trash
 import { PageHeader } from '../shell/PageHeader';
 import { Segmented } from '../ui/Segmented';
 import { btn, errorBox, input } from '../data-sources/styles';
+import { API_BASE } from '../../lib/api';
 
 interface PluginManifest {
   id: string;
@@ -23,7 +24,7 @@ interface PluginManifest {
   };
 }
 
-const API = 'http://localhost:8000';
+const API = API_BASE;                        // same origin: works through the dev proxy, the built app and a tunnel
 
 export function PluginManager() {
   const [plugins, setPlugins] = useState<PluginManifest[]>([]);

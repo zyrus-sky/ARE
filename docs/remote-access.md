@@ -5,7 +5,8 @@ ARE runs on your PC. A Cloudflare Tunnel lets you open it from anywhere without 
 
 **ARE has no login of its own.** Through its API, anyone who reaches it could read files on your PC by their path,
 delete data, install plugins and packs, and use your agy and Claude accounts. So every request that comes through a
-tunnel must pass a password gate (in `apps/desktop/vite.config.ts`):
+tunnel must pass a password gate (in `apps/desktop/vite.config.ts` for the dev server, and in
+`services/orchestrator/webapp.py` for the backend, which serves the built app):
 
 - Cloudflare marks every request it forwards (`cf-connecting-ip`, `cf-ray`); requests made on your PC never carry
   those headers, so local use needs no password;
@@ -41,6 +42,21 @@ the tunnel keeps running in the background: `./tunnel.ps1 -Stop` turns it off (t
 
 Quick tunnels are meant for testing and demos: Cloudflare gives no uptime guarantee for them.
 
+## Faster remote use: the built app
+
+By default the tunnel reaches Vite's development server, which sends hundreds of small source files to every visitor.
+`-Built` builds the app once and tunnels to the backend instead, which serves the build at `http://localhost:8000`
+next to the API (same password gate):
+
+```
+./run.ps1                 # ARE as usual (the backend must be running)
+./tunnel.ps1 -Built       # npm run build, then the tunnel to :8000
+./tunnel.ps1 -Built -NoBuild   # reuse the last build (rebuild after updating ARE)
+```
+
+`-Built` works with `-Hostname` and the password options too. On this PC, `http://localhost:8000` shows the last
+build; `http://localhost:1420` is still the development server with the latest code.
+
 ## Your own domain: a fixed address with Cloudflare Access
 
 For a fixed address such as `https://are.zyrus-sky.qzz.io`, add a domain to a free Cloudflare account and put
@@ -71,4 +87,7 @@ Visitors then pass the Access login and ARE's password.
 - The tunnel works only while `tunnel.ps1` runs, your PC is on and ARE is running.
 - Everyone you let in has full use of ARE, including your data and agent accounts. Share the address and password
   only with people you trust.
-- ARE runs Vite's development server; over the internet it is slower than locally.
+- Without `-Built`, visitors get Vite's development server, which is slow over the internet; use `-Built` for
+  anything longer than a quick look.
+- If a tunnel ended without cleaning up, `data/tunnel/password.json` stays behind. It opens nothing by itself (no
+  tunnel, no remote access), and `./tunnel.ps1 -Stop` removes it.

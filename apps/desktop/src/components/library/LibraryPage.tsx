@@ -13,6 +13,7 @@ import {
   GitBranch, Box, FileText, Scale, Cpu, Database, ChevronDown, ChevronRight, ExternalLink, Globe,
 } from 'lucide-react';
 import type { AppPage } from '../nav/AppNavRail';
+import { API_BASE } from '../../lib/api';
 import type {
   IntakeJob, ReadinessReport, MethodCard, Evidenced, Evidence, Availability, StageState, BuildJob, SandboxStatus, WebFinding,
 } from '../../../../../packages/types/src/block';
@@ -23,7 +24,7 @@ interface LibraryPageProps {
   onOpenInCanvas?: (p: IncomingPipeline) => void;
 }
 
-const API = 'http://localhost:8000';
+const API = API_BASE;                        // same origin: works through the dev proxy, the built app and a tunnel
 const ACCENT = 'var(--accent)';
 
 /** Stages beyond S3 are shown so users see where a paper is in the whole pipeline (implementation_plan.md §4). */

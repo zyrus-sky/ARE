@@ -34,6 +34,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Requests that came through a Cloudflare tunnel need the stored password (services/orchestrator/webapp.py)
+from services.orchestrator.webapp import TunnelGate, mount as mount_built_app
+app.add_middleware(TunnelGate)
 
 from services.orchestrator.formula_gen.api import router as formula_router
 from services.intake.api import router as intake_router
@@ -272,6 +275,10 @@ def uninstall_plugin(plugin_id: str):
     except PluginInstallError as e:
         raise _plugin_error(e)
     return {"status": "ok", "plugin_id": plugin_id}
+
+
+# ─── The built app (last: it answers every path no API route took) ────────────
+mount_built_app(app)
 
 
 # ─── Entrypoint ───────────────────────────────────────────────────────────────

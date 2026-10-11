@@ -6,12 +6,14 @@
 #   ./tunnel.ps1 -SavePassword            save a fixed password (asked twice, hidden; stored encrypted for your Windows
 #                                         account only); later runs use it. -ForgetPassword goes back to random ones
 #   ./tunnel.ps1 -Hostname are.example.io your own domain on Cloudflare, protected by Cloudflare Access
+#   ./tunnel.ps1 -Built                   faster for remote use: build the app (npm run build) and tunnel to the backend,
+#                                         which serves it on http://localhost:8000 (-NoBuild reuses the last build)
 #   ./tunnel.ps1 -Stop                    stop a tunnel whose window was closed, and turn remote access off
 #
 # ARE has no login of its own: through the API anyone could read files on this PC by path, delete data and use your
 # agy and Claude accounts. So the tunnel only stays up once the script has checked that an anonymous visitor is
-# turned away. The tunnel forwards to the desktop app on http://localhost:1420, which passes /api to the backend;
-# start ARE first (./run.ps1). Local use on this PC never needs the password.
+# turned away. The tunnel forwards to the desktop app on http://localhost:1420, which passes /api to the backend
+# (with -Built, to the backend itself); start ARE first (./run.ps1). Local use on this PC never needs the password.
 
 param(
     [string]$Hostname,
@@ -20,6 +22,8 @@ param(
     [string]$User = "are",
     [switch]$SavePassword,
     [switch]$ForgetPassword,
+    [switch]$Built,
+    [switch]$NoBuild,
     [switch]$Stop
 )
 
@@ -29,6 +33,9 @@ function Say($text, $color = "Gray") { Write-Host $text -ForegroundColor $color 
 
 $dataDir = Join-Path $root "data\tunnel"
 $pwFile = Join-Path $dataDir "password.json"            # the active gate (removed when the tunnel stops)
+# the dev server (Vite, which proxies /api), or with -Built the backend serving apps/desktop/dist; both check the password
+$port = if ($Built) { 8000 } else { 1420 }
+$origin = "http://localhost:$port"
 $savedFile = Join-Path $dataDir "saved-password.txt"    # the fixed password, encrypted with Windows DPAPI
 
 function Plain($secure) { (New-Object System.Net.NetworkCredential("", $secure)).Password }
@@ -36,7 +43,7 @@ function Plain($secure) { (New-Object System.Net.NetworkCredential("", $secure))
 function Stop-Leftovers {
     # tunnels this script started earlier whose window was closed instead of stopped with Ctrl+C
     $mine = Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" -ErrorAction SilentlyContinue |
-            Where-Object { $_.CommandLine -match '--url http://localhost:1420' -or $_.CommandLine -match "\.cloudflared\\$TunnelName\.yml" }
+            Where-Object { $_.CommandLine -match '--url http://localhost:(1420|8000)' -or $_.CommandLine -match "\.cloudflared\\$TunnelName\.yml" }
     foreach ($p in $mine) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
     return @($mine).Count
 }
@@ -74,8 +81,22 @@ $exe = if ($cf) { $cf.Source } else {
         Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $exe) { Say "cloudflared is not installed: winget install --id Cloudflare.cloudflared" Red; exit 1 }
-try { $null = Invoke-WebRequest -Uri "http://localhost:1420" -UseBasicParsing -TimeoutSec 5 }
-catch { Say "ARE is not running on http://localhost:1420. Start it first: ./run.ps1" Red; exit 1 }
+if ($Built -and -not $NoBuild) {
+    Say "Building the app (npm run build) ..." Green
+    Push-Location (Join-Path $root "apps\desktop")
+    & cmd.exe /c "npm run build"
+    $built = $LASTEXITCODE -eq 0
+    Pop-Location
+    if (-not $built) { Say "The build failed (above); nothing was put online." Red; exit 1 }
+}
+if ($Built -and -not (Test-Path (Join-Path $root "apps\desktop\dist\index.html"))) {
+    Say "There is no build yet: run without -NoBuild, or npm run build in apps\desktop." Red; exit 1
+}
+try { $null = Invoke-WebRequest -Uri $origin -UseBasicParsing -TimeoutSec 5 }
+catch {
+    $what = if ($Built) { "The backend is not answering on $origin" } else { "ARE is not running on $origin" }
+    Say "$what. Start it first: ./run.ps1" Red; exit 1
+}
 
 function Status($url, $cred) {
     # status code (and redirect target) of a request through the tunnel, without following redirects
@@ -123,7 +144,7 @@ try {
         # Host header rewritten to localhost so Vite's host check accepts it; Cloudflare's cf-* headers still mark
         # every tunnel request, which is what the password gate keys on.
         $proc = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden -RedirectStandardError $log `
-            -ArgumentList "tunnel", "--no-autoupdate", "--url", "http://localhost:1420", "--http-host-header", "localhost:1420"
+            -ArgumentList "tunnel", "--no-autoupdate", "--url", $origin, "--http-host-header", "localhost:$port"
         $url = $null
         $deadline = (Get-Date).AddSeconds(45)
         while (-not $url -and (Get-Date) -lt $deadline -and -not $proc.HasExited) {
@@ -146,7 +167,8 @@ try {
         $authed = Status "$url/" "${User}:$Password"
         if ($anon -notmatch "^401" -or $authed -notmatch "^200") {
             Say "Stopping: the password gate is not working as it should (anonymous: '$anon', with password: '$authed')." Red
-            Say "Make sure ARE was started after the latest apps/desktop/vite.config.ts (restart ./run.ps1)." Yellow
+            $gate = if ($Built) { "services/orchestrator/webapp.py" } else { "apps/desktop/vite.config.ts" }
+            Say "Make sure ARE was started after the latest $gate (restart ./run.ps1)." Yellow
             exit 1
         }
         Say "==================================================" Cyan
@@ -183,9 +205,9 @@ tunnel: $($tunnel.id)
 credentials-file: $creds
 ingress:
   - hostname: $Hostname
-    service: http://localhost:1420
+    service: $origin
     originRequest:
-      httpHostHeader: localhost:1420
+      httpHostHeader: localhost:$port
   - service: http_status:404
 "@ | Set-Content -Path $config -Encoding ascii
         Say "Starting the tunnel ..." Green
