@@ -91,6 +91,6 @@ def test_geo_outputs_list_tables_with_coordinates(client, tmp_path, monkeypatch)
     run = engine.register(graph)
     engine.execute(run)
     got = client.get("/api/flow/geo-outputs").json()
-    labels = {g["label"]: g for g in got}
+    labels = {g["label"]: g for g in got if g["run_id"] == run.id}          # other tests' runs are listed too
     assert set(labels) == {"Sites", "First 1"}
     assert labels["First 1"]["rows"] == 1 and labels["First 1"]["lat"] == "latitude" and labels["First 1"]["lon"] == "longitude"

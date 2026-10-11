@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { CheckCircle2, CircleDashed, Loader2, Play, XCircle } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Download, Loader2, Play, XCircle } from 'lucide-react';
 import { CategoryIcon } from './categoryIcons';
-import { CATEGORY_COLORS, TRUST_STYLE, type NodeSpec, type NodeState, type PortType } from './flowApi';
+import { CATEGORY_COLORS, TRUST_STYLE, outputFileUrl, type NodeSpec, type NodeState, type PortType } from './flowApi';
 
 export interface FlowNodeData extends Record<string, unknown> {
   nodeType: string;
@@ -52,6 +52,11 @@ export const FlowNode = memo(function FlowNode({ id, data, selected }: NodeProps
   const color = CATEGORY_COLORS[spec?.category ?? ''] ?? 'var(--text-3)';
   const err = d.state?.status === 'error';
   const rows = Math.max(spec?.inputs.length ?? 0, spec?.outputs.length ?? 0, 1);
+  // a node that made one file (Export file, a report or model file): download it from the card, which also works remotely
+  const st = d.state;
+  const one = !d.stale && st?.key && (st.status === 'done' || st.status === 'cached')
+    ? Object.entries(st.outputs ?? {}).find(([, o]) => o.kind === 'files' && (o.value as { count?: number } | null)?.count === 1) : undefined;
+  const oneFile = one ? (one[1].value as { files?: string[] }).files?.[0] : undefined;
   return (
     <div style={{ minWidth: d.adapter ? 150 : 196, maxWidth: 264, background: 'var(--surface)', color: 'var(--text)', borderRadius: 'var(--radius-panel)', fontSize: 12.5,
       border: `1px ${d.adapter ? 'dashed' : 'solid'} ${selected ? 'var(--accent)' : err ? 'var(--danger)' : 'var(--line-control)'}`,
@@ -88,8 +93,16 @@ export const FlowNode = memo(function FlowNode({ id, data, selected }: NodeProps
       </div>
       {(d.state && d.state.status !== 'pending') && (
         <div className="num" title={d.state.error ?? undefined} style={{ padding: '4px 8px 5px', fontSize: 11.5, color: err ? 'var(--danger)' : d.stale ? 'var(--text-3)' : 'var(--text-2)', background: 'var(--surface-2)', borderRadius: '0 0 var(--radius-panel) var(--radius-panel)',
-          borderTop: '1px solid var(--line)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {d.stale ? 'changed — run again' : summary(d.state)}{d.state.duration_ms != null && !d.stale && !err ? ` · ${d.state.status === 'cached' ? 'cached' : `${Math.round(d.state.duration_ms)} ms`}` : ''}
+          borderTop: '1px solid var(--line)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', gap: 6 }}>
+          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {d.stale ? 'changed — run again' : summary(d.state)}{d.state.duration_ms != null && !d.stale && !err ? ` · ${d.state.status === 'cached' ? 'cached' : `${Math.round(d.state.duration_ms)} ms`}` : ''}
+          </span>
+          {one && oneFile && st?.key && (
+            <a className="nodrag" href={outputFileUrl(st.key, one[0], oneFile)} download={oneFile} onClick={e => e.stopPropagation()} title={`Download ${oneFile}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: 'var(--accent)', textDecoration: 'none', flexShrink: 0 }}>
+              <Download size={11} /> Download
+            </a>
+          )}
         </div>
       )}
     </div>

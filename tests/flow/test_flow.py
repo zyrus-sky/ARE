@@ -178,6 +178,26 @@ def test_side_effect_nodes_save_and_export(isolated, tmp_path):
     assert out_file.read_text().splitlines()[0].startswith("region,product")
 
 
+def test_export_without_a_path_keeps_the_file_for_download(isolated):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from services.flow.api import router
+    g = {"nodes": [n("src", "dataset_source", dataset=isolated["sales"]), n("exp", "export_file", name="Sales: Q1/24", format="xlsx")],
+         "edges": [e("src", "exp")]}
+    st = run(g).states["exp"]
+    assert st.status == "done", st.error
+    f = st.outputs["file"]
+    assert f["kind"] == "files" and f["value"]["files"] == ["Sales_Q1_24.xlsx"] and f["value"]["count"] == 1
+    assert st.outputs["out"]["rows"] == 40                               # the table still flows on
+    app = FastAPI()
+    app.include_router(router)
+    res = TestClient(app).get(f"/api/flow/outputs/{st.key}/file", params={"port": "file", "name": "Sales_Q1_24.xlsx"})
+    assert res.status_code == 200 and res.content[:2] == b"PK" and "Sales_Q1_24.xlsx" in res.headers["content-disposition"]
+    bad = run({"nodes": [n("src", "dataset_source", dataset=isolated["sales"]), n("exp", "export_file", path="relative/out.csv")],
+               "edges": [e("src", "exp")]}).states["exp"]
+    assert bad.status == "error" and "full path" in bad.error
+
+
 def test_cancellation_stops_the_run(isolated):
     g = {"nodes": [n("syn", "synthetic_data", rows=10, columns=[{"name": "id", "kind": "id"}]), n("l", "limit_rows", n=1)],
          "edges": [e("syn", "l")]}

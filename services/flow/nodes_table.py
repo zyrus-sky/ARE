@@ -118,31 +118,46 @@ def save_dataset(ctx: Ctx, inputs, p):
     return {"out": inputs["in"]}
 
 
-@node("export_file", "Export file", "Input / output", "Write the table to a file on this computer.", icon="📤",
-      inputs=IN, outputs=OUT,
-      params=[Param("path", "File path", required=True, help="e.g. D:\\results\\output.csv"),
-              Param("format", "Format", "select", "csv", options=["csv", "xlsx", "parquet", "json"])])
+EXPORT_EXT = {"csv": ".csv", "xlsx": ".xlsx", "parquet": ".parquet", "json": ".json"}
+
+
+@node("export_file", "Export file", "Input / output",
+      "Write the table to a file: it is kept with the run (download it from the node) and, with a path, also saved there.",
+      icon="📤", inputs=IN, outputs=[Port("out", "Table"), Port("file", "File", "files", data_type="Document")],
+      params=[Param("name", "File name", default="export", help="without extension; the format adds it"),
+              Param("format", "Format", "select", "csv", options=["csv", "xlsx", "parquet", "json"]),
+              Param("path", "Also save to (optional)",
+                    help="a full path on the computer running ARE, e.g. D:\\results\\output.csv; leave empty when using ARE remotely")])
 def export_file(ctx: Ctx, inputs, p):
-    path = Path(str(p.get("path") or "")).expanduser()
     fmt = p.get("format") or "csv"
-    if not path.is_absolute():
-        raise NodeError("use a full path, e.g. D:\\results\\output.csv")
-    if path.suffix.lower() != {"csv": ".csv", "xlsx": ".xlsx", "parquet": ".parquet", "json": ".json"}[fmt]:
-        path = path.with_suffix({"csv": ".csv", "xlsx": ".xlsx", "parquet": ".parquet", "json": ".json"}[fmt])
-    path.parent.mkdir(parents=True, exist_ok=True)
+    ext = EXPORT_EXT[fmt]
+    stem = re.sub(r"[^\w.-]+", "_", str(p.get("name") or "").strip()).strip("._")[:80] or "export"
+    folder = ctx.out_dir / "file"
+    folder.mkdir(parents=True, exist_ok=True)
+    kept = folder / f"{stem}{ext}"
     if fmt == "parquet":
-        shutil.copy2(inputs["in"].path, path)
+        shutil.copy2(inputs["in"].path, kept)
     elif fmt == "xlsx":
-        ctx.df(inputs["in"]).to_excel(path, index=False, engine="openpyxl")
+        ctx.df(inputs["in"]).to_excel(kept, index=False, engine="openpyxl")
     else:
         con = ctx.con()
         try:
             opts = "FORMAT csv, HEADER true" if fmt == "csv" else "FORMAT json, ARRAY true"
-            con.execute(f"COPY (SELECT * FROM {ctx.source(inputs['in'])}) TO {quote_str(str(path))} ({opts})")
+            con.execute(f"COPY (SELECT * FROM {ctx.source(inputs['in'])}) TO {quote_str(str(kept))} ({opts})")
         finally:
             con.close()
-    ctx.log(f"wrote {path}")
-    return {"out": inputs["in"]}
+    ctx.log(f"wrote {kept.name} ({kept.stat().st_size:,} bytes); download it from the node")
+    raw = str(p.get("path") or "").strip()
+    if raw:
+        path = Path(raw).expanduser()
+        if not path.is_absolute():
+            raise NodeError("use a full path, e.g. D:\\results\\output.csv, or leave it empty and download the file")
+        if path.suffix.lower() != ext:
+            path = path.with_suffix(ext)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(kept, path)
+        ctx.log(f"also saved to {path}")
+    return {"out": inputs["in"], "file": ctx.files_artifact(folder, "Document")}
 
 
 # ─── row and column transforms ────────────────────────────────────────────────
