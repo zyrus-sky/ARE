@@ -1,0 +1,170 @@
+Proposal (needs approval, AGENTS.md §2): known patches for installed dependencies; the first one lets SatMAE build.
+
+SatMAE (sustainlab-group/SatMAE @0b210ac, docs/build_pilot_results.md round 2) installs its recorded environment, but
+its smoke import fails: timm==0.3.2 imports torch._six.container_abcs, which torch 1.9 removed. The MAE README (which
+SatMAE builds on) tells users to change that one line in timm by hand. This is the plan's P3 "approved patch" case.
+
+What it adds to services/sandbox/container/builder.py:
+- KNOWN_PATCHES, a table of reviewed patches: package, versions, the exact import error, the file in the package and
+  the text to replace, and why. It has one entry, the timm fix.
+- In _settle_imports (before the image is saved, network detached), a patch is applied when an import fails with
+  exactly its error, only to that package's installed files and only for the listed versions; each is tried once.
+  It is recorded in the build's repairs, so the Library and reports name it.
+- The repository's own code is never edited (test_repairs_never_touch_repository_code still holds); the network
+  policy and the allowlist are unchanged.
+
+Checked in a git worktree: tests/sandbox-security, tests/blocks and services/sandbox pass (2 new tests, one runs the
+patch script on a fake installed package). Not yet run as a live build: Podman was stopped. After approval: apply,
+then build SatMAE again from the Library.
+
+Applies on its own, or before or after 2026-10-08-build-allowlist-openmmlab.diff.
+
+--- a/services/sandbox/container/builder.py
++++ b/services/sandbox/container/builder.py
+@@ -354,6 +354,51 @@
+     return out
+ 
+ 
++# ─── Known patches for installed dependencies (P3 "approved patch", implementation_plan.md §21.11) ─────────────
++# Each one is reviewed by hand and fixes a released package version that no longer imports with today's libraries.
++# It is applied only when an import fails with exactly its error, only to that package's installed files (never the
++# repository's own code), and it is recorded in the build's repairs so the report names it.
++KNOWN_PATCHES: tuple[dict, ...] = (
++    {
++        "id": "timm-0.3-torch-six",
++        "package": "timm",
++        "versions": ("0.3.2",),
++        "error": "cannot import name 'container_abcs' from 'torch._six'",
++        "file": "models/layers/helpers.py",
++        "replace": (("from torch._six import container_abcs", "import collections.abc as container_abcs"),),
++        "why": "timm 0.3.2 imports torch._six.container_abcs, which torch 1.9 removed; the MAE and SatMAE authors "
++               "make the same one-line change (github.com/facebookresearch/mae#readme)",
++    },
++)
++
++_PATCH_SCRIPT = r'''
++import importlib.metadata as md, importlib.util as u, json, os, sys
++p = json.loads(sys.argv[1])
++try:
++    version = md.version(p["package"])
++except md.PackageNotFoundError:
++    print(json.dumps({"applied": False, "why": "not installed"})); raise SystemExit
++if version not in p["versions"]:
++    print(json.dumps({"applied": False, "why": "version " + version})); raise SystemExit
++spec = u.find_spec(p["package"])
++path = os.path.join(list(spec.submodule_search_locations)[0], p["file"])
++text = open(path, encoding="utf-8").read()
++new = text
++for old, rep in p["replace"]:
++    new = new.replace(old, rep)
++if new == text:
++    print(json.dumps({"applied": False, "why": "text not found"})); raise SystemExit
++open(path, "w", encoding="utf-8").write(new)
++print(json.dumps({"applied": True, "version": version, "file": path}))
++'''
++
++
++def known_patches_for(failed_imports: dict[str, str]) -> list[dict]:
++    """The known patches whose error an import failed with (each at most once)."""
++    errors = " ".join(str(e) for e in failed_imports.values())
++    return [p for p in KNOWN_PATCHES if p["error"] in errors]
++
++
+ def missing_python_modules(failed_imports: dict[str, str], allowed: set[str]) -> list[str]:
+     """Top-level modules named by ``No module named`` errors that may be installed: only names the repository imports
+     itself or that have a known PyPI mapping, never an arbitrary name from an error message (no guessing on PyPI)."""
+@@ -635,12 +680,34 @@
+             result.notes.append(f"replaced {', '.join(gui)} with {headless} (the same cv2 module without GUI system libraries)")
+         return ok
+ 
++    def _apply_known_patches(self, container: str, failed: dict[str, str], result: BuildResult, done: set[str]) -> bool:
++        """Known patches (KNOWN_PATCHES) for the errors the imports failed with; each is tried once."""
++        acted = False
++        for p in known_patches_for(failed):
++            if p["id"] in done:
++                continue
++            done.add(p["id"])
++            spec = {k: p[k] for k in ("package", "versions", "file", "replace")}
++            r = self.docker.exec(container, ["python", "-c", _PATCH_SCRIPT, json.dumps(spec)], timeout=120)
++            try:
++                out = json.loads(r.out.strip().splitlines()[-1])
++            except (ValueError, IndexError):
++                out = {"applied": False, "why": (r.err or r.out).strip()[-200:]}
++            if out.get("applied"):
++                result.repairs.append(f"known patch {p['id']}: {p['package']} {out.get('version')} ({p['why']})")
++                acted = True
++            else:
++                result.notes.append(f"known patch {p['id']} not applied: {out.get('why')}")
++        return acted
++
+     def _settle_imports(self, container: str, modules: list[str], allowed: set[str], gpu: bool,
+                         result: BuildResult) -> dict[str, str]:
+         """Before the image is saved, import what the smoke test will import and fix what can be fixed in place:
+-        a module the code needs indirectly is installed, opencv's GUI build is swapped for the headless one.
++        a module the code needs indirectly is installed, opencv's GUI build is swapped for the headless one, and a
++        known patch fixes a released dependency that no longer imports.
+         Returns the imports that still fail ({} when all import, or when the check could not run)."""
+         failed: dict[str, str] = {}
++        patched: set[str] = set()
+         for _ in range(3):
+             checked = self._check_imports(container, modules)
+             if checked is None:
+@@ -656,6 +723,7 @@
+                     result.notes.append("installed modules the code needs indirectly: " + ", ".join(installed))
+                     acted = True
+             acted = self._swap_opencv(container, failed, result) or acted
++            acted = self._apply_known_patches(container, failed, result, patched) or acted
+             if not acted:
+                 break
+         return failed
+--- a/tests/sandbox-security/test_container_policy.py
++++ b/tests/sandbox-security/test_container_policy.py
+@@ -10,8 +10,8 @@
+ import pytest
+ 
+ from services.sandbox.container import policy
+-from services.sandbox.container.builder import (EnvSpec, detect_env, missing_python_modules, missing_system_libraries,
+-                                                propose_repair)
++from services.sandbox.container.builder import (KNOWN_PATCHES, _PATCH_SCRIPT, EnvSpec, detect_env, known_patches_for,
++                                                missing_python_modules, missing_system_libraries, propose_repair)
+ from services.sandbox.container.tools import picklescan, proxy
+ 
+ 
+@@ -182,6 +182,37 @@
+     assert missing_system_libraries({}) == [] and missing_python_modules({}, set()) == []
+ 
+ 
++def test_known_patches_match_only_their_own_error():
++    err = {"timm": "ImportError: cannot import name 'container_abcs' from 'torch._six' (/usr/local/lib/python3.8/site-packages/torch/_six.py)"}
++    assert [p["id"] for p in known_patches_for(err)] == ["timm-0.3-torch-six"]
++    assert known_patches_for({"timm": "No module named 'timm'"}) == []
++    assert known_patches_for({"other": "cannot import name 'inf' from 'torch._six'"}) == []
++    for p in KNOWN_PATCHES:             # every patch names one package, its versions, a file in it and why
++        assert p["package"] and p["versions"] and not p["file"].startswith(("/", "..")) and p["why"] and p["replace"]
++
++
++def test_known_patch_script_edits_only_the_matching_installed_version(tmp_path, monkeypatch):
++    import json
++    import subprocess
++    import sys
++    pkg = tmp_path / "site" / "fakepkg"
++    (pkg / "models" / "layers").mkdir(parents=True)
++    (pkg / "__init__.py").write_text("")
++    (pkg / "models" / "__init__.py").write_text("")
++    helpers = pkg / "models" / "layers" / "helpers.py"
++    helpers.write_text("from torch._six import container_abcs\n")
++    dist = tmp_path / "site" / "fakepkg-0.3.2.dist-info"
++    dist.mkdir()
++    (dist / "METADATA").write_text("Metadata-Version: 2.1\nName: fakepkg\nVersion: 0.3.2\n")
++    spec = {"package": "fakepkg", "versions": ["0.3.2"], "file": "models/layers/helpers.py",
++            "replace": [["from torch._six import container_abcs", "import collections.abc as container_abcs"]]}
++    run = lambda s: json.loads(subprocess.run([sys.executable, "-c", _PATCH_SCRIPT, json.dumps(s)], capture_output=True, text=True,
++                                              env={**os.environ, "PYTHONPATH": str(tmp_path / "site")}).stdout.strip().splitlines()[-1])
++    assert run({**spec, "versions": ["0.4.0"]}) == {"applied": False, "why": "version 0.3.2"}
++    assert run(spec)["applied"] and helpers.read_text() == "import collections.abc as container_abcs\n"
++    assert run(spec) == {"applied": False, "why": "text not found"}          # already patched: nothing to do
++
++
+ def test_repairs_never_touch_repository_code():
+     # The only outputs are a new requirements list and a base image name
+     out = propose_repair("No matching distribution found for foo==9.9 ", ["foo==9.9"], "python:3.11-slim", set())

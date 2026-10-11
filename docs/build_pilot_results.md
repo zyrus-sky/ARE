@@ -120,3 +120,5 @@ What the first attempts showed (DECISION-019):
 - **DeepForest:**
   - it loaded its model by Hugging Face name, which needs the network; adapters now load the local weight folder and build the torchvision backbone without ImageNet weights, since the fine-tuned checkpoint replaces them;
   - a repair padded empty results with a fake 1×1 "tree" so that the synthetic check would pass. ARE now accepts an empty result on synthetic input, and adapters may not pad outputs.
+
+**Proposals for the two remaining failures (2026-10-08, not applied):** `docs/proposals/2026-10-08-builder-known-patches-satmae.diff` (a reviewed patch table; the timm fix SatMAE needs) and `docs/proposals/2026-10-08-build-allowlist-openmmlab.diff` (OpenMMLab's wheel index on the build allowlist, and a rebuild that uses it for mmcv). Both pass the sandbox tests in a worktree; each needs a live build after approval.

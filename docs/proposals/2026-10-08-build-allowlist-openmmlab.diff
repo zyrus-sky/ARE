@@ -1,0 +1,157 @@
+Proposal (needs approval: AGENTS.md §2, and decision D2 for the build allowlist): OpenMMLab's wheel index, so
+hls-foundation-os builds.
+
+hls-foundation-os (NASA-IMPACT @3b6d401, docs/build_pilot_results.md round 2) depends on mmsegmentation 0.x, which
+needs mmcv 1.x (mmcv-full). mmcv 1.x has no build for Python 3.11 or torch 2.x, and PyPI only has its sources, which
+need CUDA tooling. OpenMMLab serves compiled wheels per torch version on download.openmmlab.com (mmcv's install
+guide: pip install mmcv-full -f https://download.openmmlab.com/mmcv/dist/{device}/{torch}/index.html).
+
+Changes:
+1. policy.py: download.openmmlab.com on the build allowlist. It is the only new host.
+2. builder.py: when mmcv fails to build or to import, the build runs once more on Python 3.9 with CPU torch 1.13.1 and
+   torchvision 0.14.1 pinned, and OpenMMLab's index for torch 1.13 in PIP_FIND_LINKS, so every pip call sees it
+   (nested installs from a setup.py too). The rebuild is recorded in the build's repairs. GPU builds and builds
+   without mmcv are unchanged.
+
+Checked in a git worktree: tests/sandbox-security, tests/blocks and services/sandbox pass (2 new tests). Not yet run
+as a live build: Podman was stopped. The first live build should confirm that OpenMMLab's torch 1.13 CPU index has
+an mmcv-full 1.7 wheel for Python 3.9 (cp39).
+
+Applies on its own, or before or after 2026-10-08-builder-known-patches-satmae.diff.
+
+--- a/services/sandbox/container/policy.py
++++ b/services/sandbox/container/policy.py
+@@ -18,6 +18,9 @@
+     "huggingface.co", "hf.co",                        # model weights (+ CDN subdomains)
+     "github.com", "codeload.github.com", "githubusercontent.com",  # release assets, raw files
+     "zenodo.org",
++    # OpenMMLab's compiled mmcv wheels (mmcv-full 1.x for mmsegmentation/mmdetection), per torch version; PyPI only
++    # has sources that do not build without CUDA tooling (implementation_plan.md §21.11, hls-foundation-os)
++    "download.openmmlab.com",
+ )
+ # Added for R runtimes only (CRAN packages): Posit Package Manager binaries, CRAN for sources and metadata
+ # (Package Manager answers on p3m.dev and redirects binary downloads to its CDN, rspm-sync.rstudio.com)
+--- a/services/sandbox/container/builder.py
++++ b/services/sandbox/container/builder.py
+@@ -180,6 +180,38 @@
+     constraints: list[str] = field(default_factory=list)  # pip -c pins (versions recorded by a conda export)
+ 
+ 
++@dataclass
++class EnvOverride:
++    """A rebuild on another Python with extra version pins and an extra wheel index that every pip call sees
++    (nested installs from a setup.py included)."""
++    python: str
++    constraints: list[str]
++    find_links: str
++    why: str
++
++
++# mmcv 1.x (mmcv-full) has compiled CPU wheels only on OpenMMLab's index, for torch ≤ 1.13 and Python ≤ 3.10
++OPENMMLAB_CPU = EnvOverride(
++    python="3.9", constraints=["torch==1.13.1", "torchvision==0.14.1"],
++    find_links="https://download.openmmlab.com/mmcv/dist/cpu/torch1.13/index.html",
++    why="mmcv 1.x has compiled wheels only on OpenMMLab's own index, for torch 1.13 and older and Python 3.10 and older")
++
++_MMCV_BUILD_FAILED_RE = re.compile(r"Failed (?:to build|building wheel for) mmcv", re.I)
++
++
++def needs_openmmlab(smoke_failed: dict[str, str], install_logs: str) -> bool:
++    """mmcv failed to build, or to import: its compiled wheels must come from OpenMMLab's index."""
++    return any(m.split(".")[0] == "mmcv" for m in smoke_failed) or bool(_MMCV_BUILD_FAILED_RE.search(install_logs))
++
++
++def apply_override(env: "EnvSpec", override: EnvOverride) -> "EnvSpec":
++    """The environment with the override's Python, and its pins in place of the environment's own for those packages."""
++    names = {_req_name(c) for c in override.constraints}
++    return EnvSpec(kind=env.kind, requirements=list(env.requirements), installable=env.installable, notes=list(env.notes),
++                   python=override.python,
++                   constraints=[c for c in env.constraints if _req_name(c) not in names] + list(override.constraints))
++
++
+ _REQ_SKIP_RE = re.compile(r"(dev|test|doc|lint|ci|example|optional)", re.I)
+ _CONDA_TO_PIP = {"pytorch": "torch", "pytorch-cpu": "torch", "opencv": "opencv-python", "pillow": "Pillow",
+                  "scikit-learn": "scikit-learn", "gdal": None, "cudatoolkit": None, "cudnn": None, "python": None,
+@@ -495,12 +527,14 @@
+         return self.docker(["exec", "-i", container, "sh", "-c", f"cat > {path}"], timeout=60,
+                            input_text="\n".join(lines) + "\n").ok
+ 
+-    def _install(self, container: str, env: EnvSpec, reqs: list[str], gpu: bool) -> tuple[bool, str]:
++    def _install(self, container: str, env: EnvSpec, reqs: list[str], gpu: bool, find_links: str | None = None) -> tuple[bool, str]:
+         index = [] if gpu else ["--extra-index-url", TORCH_CPU_INDEX]
+         pip = ["python", "-m", "pip", "install", "--progress-bar", "off", *index]
+         # A setup.py that runs `pip install` itself (MedSAM's does, with CUDA constraints) never sees our flags; the
+         # environment reaches it, so nested installs also prefer CPU torch and honour our pins.
+         pip_env = {} if gpu else {"PIP_EXTRA_INDEX_URL": TORCH_CPU_INDEX}
++        if find_links:          # an extra wheel index from an EnvOverride, on an allowlisted host
++            pip_env = {**pip_env, "PIP_FIND_LINKS": find_links}
+         if reqs and not self._write(container, REQS_PATH, reqs):
+             return False, "could not write the requirements file into the build container"
+         env_pins = list(env.constraints)
+@@ -718,9 +752,18 @@
+             result.repairs.insert(0, f"rebuilt on {full}: the slim image lacks {', '.join(libs)}")
+             result.attempts = first.attempts + result.attempts
+             result.duration_s = round(first.duration_s + result.duration_s, 1)
++        logs = "\n".join(a.get("log_tail", "") for a in result.attempts)
++        if result.status != "built" and not req.gpu and needs_openmmlab(result.smoke.get("failed") or {}, logs):
++            log.info("[%s] mmcv needs OpenMMLab's wheels; rebuilding on Python %s", req.block_id, OPENMMLAB_CPU.python)
++            first = result
++            result = self._build_once(req, override=OPENMMLAB_CPU)
++            result.repairs.insert(0, f"rebuilt on Python {OPENMMLAB_CPU.python} with CPU torch 1.13 and OpenMMLab's mmcv "
++                                     f"wheels ({OPENMMLAB_CPU.why})")
++            result.attempts = first.attempts + result.attempts
++            result.duration_s = round(first.duration_s + result.duration_s, 1)
+         return result
+ 
+-    def _build_once(self, req: BuildRequest, base_override: str | None = None) -> BuildResult:
++    def _build_once(self, req: BuildRequest, base_override: str | None = None, override: EnvOverride | None = None) -> BuildResult:
+         t0 = time.monotonic()
+         result = BuildResult(status="failed")
+         if not self.docker.available(retries=3):
+@@ -736,6 +779,8 @@
+             try:
+                 src = self.fetch_source(req, workdir)
+                 env = detect_env(src)
++                if override:
++                    env = apply_override(env, override)
+                 result.env_spec = env.kind
+                 result.notes += env.notes
+                 if env.kind == "none":
+@@ -765,7 +810,7 @@
+                         break
+                     self.docker.exec(builder, ["sh", "-c", "mkdir -p /opt/block && cp -a /src /opt/block/src"], timeout=600)
+                     log.info("[%s] attempt %d on %s: installing %d requirement(s) (%s)", req.block_id, n, base, len(reqs), env.kind)
+-                    ok, install_log = self._install(builder, env, reqs, req.gpu)
++                    ok, install_log = self._install(builder, env, reqs, req.gpu, override.find_links if override else None)
+                     log.info("[%s] attempt %d %s", req.block_id, n, "succeeded" if ok else "failed: " + install_log.strip().splitlines()[-1][:200] if install_log.strip() else "failed")
+                     attempt = {"n": n, "base_image": base, "ok": ok, "log_tail": install_log[-3000:]}
+                     result.attempts.append(attempt)
+--- a/tests/sandbox-security/test_container_policy.py
++++ b/tests/sandbox-security/test_container_policy.py
+@@ -306,3 +306,26 @@
+     scan = scan_imports(tmp_path)
+     assert scan.package_imports == {"torch", "torchvision"}
+     assert {"torch", "torchvision"} <= set(core_modules(scan)) and "pycocotools" not in core_modules(scan)
++
++
++# ─── OpenMMLab wheels (proposal 2026-10-08, hls-foundation-os) ────────────────
++
++def test_openmmlab_rebuild_only_for_mmcv_and_only_through_an_allowlisted_index():
++    from urllib.parse import urlparse
++    from services.sandbox.container.builder import OPENMMLAB_CPU, needs_openmmlab
++    assert needs_openmmlab({"mmcv": "ModuleNotFoundError: No module named 'mmcv._ext'"}, "")
++    assert needs_openmmlab({"mmcv.ops": "ImportError"}, "")
++    assert needs_openmmlab({}, "ERROR: Failed building wheel for mmcv-full")
++    assert not needs_openmmlab({"timm": "ImportError"}, "Successfully installed mmcv-full-1.7.1")
++    assert policy.host_allowed(urlparse(OPENMMLAB_CPU.find_links).hostname, policy.BUILD_ALLOWLIST)
++    assert not policy.host_allowed("evil-openmmlab.com", policy.BUILD_ALLOWLIST)
++
++
++def test_override_replaces_only_its_own_pins():
++    from services.sandbox.container.builder import OPENMMLAB_CPU, apply_override
++    env = EnvSpec(kind="package", requirements=["mmsegmentation"], installable=True, python="3.11",
++                  constraints=["torch==2.1.0", "numpy==1.24.4"])
++    out = apply_override(env, OPENMMLAB_CPU)
++    assert out.python == "3.9" and out.requirements == ["mmsegmentation"] and out.installable
++    assert out.constraints == ["numpy==1.24.4", "torch==1.13.1", "torchvision==0.14.1"]
++    assert env.constraints == ["torch==2.1.0", "numpy==1.24.4"]                 # the detected environment is unchanged
