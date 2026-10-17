@@ -340,10 +340,10 @@ Medical imaging and earth observation come first because they share the machiner
 |---|---|---|---|
 | D1 | GPU on macOS (no GPU inside containers) | CPU-only on Mac; native venv with weaker isolation; optional remote GPU provider (needs network approval) | CPU-only on Mac for v3; revisit remote GPU later |
 | D2 | Build-phase network allowlist (AGENTS.md §2) | Approve the list in §7 / edit it | Approve, with per-build host logging |
-| D3 | Object store → DECISION-006 | SQLite; DuckDB (LanceDB stays for vectors) | SQLite for objects and links; DuckDB for analytics later |
-| D4 | Globe library | MapLibre GL globe + deck.gl; CesiumJS | MapLibre + deck.gl first (lighter, React-friendly); CesiumJS only if 3D terrain is a must |
+| D3 | Object store → DECISION-006 | SQLite; DuckDB (LanceDB stays for vectors) | SQLite for objects and links; DuckDB for analytics later. **Decided 2026-10-08: SQLite** |
+| D4 | Globe library | MapLibre GL globe + deck.gl; CesiumJS | MapLibre + deck.gl first (lighter, React-friendly); CesiumJS only if 3D terrain is a must. **Decided 2026-10-08: MapLibre GL + deck.gl** |
 | D5 | LLM for Method Card, adapter and repair | Claude API; local model; both | API by default (papers are public; **your data is never sent**); local as an option |
-| D6 | Shared registry hosting and publishing rights | Self-hosted; GitHub-backed index; none yet | Local-only until P6 |
+| D6 | Shared registry hosting and publishing rights | Self-hosted; GitHub-backed index; none yet | Local-only until P6. **Decided 2026-10-08: GitHub-backed index; only you publish** |
 | D7 | Existing 93 nodes | Keep visible; hidden core library | Hidden core library, searchable |
 
 ---
@@ -897,8 +897,11 @@ one at a time:
 ### 22.4 Decisions and approvals before 22.1–22.3 start
 | # | Needed for | Choice |
 |---|---|---|
-| D3 | P5 slice 1 | Object store: SQLite (recommended) or DuckDB |
-| D4 | P5 slice 5 | Globe lens: reuse the three.js globe (no new package) or MapLibre GL + deck.gl |
-| D6 | P6 | Shared index: GitHub-backed (recommended), self-hosted, or local-only for now; who may publish |
+| D3 | P5 slice 1 | Object store: SQLite (recommended) or DuckDB. **Decided 2026-10-08: SQLite** |
+| D4 | P5 slice 5 | Globe lens: reuse the three.js globe (no new package) or MapLibre GL + deck.gl. **Decided 2026-10-08: MapLibre GL + deck.gl** (§10's recommendation) |
+| D6 | P6 | Shared index: GitHub-backed (recommended), self-hosted, or local-only for now; who may publish. **Decided 2026-10-08: a GitHub-backed index; only you publish** (others install, and every install rebuilds and re-verifies) |
 | Installs | P5 slice 5, F6 | NiiVue, Mol*, (MapLibre GL + deck.gl if D4), pystac-client, dcm2niix runtime |
 | Plugin SDK | P5 slice 1 (plugin types) | manifest v3 `object_types` in `packages/plugin-sdk/validator.py` (AGENTS.md §2) |
+
+**Approved 2026-10-08:** both §21.11 proposals (applied in 03b9da8) and the recommended decisions D3, D4 and D6 above.
+P5 starts with slices 1–4 (no new packages); the lens packages are confirmed before they are installed.
