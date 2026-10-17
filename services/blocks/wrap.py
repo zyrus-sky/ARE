@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from services.blocks import adapter, stages, verify
+from services.blocks import adapter, checks, stages, verify
 from services.blocks.registry import BlockRegistry, block_id_for, get_registry
 from services.common.are_types import (BlockLicense, BlockManifest, BlockRuntime, BlockSource, ParamSpec, PortSpec,
                                        WrapJob)
@@ -41,6 +41,8 @@ MAX_REPAIRS = 2
 WRAP_STAGES = (("inspecting", "Reading the built repository"), ("writing", "Writing the adapter"),
                ("verifying", "Verifying in the sandbox"), ("registering", "Registering the block"))
 VERIFY_STAGES = (("verifying", "Verifying in the sandbox"),)
+CHECK_LABEL = {"l2": "Checking against the paper's reported metric", "shift": "Checking on your data",
+               "spot": "Running on a few inputs for a spot-check"}
 WRAP_STAGE_KEY = {"repairing": "verifying"}
 MAX_FILES = 14
 ENTRY_HINT = re.compile(r"(predict|infer|demo|build|model|run|main|cli|app|segment|detect|pipeline|api)", re.I)
@@ -381,11 +383,12 @@ class WrapStore:
 
     # submission
     def submit(self, image: str, *, intake_job_id: str | None = None, build_id: str | None = None,
-               block_id: str | None = None, mode: str = "wrap", wait: bool = False) -> WrapJob:
+               block_id: str | None = None, mode: str = "wrap", wait: bool = False, check: dict | None = None) -> WrapJob:
         now = _now()
+        plan = ((("verifying", CHECK_LABEL.get((check or {}).get("kind"), "Checking")),) if mode == "check"
+                else VERIFY_STAGES if mode == "verify" else WRAP_STAGES)
         job = WrapJob(id=uuid.uuid4().hex[:12], mode=mode, image=image, intake_job_id=intake_job_id, build_id=build_id,
-                      block_id=block_id, created_at=now, updated_at=now,
-                      stages=stages.new(*(VERIFY_STAGES if mode == "verify" else WRAP_STAGES)))
+                      block_id=block_id, created_at=now, updated_at=now, check=check, stages=stages.new(*plan))
         with self._lock:
             self._jobs[job.id] = job
             self._save(job)
@@ -413,6 +416,8 @@ class WrapStore:
         try:
             if job.mode == "verify":
                 self._reverify(job, work)
+            elif job.mode == "check":
+                self._check(job, work)
             else:
                 self._wrap(job, work)
         except Exception as e:  # the job records the failure; the API stays up
@@ -532,6 +537,65 @@ class WrapStore:
         verification = {**old, **v.to_dict(), "adapter": adapter.adapter_hash(code), "verified_at": _now()}
         self.registry.set_verification(m.id, verification)
         self._update(job.id, f"Verified {m.id} ({v.trust})", status="done", stage="done", trust=v.trust, verification=verification)
+
+
+    # further checks on the user's data (services/blocks/checks.py)
+    def _check(self, job: WrapJob, work: Path) -> None:
+        m = self.registry.get(job.block_id or "")
+        if not m:
+            raise WrapError(f"block {job.block_id} is not registered")
+        c = job.check or {}
+        kind = c.get("kind")
+        code = self.registry.adapter_code(m.id)
+        v = self.registry.verification(m.id)
+        args = (m.runtime.image or job.image, code, [p.model_dump() for p in m.inputs], [p.model_dump() for p in m.outputs],
+                {p.name: p.default for p in m.params if p.default is not None})
+        folder = Path(c["folder"]) if c.get("folder") else None
+        truth = Path(c["truth"]) if c.get("truth") else None
+        docker = self.docker_factory()
+        self._update(job.id, CHECK_LABEL.get(kind, "Checking"), stage="verifying", attempts=1)
+        try:
+            if kind == "l2":
+                result = checks.check_l2(*args, folder, truth, c.get("reported"), work, docker)
+            elif kind == "shift":
+                l1 = next((lv for lv in v.get("levels") or [] if lv.get("level") == "L1"), None)
+                result = checks.check_shift(*args, folder, truth, l1, v.get("example"), work, docker)
+            elif kind == "spot":
+                result = checks.spot_check(*args, folder, v.get("example"), self.registry._dir(m.id) / "spot", work, docker)
+            else:
+                raise WrapError(f"unknown check {kind!r}")
+        except checks.CheckError as e:
+            raise WrapError(str(e)) from e
+        self._update(job.id, f"{result.get('status')}: {str(result.get('detail') or '')[:400]}")
+        self._record(m.id, kind, {**result, "files": c.get("files")})
+        self._update(job.id, "Recorded with the block", status="done", stage="done", verification=self.registry.verification(m.id),
+                     trust=self.registry.verification(m.id).get("trust"))
+
+    def _record(self, block_id: str, kind: str, result: dict) -> None:
+        """Keep a check's result with the block (verification.json); an L2 pass makes it reproduced, a later fail undoes that."""
+        v = self.registry.verification(block_id)
+        found = v.setdefault("checks", {})
+        result = {**result, "adapter": adapter.adapter_hash(self.registry.adapter_code(block_id)), "at": _now()}
+        if kind == "shift":
+            found["shift"] = ([result] + list(found.get("shift") or []))[:5]
+        else:
+            found[kind] = result
+        if kind == "l2":
+            before = v.get("trust_before_l2") or (v.get("trust") if v.get("trust") != "reproduced" else "example")
+            if result.get("status") == "pass":
+                v["trust_before_l2"], v["trust"] = before, "reproduced"
+            elif v.get("trust") == "reproduced":
+                v["trust"] = before
+        self.registry.set_verification(block_id, v)
+
+    def spot_verdict(self, block_id: str, verdict: str, note: str = "") -> dict:
+        v = self.registry.verification(block_id)
+        spot = (v.get("checks") or {}).get("spot")
+        if not spot:
+            raise WrapError("run a spot-check first")
+        spot["verdict"] = {"verdict": verdict, "note": note[:500], "at": _now()}
+        self.registry.set_verification(block_id, v)
+        return spot
 
 
 def _rank(v: verify.Verification) -> int:

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle, ChevronDown, ChevronRight, Circle, Code2, GitBranch, Loader2, RefreshCw, Trash2, XCircle } from 'lucide-react';
 import { Stepper } from '../ui/Stepper';
+import { BlockChecks, type BlockCheckResults } from './BlockChecks';
 import type { BlockManifest, BlockVerification, WrapJob } from '../../../../../packages/types/src/block';
 import { api } from '../../lib/api';
 import { btn, errorBox } from '../data-sources/styles';
@@ -159,6 +160,7 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
   useEffect(() => { load(); }, [load]);
   const loadDetail = useCallback((id: string) => blocksApi.block(id).then(d => { setDetail(d); setCode(d.adapter); }).catch(e => setError((e as Error).message)), []);
   useEffect(() => { if (selected) loadDetail(selected); }, [selected, loadDetail]);
+  const checksChanged = useCallback(() => { if (selected) { loadDetail(selected); load(); } }, [selected, loadDetail, load]);
   useEffect(() => { if (verifies[0] && !verifying && selected) { loadDetail(selected); load(); } }, [verifying]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!blocks) return <div style={muted}><Loader2 size={12} className="spin" /> Loading blocks…</div>;
@@ -233,6 +235,10 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
           {verifying && (verifies[0].stages?.length
             ? <Stepper steps={verifies[0].stages} />
             : <div style={muted}><Loader2 size={12} className="spin" /> {STAGE_TEXT[verifies[0].stage]}…</div>)}
+          <div style={sectionLabel}>Further checks on your data</div>
+          <BlockChecks blockId={m.id} adapter={String(m.trust.adapter ?? '')} results={detail.verification.checks as BlockCheckResults | undefined}
+            reportedHint={String(((detail.method_card as { reported_metrics?: { value?: { value?: string }[] | null } } | null)?.reported_metrics?.value ?? [])[0]?.value ?? '')}
+            onChanged={checksChanged} />
           <div style={sectionLabel}>Adapter (are_block.py)</div>
           <textarea name="blocks-code" value={code} onChange={e => setCode(e.target.value)} spellCheck={false}
             style={{ width: '100%', boxSizing: 'border-box', minHeight: 260, fontFamily: '"IBM Plex Mono", Consolas, monospace', fontSize: 12, lineHeight: 1.45, color: 'var(--text)', background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 'var(--radius-panel)', padding: 10 }} />

@@ -65,10 +65,12 @@ class BlockManifest(BaseModel):
 
 
 class WrapJob(BaseModel):
-    """Wrapping a built image as a verified block (S4-S6, services/blocks/wrap.py), or re-verifying one."""
+    """Wrapping a built image as a verified block (S4-S6, services/blocks/wrap.py), re-verifying one, or a further
+    check of one on the user's data (services/blocks/checks.py)."""
 
     id: str
-    mode: Literal["wrap", "verify"] = "wrap"
+    mode: Literal["wrap", "verify", "check"] = "wrap"
+    check: dict[str, Any] | None = None          # mode "check": {kind: l2 | shift | spot, folder, truth, reported}
     image: str
     intake_job_id: str | None = None
     build_id: str | None = None

@@ -89,6 +89,8 @@ export interface BlockVerification {
   notes?: string[];
   example?: { inputs: Record<string, string>; expected: Record<string, string> } | null;
   verified_at?: string;
+  /** further checks on the user's data: L2, domain shift, spot-check (shape in components/library/BlockChecks.tsx) */
+  checks?: Record<string, unknown>;
 }
 
 /** A stage of a build or wrap job (services/blocks/stages.py); times are seconds since the epoch. */
@@ -100,7 +102,9 @@ export interface JobStage {
 /** Wrapping a built image as a verified block, or re-verifying one (Python: are_types/block.py WrapJob). */
 export interface WrapJob {
   id: string;
-  mode: 'wrap' | 'verify';
+  mode: 'wrap' | 'verify' | 'check';
+  /** mode 'check': a further check on the user's data (services/blocks/checks.py) */
+  check?: { kind: 'l2' | 'shift' | 'spot'; folder: string | null; truth: string | null; reported: string | null; files: number | null } | null;
   image: string;
   intake_job_id: string | null;
   build_id: string | null;

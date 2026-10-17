@@ -435,3 +435,123 @@ def test_a_stopped_engine_fails_the_check_without_recording_it(registry, tmp_pat
     c = TestClient(app)
     assert c.post(f"/api/blocks/registry/{m.id}/verify", headers={"X-ARE-Client": "t"}).status_code == 503
     assert c.post("/api/blocks/wrap", json={"image": "are-block/thresh:abc1234"}, headers={"X-ARE-Client": "t"}).status_code == 503
+
+
+# ─── further checks on the user's data (§21.12) ───────────────────────────────
+
+from services.blocks import checks  # noqa: E402
+
+
+def _square_images(folder: Path, names, box=(16, 16, 48, 48), mode="RGB") -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    for n in names:
+        if mode == "RGB":
+            img = Image.new("RGB", (64, 64), (10, 10, 10))
+            img.paste((240, 240, 240), box)
+        else:
+            img = Image.new("L", (64, 64), 0)
+            img.paste(255, box)
+        img.save(folder / f"{n}.png")
+    return folder
+
+
+def _checked_block(registry):
+    m = registry.save(manifest(), GOOD_ADAPTER, None, {
+        "trust": "example", "example": {"inputs": {"image": "/opt/block/src/assets/dog.png"}},
+        "levels": [{"level": "L0", "status": "pass"}, {"level": "L1", "status": "pass", "measured": {"dog.png": 0.95}}]})
+    return m
+
+
+def test_reported_values_read_as_fractions():
+    assert checks.reported_value("0.88") == 0.88 and checks.reported_value("88.1%") == pytest.approx(0.881)
+    assert checks.reported_value("Dice 87.4 on BTCV") == pytest.approx(0.874) and checks.reported_value("n/a") is None
+
+
+def test_l2_against_the_reported_metric_makes_a_block_reproduced(sandbox, registry):
+    m = _checked_block(registry)
+    imgs = _square_images(sandbox / "eval" / "img", ["a", "b"])
+    truth = _square_images(sandbox / "eval" / "truth", ["a", "b"], mode="L")
+    store = wrap.WrapStore(sandbox / "wraps", registry=registry, docker_factory=lambda: None)
+    job = store.submit(m.runtime.image, block_id=m.id, mode="check", wait=True,
+                       check={"kind": "l2", "folder": str(imgs), "truth": str(truth), "reported": "0.90", "files": 2})
+    assert job.status == "done", job.error
+    v = registry.verification(m.id)
+    l2 = v["checks"]["l2"]
+    assert l2["status"] == "pass" and "mean Dice 1.000 over 2 file(s)" in l2["detail"] and "the paper reports 0.90" in l2["detail"]
+    assert v["trust"] == "reproduced" and registry.get(m.id).trust["level"] == "reproduced" and l2["adapter"]
+    assert [s["state"] for s in job.stages] == ["done"]
+    # a later L2 that misses the reported value takes "reproduced" away again
+    off = _square_images(sandbox / "eval2" / "truth", ["a", "b"], box=(16, 16, 40, 40), mode="L")
+    job = store.submit(m.runtime.image, block_id=m.id, mode="check", wait=True,
+                       check={"kind": "l2", "folder": str(imgs), "truth": str(off), "reported": "90%"})
+    v = registry.verification(m.id)
+    assert v["checks"]["l2"]["status"] == "fail" and "more than 0.05 below it" in v["checks"]["l2"]["detail"]
+    assert v["trust"] == "example"
+
+
+def test_domain_shift_with_and_without_ground_truth(sandbox, registry):
+    m = _checked_block(registry)
+    store = wrap.WrapStore(sandbox / "wraps", registry=registry, docker_factory=lambda: None)
+    other = _square_images(sandbox / "other" / "img", ["x"], box=(0, 0, 60, 60))
+    truth = _square_images(sandbox / "other" / "truth", ["x"], box=(0, 0, 60, 60), mode="L")
+    store.submit(m.runtime.image, block_id=m.id, mode="check", wait=True, check={"kind": "shift", "folder": str(other), "truth": str(truth)})
+    shift = registry.verification(m.id)["checks"]["shift"][0]
+    assert shift["status"] == "pass" and "against 0.950 on the authors' example (up 0.050)" in shift["detail"]
+    store.submit(m.runtime.image, block_id=m.id, mode="check", wait=True, check={"kind": "shift", "folder": str(other)})
+    shifts = registry.verification(m.id)["checks"]["shift"]
+    assert len(shifts) == 2 and shifts[0]["status"] == "ran"
+    here, there = shifts[0]["measured"]["here"]["mask cover"], shifts[0]["measured"]["example"]["mask cover"]
+    assert here == pytest.approx(3600 / 4096, abs=1e-3) and there == pytest.approx(1024 / 4096, abs=1e-3)
+    assert "mask cover 0.8789 here vs 0.25 on the authors' example" in shifts[0]["detail"]
+
+
+def test_spot_check_shows_inputs_and_outputs_and_keeps_the_verdict(sandbox, registry):
+    m = _checked_block(registry)
+    store = wrap.WrapStore(sandbox / "wraps", registry=registry, docker_factory=lambda: None)
+    folder = _square_images(sandbox / "spot" / "img", ["p1", "p2", "p3", "p4", "p5"])
+    job = store.submit(m.runtime.image, block_id=m.id, mode="check", wait=True, check={"kind": "spot", "folder": str(folder)})
+    assert job.status == "done", job.error
+    spot = registry.verification(m.id)["checks"]["spot"]
+    assert [p["input"] for p in spot["pairs"]] == ["p1.png", "p2.png", "p3.png", "p4.png"]          # at most four
+    assert all(p["input_preview"] and p["output_preview"] for p in spot["pairs"])
+    assert (registry._dir(m.id) / "spot" / "output-1.png").is_file()
+    assert store.spot_verdict(m.id, "right", "masks follow the squares")["verdict"]["verdict"] == "right"
+    assert registry.verification(m.id)["checks"]["spot"]["verdict"]["note"] == "masks follow the squares"
+
+
+def test_check_api_takes_only_uploaded_folders(sandbox, registry, tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from services.blocks import api
+    monkeypatch.setattr(engine, "ROOT", tmp_path / "flow")
+    m = _checked_block(registry)
+
+    class Online:
+        def available(self, retries=1, delay_s=0):
+            return True
+    monkeypatch.setattr(api, "DockerCLI", Online)
+    submitted = []
+
+    class Store(wrap.WrapStore):          # the real store, without starting a sandbox run
+        def submit(self, image, **k):
+            submitted.append(k)
+            return WrapJob_like(k)
+    store = Store(tmp_path / "wraps", registry=registry, docker_factory=lambda: None)
+    monkeypatch.setattr(wrap, "get_store", lambda: store)
+    app = FastAPI()
+    app.include_router(api.router)
+    c = TestClient(app)
+    H = {"X-ARE-Client": "t"}
+    outside = _square_images(tmp_path / "elsewhere", ["a"])
+    assert c.post(f"/api/blocks/registry/{m.id}/check", json={"kind": "shift", "folder": str(outside)}, headers=H).status_code == 400
+    up = _square_images(tmp_path / "flow" / "uploads" / "u1", ["a"])
+    assert c.post(f"/api/blocks/registry/{m.id}/check", json={"kind": "l2", "folder": str(up)}, headers=H).status_code == 400
+    r = c.post(f"/api/blocks/registry/{m.id}/check", json={"kind": "shift", "folder": str(up)}, headers=H)
+    assert r.status_code == 202 and submitted[0]["check"]["files"] == 1 and submitted[0]["mode"] == "check"
+    assert c.get(f"/api/blocks/registry/{m.id}/spot/../block.json").status_code == 404
+    assert c.post(f"/api/blocks/registry/{m.id}/spot-check", json={"verdict": "right"}, headers=H).status_code == 400
+
+
+def WrapJob_like(k):
+    from services.common.are_types import WrapJob
+    return WrapJob(id="j1", mode="check", image="x", block_id=k.get("block_id"), check=k.get("check"), created_at="t", updated_at="t")

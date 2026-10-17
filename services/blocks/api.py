@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
@@ -134,6 +138,68 @@ def reverify(block_id: str) -> WrapJob:
     if not DockerCLI().available():          # a check that cannot run must not replace the block's last result
         raise HTTPException(503, verify.NO_ENGINE)
     return wrap.get_store().submit(m.runtime.image or "", block_id=block_id, mode="verify")
+
+
+class CheckStart(BaseModel):
+    kind: Literal["l2", "shift", "spot"]
+    folder: str | None = None          # an uploaded folder of inputs (/api/flow/uploads)
+    truth: str | None = None           # an uploaded folder of ground truth (masks, or a CSV of boxes)
+    reported: str | None = None        # L2: the value the paper reports, e.g. "0.88" or "88.1%"
+
+
+def _uploaded(path: str | None) -> Path | None:
+    """Only folders uploaded to ARE (data/flow/uploads/<id>) are checked, never an arbitrary path."""
+    if not path:
+        return None
+    from services.flow import engine
+    root = (engine.ROOT / "uploads").resolve()
+    p = Path(path).resolve()
+    if root not in p.parents or not p.is_dir():
+        raise HTTPException(400, "use a folder uploaded to ARE")
+    return p
+
+
+@router.post("/registry/{block_id}/check", response_model=WrapJob, status_code=202, dependencies=[Depends(require_client)])
+def start_check(block_id: str, req: CheckStart) -> WrapJob:
+    """A further check on the user's data: L2 against the paper's reported metric, domain shift, or a spot-check."""
+    m = _block(block_id)
+    folder, truth = _uploaded(req.folder), _uploaded(req.truth)
+    if req.kind == "l2" and not (folder and truth):
+        raise HTTPException(400, "L2 needs the evaluation inputs and their ground truth")
+    if req.kind == "shift" and not folder:
+        raise HTTPException(400, "give the folder of inputs to check on")
+    if not DockerCLI().available():
+        raise HTTPException(503, verify.NO_ENGINE)
+    files = sum(1 for f in folder.rglob("*") if f.is_file()) if folder else None
+    check = {"kind": req.kind, "folder": str(folder) if folder else None, "truth": str(truth) if truth else None,
+             "reported": (req.reported or "").strip()[:80] or None, "files": files}
+    return wrap.get_store().submit(m.runtime.image or "", block_id=block_id, mode="check", check=check)
+
+
+class SpotVerdict(BaseModel):
+    verdict: Literal["right", "wrong"]
+    note: str = ""
+
+
+@router.post("/registry/{block_id}/spot-check", dependencies=[Depends(require_client)])
+def spot_verdict(block_id: str, req: SpotVerdict) -> dict:
+    _block(block_id)
+    try:
+        return wrap.get_store().spot_verdict(block_id, req.verdict, req.note)
+    except wrap.WrapError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.get("/registry/{block_id}/spot/{name}")
+def spot_preview(block_id: str, name: str):
+    from fastapi.responses import FileResponse
+    _block(block_id)
+    if not re.fullmatch(r"(input|output)-\d{1,2}\.png", name):
+        raise HTTPException(404, "not a spot-check preview")
+    f = get_registry()._dir(block_id) / "spot" / name
+    if not f.is_file():
+        raise HTTPException(404, "no such preview")
+    return FileResponse(f, media_type="image/png", headers={"Cache-Control": "no-cache"})
 
 
 @router.delete("/registry/{block_id}", dependencies=[Depends(require_client)])
