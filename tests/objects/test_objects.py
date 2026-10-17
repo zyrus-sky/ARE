@@ -94,7 +94,8 @@ def test_actions_match_by_data_type_directly_or_through_a_converter(world):
     got = actions.actions_for(scan, nodes=[seg, photo], converters=[slices])
     assert [a["node"] for a in got] == ["block:seg", "block:photo"]               # best trusted first
     assert got[1]["inputs"]["img"]["converter"] == "tool:core.slices"
-    g = actions.graph_for(scan, got[1])
+    g = actions.graph_for(scan, got[1], {"threshold": 3})
+    assert g["nodes"][-1]["data"]["params"] == {"threshold": 3}
     assert [n["type"] for n in g["nodes"]] == ["file_source", "tool:core.slices", "block:photo"]
     assert g["nodes"][0]["data"]["params"] == {"folder": "/x/ct", "pattern": "*", "data_type": "Volume"}
 

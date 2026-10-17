@@ -136,6 +136,7 @@ def unlink(link_id: str) -> dict:
 
 class RunAction(BaseModel):
     node: str
+    params: dict[str, Any] = Field(default_factory=dict)     # the block's or tool's settings (its defaults otherwise)
 
 
 @router.post("/{oid}/actions", dependencies=[Depends(require_client)])
@@ -147,7 +148,7 @@ def run(oid: str, req: RunAction) -> dict:
         if not DockerCLI().available():
             raise HTTPException(503, verify.NO_ENGINE)
     try:
-        return {"run": actions.run_action(oid, req.node)}
+        return {"run": actions.run_action(oid, req.node, params=req.params)}
     except ObjectError as e:
         raise _err(e) from e
 

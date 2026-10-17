@@ -4,11 +4,11 @@
  * inputs and outputs side by side. Each runs the block in the sandbox; results are kept with the block.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle, Circle, FolderUp, Loader2, ThumbsDown, ThumbsUp, XCircle } from 'lucide-react';
+import { CheckCircle, Circle, Loader2, ThumbsDown, ThumbsUp, XCircle } from 'lucide-react';
 import type { WrapJob } from '../../../../../packages/types/src/block';
 import { API_BASE, api } from '../../lib/api';
 import { btn, errorBox, input } from '../data-sources/styles';
-import { flowApi } from '../flow/flowApi';
+import { FolderUpload as FolderPick } from '../data-sources/FolderUpload';
 import { Dialog } from '../ui/Dialog';
 import { Stepper } from '../ui/Stepper';
 
@@ -41,40 +41,6 @@ function StatusIcon({ status }: { status: string }) {
   if (status === 'pass') return <CheckCircle size={12} color="var(--success)" />;
   if (status === 'fail') return <XCircle size={12} color="var(--danger)" />;
   return <Circle size={12} color="var(--text-3)" />;
-}
-
-/** Upload a folder (or files) to ARE; the server path is what a check runs on. */
-function FolderPick({ label, value, onChange }: { label: string; value: { folder: string; files: number } | null; onChange: (v: { folder: string; files: number } | null) => void }) {
-  const [busy, setBusy] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const pick = (folder: boolean) => {
-    const el = document.createElement('input');
-    el.type = 'file';
-    el.multiple = true;
-    if (folder) el.setAttribute('webkitdirectory', '');
-    el.onchange = async () => {
-      const files = Array.from(el.files ?? []);
-      if (!files.length) return;
-      setBusy(0); setError(null);
-      try { const r = await flowApi.uploadFiles(files, setBusy); onChange({ folder: r.folder, files: r.files }); }
-      catch (e) { setError((e as Error).message); }
-      finally { setBusy(null); }
-    };
-    el.click();
-  };
-  return (
-    <div style={{ display: 'grid', gap: 4 }}>
-      <div style={{ fontSize: 12, fontWeight: 600 }}>{label}</div>
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button style={btn()} onClick={() => pick(true)} disabled={busy !== null}><FolderUp size={12} /> Upload a folder…</button>
-        <button style={btn('ghost')} onClick={() => pick(false)} disabled={busy !== null}>Upload files…</button>
-        {busy !== null && <span className="num" style={{ fontSize: 12, color: 'var(--text-3)' }}>uploading {Math.round(busy * 100)}%</span>}
-        {value && <span style={{ fontSize: 12, color: 'var(--success)' }}>{value.files} file{value.files === 1 ? '' : 's'} uploaded</span>}
-        {value && <button style={{ ...btn('ghost'), height: 24 }} onClick={() => onChange(null)}>Clear</button>}
-      </div>
-      {error && <div style={errorBox}>{error}</div>}
-    </div>
-  );
 }
 
 function StartDialog({ kind, blockId, reportedHint, onClose, onStarted }: { kind: Kind; blockId: string; reportedHint: string; onClose: () => void; onStarted: (j: WrapJob) => void }) {

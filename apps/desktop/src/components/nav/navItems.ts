@@ -1,6 +1,6 @@
 /** The app's pages and how the sidebar groups them. */
 import {
-  BarChart3, BookOpen, Database, GitBranch, Globe, Grid2x2, Home, Layers, Network, Package, Puzzle, type LucideIcon,
+  BarChart3, BookOpen, Boxes, Database, GitBranch, Globe, Grid2x2, Home, Layers, Network, Package, Puzzle, type LucideIcon,
 } from 'lucide-react';
 
 export type AppPage =
@@ -14,7 +14,8 @@ export type AppPage =
   | 'library'
   | 'plugins'
   | 'packs'
-  | 'map';
+  | 'map'
+  | 'investigate';
 
 export interface NavItem { page: AppPage; icon: LucideIcon; label: string; hint: string }
 
@@ -29,6 +30,7 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
     { page: 'globe', icon: Globe, label: 'Globe', hint: 'Geographic data' },
   ] },
   { label: 'Research', items: [
+    { page: 'investigate', icon: Boxes, label: 'Investigate', hint: 'Things you study, their sources and what runs on them' },
     { page: 'library', icon: BookOpen, label: 'Library', hint: 'Papers, builds and paper blocks' },
     { page: 'map', icon: Network, label: 'Map', hint: 'Datasets, papers and pipelines by similarity' },
     { page: 'packs', icon: Package, label: 'Packs', hint: 'Verified domain tools and templates' },

@@ -11,6 +11,7 @@ import { FlowEditor, type IncomingPipeline } from './components/flow/FlowEditor'
 import { PluginManager } from './components/plugins/PluginManager';
 import { LibraryPage } from './components/library/LibraryPage';
 import { MapPage } from './components/map/MapPage';
+import { InvestigatePage } from './components/objects/InvestigatePage';
 import { UserProfilePanel } from './components/user/UserProfilePanel';
 import { PacksPage } from './components/packs/PacksPage';
 import { TemplatesDialog } from './components/packs/TemplatesDialog';
@@ -97,6 +98,7 @@ function App() {
         )}
         {activePage === 'library' && <LibraryPage onNavigate={navigate} initialJobId={focus.paper} initialReference={focus.reference} onOpenInCanvas={openInCanvas} />}
         {activePage === 'map' && <MapPage onOpenItem={openItem} />}
+        {activePage === 'investigate' && <InvestigatePage onOpenItem={openItem} />}
         {activePage === 'plugins' && <PluginManager />}
         {activePage === 'packs' && <PacksPage onUseTemplate={id => setTemplates({ id })} focusTool={focus.tool} />}
         {activePage === 'grid' && (

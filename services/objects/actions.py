@@ -82,8 +82,8 @@ def actions_for(obj: dict, nodes: list | None = None, converters: list[dict] | N
     return sorted(out, key=lambda a: (rank.get(a["trust"], len(rank)), a["label"].lower()))
 
 
-def graph_for(obj: dict, action: dict) -> dict:
-    """The Canvas graph that runs ``action`` on ``obj``."""
+def graph_for(obj: dict, action: dict, params: dict | None = None) -> dict:
+    """The Canvas graph that runs ``action`` on ``obj`` with ``params`` (its settings; defaults otherwise)."""
     nodes, edges = [], []
     for k, (port, how) in enumerate(action["inputs"].items()):
         prop = obj["properties"][how["property"]]
@@ -103,7 +103,8 @@ def graph_for(obj: dict, action: dict) -> dict:
             edges.append({"source": src, "sourceHandle": "out", "target": conv, "targetHandle": how["in_port"]})
             src, out_port = conv, how["out_port"]
         edges.append({"source": src, "sourceHandle": out_port, "target": "action", "targetHandle": port})
-    nodes.append({"id": "action", "type": action["node"], "position": {"x": 620, "y": 0}, "data": {"label": action["label"], "params": {}}})
+    nodes.append({"id": "action", "type": action["node"], "position": {"x": 620, "y": 0},
+                  "data": {"label": action["label"], "params": dict(params or {})}})
     return {"nodes": nodes, "edges": edges}
 
 
@@ -154,7 +155,7 @@ def _save_table(parquet: str, name: str, obj: dict, action: dict, run_id: str) -
     return ds_id
 
 
-def run_action(oid: str, node: str, store: ObjectStore | None = None, wait: bool = False) -> str:
+def run_action(oid: str, node: str, store: ObjectStore | None = None, wait: bool = False, params: dict | None = None) -> str:
     """Start ``node`` on the object; returns the action-run id (the store records its status and what it wrote)."""
     from services.flow import engine
     store = store or get_store()
@@ -165,7 +166,7 @@ def run_action(oid: str, node: str, store: ObjectStore | None = None, wait: bool
     if not action:
         raise ObjectError("this object's properties cannot run that block or tool")
     rid = store.start_run(oid, node, action["label"])
-    run = engine.register(graph_for(obj, action), source="object")
+    run = engine.register(graph_for(obj, action, params), source="object")
     store.update_run(rid, run_id=run.id)
 
     def work() -> None:
