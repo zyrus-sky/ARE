@@ -816,3 +816,89 @@ stops at a proposal (AGENTS.md §2, or a package install).
     Planned in detail before they start, as they are new subsystems.
 
 **Checks:** tests for each backend change; typecheck and lint; the pages in the browser in both themes.
+
+**Status (2026-10-08):** steps 1–10 and 12 done, one commit each: Globe layers, time and selection; Dashboards
+cross-filters, drag layout and report; Authoring box plots, heatmaps and field search; job stages in the Library;
+Export file download; run.sh; the built app behind the tunnel gate; paper-block details in reports; knowledge banks,
+pack tools and references connected; the intake pilot at 18/20 (target met); L2, domain-shift and spot-check. Step 11
+is two proposals awaiting approval (`docs/proposals/2026-10-08-*.diff`). Step 13 is planned in §22 and waits on the
+decisions listed there.
+
+## 22. P5, P6 and F6: detailed plan (2026-10-08, needs decisions before work starts)
+
+These are new subsystems. Each is planned here; none starts until its open decisions are made and its new packages
+approved. Shared types already exist for objects (`packages/types/src/object.ts` ↔ `are_types/objects.py`).
+
+### 22.1 P5: research objects and lenses (§5)
+
+**What the user gets.** An **Investigate** page: things they study (a site, a facility, a scan, a protein) as
+objects with properties and links; every property says where it came from; each object offers the blocks, tools and
+connectors that can run on it ("actions"); results are written back with their provenance; lenses show the objects
+(globe, scan, molecule, graph, table, timeline).
+
+**Slices, in order (each ends with tests and a browser check):**
+1. **Object store** (`services/objects/`, decision D3: SQLite recommended). Tables: objects, properties (value, type,
+   provenance), links. API `/api/objects` (create, get, list by type, link, history of a property). Core types from
+   `object.ts`; plugin-declared types later (manifest v3 `object_types`, a plugin-SDK change, needs approval).
+2. **Objects from what exists.** "Make an object" from a dataset row (a site from lat/lon, a facility from an
+   address), from a Library paper (Document), from a scan folder (Study). Provenance `import`.
+3. **Actions by type matching.** For an object, list what can run on it: a block or pack tool whose inputs its
+   properties can fill, directly or through a converter or a connector. Bounded graph search, as the Canvas assistant
+   does for nodes; the model only ranks what the search found. Running an action makes a Canvas run; its outputs come
+   back as properties or linked objects with `block_run` provenance.
+4. **Investigate page.** Object list and detail (properties with their provenance, links, actions, history); the
+   Graph lens (React Flow, already installed) and the Table lens (the Grid); the Timeline lens (new, no new packages).
+5. **Lenses that need new packages:** the Globe lens on objects (decision D4: keep the three.js globe already built,
+   or MapLibre GL + deck.gl), the Scan lens (NiiVue, for CT/MR volumes and masks) and the Molecule lens (Mol*, for
+   PDB/mmCIF). Each is an install that needs your approval.
+6. **Demos 1–3 (§5)** end to end; demo 1 and 3 need the EO plugin (22.3).
+
+**Acceptance:** an object created from a dataset row runs a pack tool and a paper block as actions; every property it
+gains names its run; the Investigate page shows it on the graph and table lenses; object and provenance unit tests;
+the planner's search is tested with fixtures.
+
+### 22.2 P6: registry sharing (§6, decision D6)
+
+**Today:** blocks live in a local registry (`data/blocks/registry/`), each with its manifest, adapter, verification
+and lockfile; reports name the commit, image, adapter hash and weight fingerprints (§21.8).
+
+**Plan (once D6 is decided):**
+1. **Package format:** a block bundle (manifest, adapter, Method Card, verification, lockfile, weight fingerprints;
+   not the image, which is rebuilt from the pinned commit, and not the weights, fetched from their sources and
+   checked against the fingerprints).
+2. **Signing:** each bundle signed with the publisher's key (ed25519); the index lists bundle hashes; install checks
+   the signature and the hash, then rebuilds and re-verifies locally (L0/L1) before the block is usable. Trust shown
+   as "verified here", never copied from the publisher.
+3. **Index:** depends on D6: a GitHub repository holding the index (cheapest; publishing by pull request), or a
+   self-hosted service. Publishing rights follow from that choice.
+4. **UI:** a "Shared blocks" tab in the Library: search the index, install (with the rebuild), publish your own.
+
+**Acceptance:** tamper tests (changed adapter, changed manifest, wrong signature: install refused); an installed
+block re-verifies before use; publish → install round trip between two data folders.
+
+**Decision D6 needed:** where the shared index lives (GitHub-backed index recommended; self-hosted; or stay
+local-only for now) and who may publish (only you; people you add; anyone with review).
+
+### 22.3 F6: sector plugins (§12)
+
+Built as plugins on the existing engine (packs for tools and templates, plugins for knowledge banks and connectors),
+one at a time:
+1. **Earth observation:** STAC scene search (Microsoft Planetary Computer or Earth Search) for an area and date range,
+   Sentinel-2 / Landsat scenes as `Raster` inputs, cloud filtering, band maths (NDVI) and change detection as nodes;
+   the canopy and tree-crown blocks run on the result. New Python packages (pystac-client, rasterio is already in
+   the block images) and the catalog hosts as network sources: approval needed. Data sent: only the area and dates.
+2. **Medical viewers:** the Scan lens (NiiVue) and DICOM → NIfTI conversion (dcm2niix as a pack runtime). Research use
+   only, as §11 says.
+3. **Public social sources and product sourcing:** only what demo 3 needs (a product page → its manufacturer →
+   facility → site), with public sources and their terms; no personal data collected.
+
+**Acceptance:** per plugin: its nodes pass golden tests, and its demo runs end to end on real public data.
+
+### 22.4 Decisions and approvals before 22.1–22.3 start
+| # | Needed for | Choice |
+|---|---|---|
+| D3 | P5 slice 1 | Object store: SQLite (recommended) or DuckDB |
+| D4 | P5 slice 5 | Globe lens: reuse the three.js globe (no new package) or MapLibre GL + deck.gl |
+| D6 | P6 | Shared index: GitHub-backed (recommended), self-hosted, or local-only for now; who may publish |
+| Installs | P5 slice 5, F6 | NiiVue, Mol*, (MapLibre GL + deck.gl if D4), pystac-client, dcm2niix runtime |
+| Plugin SDK | P5 slice 1 (plugin types) | manifest v3 `object_types` in `packages/plugin-sdk/validator.py` (AGENTS.md §2) |
