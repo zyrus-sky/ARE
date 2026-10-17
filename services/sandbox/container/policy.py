@@ -18,6 +18,9 @@ BUILD_ALLOWLIST: tuple[str, ...] = (
     "huggingface.co", "hf.co",                        # model weights (+ CDN subdomains)
     "github.com", "codeload.github.com", "githubusercontent.com",  # release assets, raw files
     "zenodo.org",
+    # OpenMMLab's compiled mmcv wheels (mmcv-full 1.x for mmsegmentation/mmdetection), per torch version; PyPI only
+    # has sources that do not build without CUDA tooling (implementation_plan.md §21.11, hls-foundation-os)
+    "download.openmmlab.com",
 )
 # Added for R runtimes only (CRAN packages): Posit Package Manager binaries, CRAN for sources and metadata
 # (Package Manager answers on p3m.dev and redirects binary downloads to its CDN, rspm-sync.rstudio.com)

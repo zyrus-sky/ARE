@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 from services.sandbox.container import policy
-from services.sandbox.container.builder import (EnvSpec, detect_env, missing_python_modules, missing_system_libraries,
-                                                propose_repair)
+from services.sandbox.container.builder import (KNOWN_PATCHES, _PATCH_SCRIPT, EnvSpec, detect_env, known_patches_for,
+                                                missing_python_modules, missing_system_libraries, propose_repair)
 from services.sandbox.container.tools import picklescan, proxy
 
 
@@ -182,6 +182,37 @@ def test_import_errors_name_libraries_and_installable_modules_only():
     assert missing_system_libraries({}) == [] and missing_python_modules({}, set()) == []
 
 
+def test_known_patches_match_only_their_own_error():
+    err = {"timm": "ImportError: cannot import name 'container_abcs' from 'torch._six' (/usr/local/lib/python3.8/site-packages/torch/_six.py)"}
+    assert [p["id"] for p in known_patches_for(err)] == ["timm-0.3-torch-six"]
+    assert known_patches_for({"timm": "No module named 'timm'"}) == []
+    assert known_patches_for({"other": "cannot import name 'inf' from 'torch._six'"}) == []
+    for p in KNOWN_PATCHES:             # every patch names one package, its versions, a file in it and why
+        assert p["package"] and p["versions"] and not p["file"].startswith(("/", "..")) and p["why"] and p["replace"]
+
+
+def test_known_patch_script_edits_only_the_matching_installed_version(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    import sys
+    pkg = tmp_path / "site" / "fakepkg"
+    (pkg / "models" / "layers").mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+    (pkg / "models" / "__init__.py").write_text("")
+    helpers = pkg / "models" / "layers" / "helpers.py"
+    helpers.write_text("from torch._six import container_abcs\n")
+    dist = tmp_path / "site" / "fakepkg-0.3.2.dist-info"
+    dist.mkdir()
+    (dist / "METADATA").write_text("Metadata-Version: 2.1\nName: fakepkg\nVersion: 0.3.2\n")
+    spec = {"package": "fakepkg", "versions": ["0.3.2"], "file": "models/layers/helpers.py",
+            "replace": [["from torch._six import container_abcs", "import collections.abc as container_abcs"]]}
+    run = lambda s: json.loads(subprocess.run([sys.executable, "-c", _PATCH_SCRIPT, json.dumps(s)], capture_output=True, text=True,
+                                              env={**os.environ, "PYTHONPATH": str(tmp_path / "site")}).stdout.strip().splitlines()[-1])
+    assert run({**spec, "versions": ["0.4.0"]}) == {"applied": False, "why": "version 0.3.2"}
+    assert run(spec)["applied"] and helpers.read_text() == "import collections.abc as container_abcs\n"
+    assert run(spec) == {"applied": False, "why": "text not found"}          # already patched: nothing to do
+
+
 def test_repairs_never_touch_repository_code():
     # The only outputs are a new requirements list and a base image name
     out = propose_repair("No matching distribution found for foo==9.9 ", ["foo==9.9"], "python:3.11-slim", set())
@@ -306,3 +337,26 @@ def test_package_module_level_imports_reach_the_smoke_set(tmp_path):
     scan = scan_imports(tmp_path)
     assert scan.package_imports == {"torch", "torchvision"}
     assert {"torch", "torchvision"} <= set(core_modules(scan)) and "pycocotools" not in core_modules(scan)
+
+
+# ─── OpenMMLab wheels (proposal 2026-10-08, hls-foundation-os) ────────────────
+
+def test_openmmlab_rebuild_only_for_mmcv_and_only_through_an_allowlisted_index():
+    from urllib.parse import urlparse
+    from services.sandbox.container.builder import OPENMMLAB_CPU, needs_openmmlab
+    assert needs_openmmlab({"mmcv": "ModuleNotFoundError: No module named 'mmcv._ext'"}, "")
+    assert needs_openmmlab({"mmcv.ops": "ImportError"}, "")
+    assert needs_openmmlab({}, "ERROR: Failed building wheel for mmcv-full")
+    assert not needs_openmmlab({"timm": "ImportError"}, "Successfully installed mmcv-full-1.7.1")
+    assert policy.host_allowed(urlparse(OPENMMLAB_CPU.find_links).hostname, policy.BUILD_ALLOWLIST)
+    assert not policy.host_allowed("evil-openmmlab.com", policy.BUILD_ALLOWLIST)
+
+
+def test_override_replaces_only_its_own_pins():
+    from services.sandbox.container.builder import OPENMMLAB_CPU, apply_override
+    env = EnvSpec(kind="package", requirements=["mmsegmentation"], installable=True, python="3.11",
+                  constraints=["torch==2.1.0", "numpy==1.24.4"])
+    out = apply_override(env, OPENMMLAB_CPU)
+    assert out.python == "3.9" and out.requirements == ["mmsegmentation"] and out.installable
+    assert out.constraints == ["numpy==1.24.4", "torch==1.13.1", "torchvision==0.14.1"]
+    assert env.constraints == ["torch==2.1.0", "numpy==1.24.4"]                 # the detected environment is unchanged

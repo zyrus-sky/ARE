@@ -180,6 +180,38 @@ class EnvSpec:
     constraints: list[str] = field(default_factory=list)  # pip -c pins (versions recorded by a conda export)
 
 
+@dataclass
+class EnvOverride:
+    """A rebuild on another Python with extra version pins and an extra wheel index that every pip call sees
+    (nested installs from a setup.py included)."""
+    python: str
+    constraints: list[str]
+    find_links: str
+    why: str
+
+
+# mmcv 1.x (mmcv-full) has compiled CPU wheels only on OpenMMLab's index, for torch ≤ 1.13 and Python ≤ 3.10
+OPENMMLAB_CPU = EnvOverride(
+    python="3.9", constraints=["torch==1.13.1", "torchvision==0.14.1"],
+    find_links="https://download.openmmlab.com/mmcv/dist/cpu/torch1.13/index.html",
+    why="mmcv 1.x has compiled wheels only on OpenMMLab's own index, for torch 1.13 and older and Python 3.10 and older")
+
+_MMCV_BUILD_FAILED_RE = re.compile(r"Failed (?:to build|building wheel for) mmcv", re.I)
+
+
+def needs_openmmlab(smoke_failed: dict[str, str], install_logs: str) -> bool:
+    """mmcv failed to build, or to import: its compiled wheels must come from OpenMMLab's index."""
+    return any(m.split(".")[0] == "mmcv" for m in smoke_failed) or bool(_MMCV_BUILD_FAILED_RE.search(install_logs))
+
+
+def apply_override(env: "EnvSpec", override: EnvOverride) -> "EnvSpec":
+    """The environment with the override's Python, and its pins in place of the environment's own for those packages."""
+    names = {_req_name(c) for c in override.constraints}
+    return EnvSpec(kind=env.kind, requirements=list(env.requirements), installable=env.installable, notes=list(env.notes),
+                   python=override.python,
+                   constraints=[c for c in env.constraints if _req_name(c) not in names] + list(override.constraints))
+
+
 _REQ_SKIP_RE = re.compile(r"(dev|test|doc|lint|ci|example|optional)", re.I)
 _CONDA_TO_PIP = {"pytorch": "torch", "pytorch-cpu": "torch", "opencv": "opencv-python", "pillow": "Pillow",
                  "scikit-learn": "scikit-learn", "gdal": None, "cudatoolkit": None, "cudnn": None, "python": None,
@@ -354,6 +386,51 @@ def r_status(text: str) -> dict[str, tuple[str, str]]:
     return out
 
 
+# ─── Known patches for installed dependencies (P3 "approved patch", implementation_plan.md §21.11) ─────────────
+# Each one is reviewed by hand and fixes a released package version that no longer imports with today's libraries.
+# It is applied only when an import fails with exactly its error, only to that package's installed files (never the
+# repository's own code), and it is recorded in the build's repairs so the report names it.
+KNOWN_PATCHES: tuple[dict, ...] = (
+    {
+        "id": "timm-0.3-torch-six",
+        "package": "timm",
+        "versions": ("0.3.2",),
+        "error": "cannot import name 'container_abcs' from 'torch._six'",
+        "file": "models/layers/helpers.py",
+        "replace": (("from torch._six import container_abcs", "import collections.abc as container_abcs"),),
+        "why": "timm 0.3.2 imports torch._six.container_abcs, which torch 1.9 removed; the MAE and SatMAE authors "
+               "make the same one-line change (github.com/facebookresearch/mae#readme)",
+    },
+)
+
+_PATCH_SCRIPT = r'''
+import importlib.metadata as md, importlib.util as u, json, os, sys
+p = json.loads(sys.argv[1])
+try:
+    version = md.version(p["package"])
+except md.PackageNotFoundError:
+    print(json.dumps({"applied": False, "why": "not installed"})); raise SystemExit
+if version not in p["versions"]:
+    print(json.dumps({"applied": False, "why": "version " + version})); raise SystemExit
+spec = u.find_spec(p["package"])
+path = os.path.join(list(spec.submodule_search_locations)[0], p["file"])
+text = open(path, encoding="utf-8").read()
+new = text
+for old, rep in p["replace"]:
+    new = new.replace(old, rep)
+if new == text:
+    print(json.dumps({"applied": False, "why": "text not found"})); raise SystemExit
+open(path, "w", encoding="utf-8").write(new)
+print(json.dumps({"applied": True, "version": version, "file": path}))
+'''
+
+
+def known_patches_for(failed_imports: dict[str, str]) -> list[dict]:
+    """The known patches whose error an import failed with (each at most once)."""
+    errors = " ".join(str(e) for e in failed_imports.values())
+    return [p for p in KNOWN_PATCHES if p["error"] in errors]
+
+
 def missing_python_modules(failed_imports: dict[str, str], allowed: set[str]) -> list[str]:
     """Top-level modules named by ``No module named`` errors that may be installed: only names the repository imports
     itself or that have a known PyPI mapping, never an arbitrary name from an error message (no guessing on PyPI)."""
@@ -495,12 +572,14 @@ class ContainerBuilder:
         return self.docker(["exec", "-i", container, "sh", "-c", f"cat > {path}"], timeout=60,
                            input_text="\n".join(lines) + "\n").ok
 
-    def _install(self, container: str, env: EnvSpec, reqs: list[str], gpu: bool) -> tuple[bool, str]:
+    def _install(self, container: str, env: EnvSpec, reqs: list[str], gpu: bool, find_links: str | None = None) -> tuple[bool, str]:
         index = [] if gpu else ["--extra-index-url", TORCH_CPU_INDEX]
         pip = ["python", "-m", "pip", "install", "--progress-bar", "off", *index]
         # A setup.py that runs `pip install` itself (MedSAM's does, with CUDA constraints) never sees our flags; the
         # environment reaches it, so nested installs also prefer CPU torch and honour our pins.
         pip_env = {} if gpu else {"PIP_EXTRA_INDEX_URL": TORCH_CPU_INDEX}
+        if find_links:          # an extra wheel index from an EnvOverride, on an allowlisted host
+            pip_env = {**pip_env, "PIP_FIND_LINKS": find_links}
         if reqs and not self._write(container, REQS_PATH, reqs):
             return False, "could not write the requirements file into the build container"
         env_pins = list(env.constraints)
@@ -635,12 +714,34 @@ class ContainerBuilder:
             result.notes.append(f"replaced {', '.join(gui)} with {headless} (the same cv2 module without GUI system libraries)")
         return ok
 
+    def _apply_known_patches(self, container: str, failed: dict[str, str], result: BuildResult, done: set[str]) -> bool:
+        """Known patches (KNOWN_PATCHES) for the errors the imports failed with; each is tried once."""
+        acted = False
+        for p in known_patches_for(failed):
+            if p["id"] in done:
+                continue
+            done.add(p["id"])
+            spec = {k: p[k] for k in ("package", "versions", "file", "replace")}
+            r = self.docker.exec(container, ["python", "-c", _PATCH_SCRIPT, json.dumps(spec)], timeout=120)
+            try:
+                out = json.loads(r.out.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                out = {"applied": False, "why": (r.err or r.out).strip()[-200:]}
+            if out.get("applied"):
+                result.repairs.append(f"known patch {p['id']}: {p['package']} {out.get('version')} ({p['why']})")
+                acted = True
+            else:
+                result.notes.append(f"known patch {p['id']} not applied: {out.get('why')}")
+        return acted
+
     def _settle_imports(self, container: str, modules: list[str], allowed: set[str], gpu: bool,
                         result: BuildResult) -> dict[str, str]:
         """Before the image is saved, import what the smoke test will import and fix what can be fixed in place:
-        a module the code needs indirectly is installed, opencv's GUI build is swapped for the headless one.
+        a module the code needs indirectly is installed, opencv's GUI build is swapped for the headless one, and a
+        known patch fixes a released dependency that no longer imports.
         Returns the imports that still fail ({} when all import, or when the check could not run)."""
         failed: dict[str, str] = {}
+        patched: set[str] = set()
         for _ in range(3):
             checked = self._check_imports(container, modules)
             if checked is None:
@@ -656,6 +757,7 @@ class ContainerBuilder:
                     result.notes.append("installed modules the code needs indirectly: " + ", ".join(installed))
                     acted = True
             acted = self._swap_opencv(container, failed, result) or acted
+            acted = self._apply_known_patches(container, failed, result, patched) or acted
             if not acted:
                 break
         return failed
@@ -718,9 +820,18 @@ class ContainerBuilder:
             result.repairs.insert(0, f"rebuilt on {full}: the slim image lacks {', '.join(libs)}")
             result.attempts = first.attempts + result.attempts
             result.duration_s = round(first.duration_s + result.duration_s, 1)
+        logs = "\n".join(a.get("log_tail", "") for a in result.attempts)
+        if result.status != "built" and not req.gpu and needs_openmmlab(result.smoke.get("failed") or {}, logs):
+            log.info("[%s] mmcv needs OpenMMLab's wheels; rebuilding on Python %s", req.block_id, OPENMMLAB_CPU.python)
+            first = result
+            result = self._build_once(req, override=OPENMMLAB_CPU)
+            result.repairs.insert(0, f"rebuilt on Python {OPENMMLAB_CPU.python} with CPU torch 1.13 and OpenMMLab's mmcv "
+                                     f"wheels ({OPENMMLAB_CPU.why})")
+            result.attempts = first.attempts + result.attempts
+            result.duration_s = round(first.duration_s + result.duration_s, 1)
         return result
 
-    def _build_once(self, req: BuildRequest, base_override: str | None = None) -> BuildResult:
+    def _build_once(self, req: BuildRequest, base_override: str | None = None, override: EnvOverride | None = None) -> BuildResult:
         t0 = time.monotonic()
         result = BuildResult(status="failed")
         if not self.docker.available(retries=3):
@@ -736,6 +847,8 @@ class ContainerBuilder:
             try:
                 src = self.fetch_source(req, workdir)
                 env = detect_env(src)
+                if override:
+                    env = apply_override(env, override)
                 result.env_spec = env.kind
                 result.notes += env.notes
                 if env.kind == "none":
@@ -765,7 +878,7 @@ class ContainerBuilder:
                         break
                     self.docker.exec(builder, ["sh", "-c", "mkdir -p /opt/block && cp -a /src /opt/block/src"], timeout=600)
                     log.info("[%s] attempt %d on %s: installing %d requirement(s) (%s)", req.block_id, n, base, len(reqs), env.kind)
-                    ok, install_log = self._install(builder, env, reqs, req.gpu)
+                    ok, install_log = self._install(builder, env, reqs, req.gpu, override.find_links if override else None)
                     log.info("[%s] attempt %d %s", req.block_id, n, "succeeded" if ok else "failed: " + install_log.strip().splitlines()[-1][:200] if install_log.strip() else "failed")
                     attempt = {"n": n, "base_image": base, "ok": ok, "log_tail": install_log[-3000:]}
                     result.attempts.append(attempt)
