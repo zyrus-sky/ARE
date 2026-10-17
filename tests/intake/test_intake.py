@@ -483,7 +483,7 @@ def test_search_found_repo_from_unrelated_owner_is_flagged():
     })
     r = Resolver(http=FakeHttp(routes)).resolve(ARXIV_ID).report
     assert r.code.items[0].repo == "organ-seg" and r.code.items[0].found_via == "GitHub search"
-    assert r.verdict == "partial" and any("may be unofficial" in b for b in r.blockers)
+    assert r.verdict == "blocked" and any("may be unofficial" in b for b in r.blockers)
 
 
 def test_hf_model_card_link_beats_downstream_repo_linked_in_paper():
@@ -549,6 +549,7 @@ def test_weak_paper_link_ranks_above_unrelated_search_hit():
     r = Resolver(http=FakeHttp(routes)).resolve(ARXIV_ID).report
     assert r.code.items[0].repo == "batchgen"
     assert any("Weak code match" in b for b in r.blockers)
+    assert r.verdict == "blocked" and r.code.status == "found"      # still listed (buildable once confirmed), not ready
 
 
 def test_forks_skipped_and_most_starred_original_preferred():
@@ -581,7 +582,7 @@ def test_uncredited_reimplementation_with_matching_name_is_flagged():
         "https://raw.githubusercontent.com/fan/SegModel/HEAD/README.md": f"# {TITLE}\nKeras version. Cite: arXiv {ARXIV_ID}.",
     })
     r = Resolver(http=FakeHttp(routes)).resolve(ARXIV_ID).report
-    assert r.verdict == "partial" and any("may be unofficial" in b for b in r.blockers)
+    assert r.verdict == "blocked" and any("may be unofficial" in b for b in r.blockers)
 
 
 def test_repo_only_on_third_party_model_card_is_flagged():
@@ -594,7 +595,7 @@ def test_repo_only_on_third_party_model_card_is_flagged():
     })
     r = Resolver(http=FakeHttp(routes)).resolve(ARXIV_ID).report
     assert r.code.items[0].repo == "pytorch-segmodel"
-    assert r.verdict == "partial" and any("may be unofficial" in b for b in r.blockers)
+    assert r.verdict == "blocked" and any("may be unofficial" in b for b in r.blockers)
 
 
 def test_rate_limited_releases_make_weights_unknown_not_missing():

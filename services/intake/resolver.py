@@ -694,15 +694,19 @@ class Resolver:
             r.blockers.append("No code repository found")
         elif bundle.code_match == "search":
             via = bundle.repo.found_via if bundle.repo else "search"
-            r.blockers.append(f"Code not linked from the paper (found via {via}): it may be unofficial")
+            r.blockers.append(f"No official code: the closest match was found via {via}, not linked from the paper, and may be "
+                              "unofficial (a re-implementation); confirm it before building")
         elif bundle.code_match == "weak":
-            r.blockers.append("Weak code match: nothing ties the repository to this paper; confirm it is the official code")
+            r.blockers.append("Weak code match: the paper links this repository, but nothing ties it to this paper (it may be a "
+                              "tool or dependency the paper uses); confirm it is the official code before building")
         if r.weights.status in ("missing", "gated", "manual"):
             r.blockers.append({"missing": "No released model weights", "gated": "Weights are gated (licence acceptance needed)",
                                "manual": "Weights need a manual download"}[r.weights.status])
         if bundle.repo and bundle.license_checked and not bundle.repo.license:
             r.blockers.append("Code has no licence")
-        if r.code.status != "found":
+        # A candidate nothing ties to the paper stays listed (it can still be built once confirmed), but the paper has no
+        # official code as far as ARE can tell, which is what "blocked" means
+        if r.code.status != "found" or bundle.code_match in ("search", "weak"):
             r.verdict = "blocked"
         elif r.blockers:
             r.verdict = "partial"
