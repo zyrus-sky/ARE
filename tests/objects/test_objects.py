@@ -136,7 +136,8 @@ def test_api_objects_from_a_dataset_and_from_uploads(world, monkeypatch):
     org = c.post("/api/objects", json={"type": "Organization", "label": "WRI"}, headers=H).json()
     c.post(f"/api/objects/{oid}/links", json={"type": "monitored_by", "to": org["id"]}, headers=H)
     d = c.get(f"/api/objects/{oid}").json()
-    assert d["links"][0]["other"]["label"] == "WRI" and d["links"][0]["direction"] == "out" and d["runs"] == [] and d["actions"] == []
+    assert d["links"][0]["other"]["label"] == "WRI" and d["links"][0]["direction"] == "out" and d["runs"] == []
+    assert [a["node"] for a in d["actions"]] == ["stac_search"]            # placed, so the scene search is offered
     outside = tmp / "elsewhere"
     outside.mkdir()
     assert c.post("/api/objects/from-folder", json={"folder": str(outside), "type": "Study", "label": "s", "property": "volumes",

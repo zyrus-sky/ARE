@@ -340,7 +340,8 @@ export function InvestigatePage({ onOpenItem }: { onOpenItem: (item: RecentItem)
                     {detail.actions.length === 0 && <div style={{ ...muted, lineHeight: 1.5 }}>Nothing yet: blocks and tools are offered when the object has data they take (scans, images, a dataset…). Add it with From data → Uploaded files, or set a dataset as a property.</div>}
                     <div style={{ display: 'grid', gap: 6, maxHeight: 420, overflowY: 'auto' }}>
                       {actions.map(a => {
-                        const t = TRUST_STYLE[a.trust] ?? TRUST_STYLE.unverified;
+                        const t = a.kind === 'connector' ? { label: 'Connector', color: 'var(--accent)', hint: 'brings data in for this object from a public source' }
+                          : TRUST_STYLE[a.trust] ?? TRUST_STYLE.unverified;
                         const busy = detail.runs.some(r => r.node === a.node && r.status === 'running');
                         return (
                           <div key={a.node} style={{ border: '1px solid var(--line)', borderRadius: 'var(--radius-panel)', padding: '7px 10px' }}>
@@ -351,7 +352,8 @@ export function InvestigatePage({ onOpenItem }: { onOpenItem: (item: RecentItem)
                                 {busy ? <Loader2 size={12} className="spin" /> : <Play size={12} />} Run
                               </button>
                             </div>
-                            <div style={muted}>{a.category} · {Object.entries(a.inputs).map(([port, how]) => `${how.property} → ${port}${how.converter_label ? ` (via ${how.converter_label})` : ''}`).join(', ')}</div>
+                            <div style={muted}>{a.category} · {[...Object.entries(a.inputs).map(([port, how]) => `${how.property} → ${port}${how.converter_label ? ` (via ${how.converter_label})` : ''}`),
+                              ...Object.entries(a.fills ?? {}).map(([param, prop]) => `${prop} → ${param}`)].join(', ')}</div>
                           </div>
                         );
                       })}

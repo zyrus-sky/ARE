@@ -13,7 +13,12 @@ export function ActionDialog({ action, spec, detail, datasets, onClose, onRun }:
   action: ObjAction; spec: NodeSpec; detail: ObjDetail; datasets: DatasetInfo[]; onClose: () => void;
   onRun: (params: Record<string, unknown>) => Promise<void>;
 }) {
-  const [params, setParams] = useState<Record<string, unknown>>(() => Object.fromEntries(spec.params.map(p => [p.key, p.default])));
+  // a connector's settings start from the object's own properties (where it is, the period studied)
+  const [params, setParams] = useState<Record<string, unknown>>(() => Object.fromEntries(spec.params.map(p => {
+    const prop = action.fills?.[p.key];
+    const v = prop ? detail.properties[prop]?.value : undefined;
+    return [p.key, v ?? p.default];
+  })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // the columns a parameter refers to: those of the dataset feeding its input port
@@ -27,7 +32,8 @@ export function ActionDialog({ action, spec, detail, datasets, onClose, onRun }:
     try { await onRun(params); onClose(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   return (
-    <Dialog title={action.label} context={`On ${detail.label}: ${Object.entries(action.inputs).map(([port, how]) => `${how.property} → ${port}`).join(', ')}`}
+    <Dialog title={action.label} context={`On ${detail.label}: ${[...Object.entries(action.inputs).map(([port, how]) => `${how.property} → ${port}`),
+      ...Object.entries(action.fills ?? {}).map(([param, prop]) => `${prop} → ${param}`)].join(', ')}`}
       width={560} onClose={onClose} busy={busy}
       footer={<>
         <button style={btn('ghost', busy)} disabled={busy} onClick={onClose}>Cancel</button>

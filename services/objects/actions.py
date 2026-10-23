@@ -23,6 +23,11 @@ from services.objects.store import ROOT, ObjectError, ObjectStore, get_store, no
 log = logging.getLogger(__name__)
 FILES = ROOT / "files"
 TRUST_ORDER = ["reproduced", "example", "tested", "smoke", "untested", "unverified", "failed"]
+# Connectors: nodes that fetch data for an object from its plain properties ({node param: object property}); offered
+# when the object has every property marked required (here: where it is)
+CONNECTORS: dict[str, dict] = {
+    "stac_search": {"fills": {"lat": "lat", "lon": "lon", "start": "start", "end": "end"}, "required": ("lat", "lon")},
+}
 _active: set[str] = set()
 _lock = threading.Lock()
 
@@ -78,13 +83,33 @@ def actions_for(obj: dict, nodes: list | None = None, converters: list[dict] | N
             out.append({"node": spec.id, "label": spec.label, "category": spec.category, "trust": trust,
                         "description": spec.description[:300], "inputs": plan,
                         "outputs": [{"id": p.id, "label": p.label, "type": p.type, "data_type": p.data_type} for p in spec.outputs]})
+    out += _connectors_for(obj)
     rank = {t: k for k, t in enumerate(TRUST_ORDER)}
-    return sorted(out, key=lambda a: (rank.get(a["trust"], len(rank)), a["label"].lower()))
+    # connectors first (they bring data in), then blocks and tools, best trusted first
+    return sorted(out, key=lambda a: (0 if a.get("kind") == "connector" else 1, rank.get(a["trust"], len(rank)), a["label"].lower()))
+
+
+def _connectors_for(obj: dict) -> list[dict]:
+    from services.flow.core import REGISTRY
+    out = []
+    for node_id, c in CONNECTORS.items():
+        spec = REGISTRY.get(node_id)
+        props = obj["properties"]
+        if not spec or any(props.get(name, {}).get("value") in (None, "") for name in c["required"]):
+            continue
+        fills = {param: prop for param, prop in c["fills"].items() if props.get(prop, {}).get("value") not in (None, "")}
+        out.append({"node": spec.id, "label": spec.label, "category": spec.category, "trust": "connector", "kind": "connector",
+                    "description": spec.description[:300], "inputs": {}, "fills": fills,
+                    "outputs": [{"id": p.id, "label": p.label, "type": p.type, "data_type": p.data_type} for p in spec.outputs]})
+    return out
 
 
 def graph_for(obj: dict, action: dict, params: dict | None = None) -> dict:
-    """The Canvas graph that runs ``action`` on ``obj`` with ``params`` (its settings; defaults otherwise)."""
+    """The Canvas graph that runs ``action`` on ``obj`` with ``params`` (its settings; defaults otherwise). A connector
+    takes its settings from the object's properties first, then from ``params``."""
     nodes, edges = [], []
+    fills = {param: obj["properties"][prop]["value"] for param, prop in (action.get("fills") or {}).items()}
+    params = {**fills, **(params or {})}
     for k, (port, how) in enumerate(action["inputs"].items()):
         prop = obj["properties"][how["property"]]
         src = f"in{k}"
@@ -117,8 +142,9 @@ def _write_back(store: ObjectStore, obj: dict, action: dict, run, rid: str) -> l
     from services.flow import engine
     st = run.states.get("action")
     written = []
-    prov = provenance("block_run", run_id=run.id, source=action["node"],
-                      block_id=action["node"].split(":", 1)[1] if ":" in action["node"] else None)
+    prov = (provenance("connector", run_id=run.id, source=action["node"]) if action.get("kind") == "connector" else
+            provenance("block_run", run_id=run.id, source=action["node"],
+                       block_id=action["node"].split(":", 1)[1] if ":" in action["node"] else None))
     for port in action["outputs"]:
         try:
             art = engine.load_output(st.key, port["id"])

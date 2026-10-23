@@ -16,6 +16,8 @@ export interface ObjRun {
 }
 export interface ObjAction {
   node: string; label: string; category: string; trust: string; description: string;
+  /** a connector fetches data for the object; ``fills`` names the object properties that fill its settings */
+  kind?: 'connector'; fills?: Record<string, string>;
   inputs: Record<string, { property: string; converter?: string; converter_label?: string }>;
   outputs: { id: string; label: string; type: string; data_type: string | null }[];
 }
