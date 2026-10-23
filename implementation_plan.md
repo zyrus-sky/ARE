@@ -910,8 +910,8 @@ P5 starts with slices 1–4 (no new packages); the lens packages are confirmed b
 - **P5** slices 1–5 done: the object store (SQLite), actions by type matching with connectors, the Investigate page,
   and the Globe (MapLibre GL + deck.gl, OpenFreeMap tiles), Scan (NiiVue) and Molecule (Mol*) lenses. Slice 6 (the
   three demos): demo 1 runs as far as satellite previews feeding image blocks (Sentinel-2 at 10 m is too coarse for
-  tree-crown blocks; NDVI over a site needs rasterio, not installed); demo 2 runs on an uploaded CT (TotalSegmentator
-  and the other Volume tools are offered); demo 3 needs the product-sourcing plugin (F6 step 3).
+  tree-crown blocks; NDVI over a site needs rasterio, not installed); demo 2: an uploaded CT is offered
+  TotalSegmentator and the other Volume tools (not yet run on a real CT; the check used a synthetic volume); demo 3 needs the product-sourcing plugin (F6 step 3).
 - **P6** done: signed bundles, a GitHub-backed index you create (e.g. github.com/zyrus-sky/are-blocks), installs that
   rebuild and verify here. Blocks wrapped before builds were recorded take their weight sources from the paper's
   intake, which can list more weights than the original build used.
