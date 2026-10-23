@@ -87,3 +87,4 @@ data/packs/
 # Office lock files
 ~$*
 data/objects/
+data/registry/

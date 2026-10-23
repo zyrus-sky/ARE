@@ -43,6 +43,7 @@ from services.intake.api import router as intake_router
 from services.blocks.api import router as blocks_router
 from services.orchestrator.knowledge import router as knowledge_router
 from services.objects.api import router as objects_router
+from services.registry.api import router as registry_router
 from services.data.api import router as data_router
 from services.data.workbook_api import router as workbook_router
 from services.flow.api import router as flow_router
@@ -69,6 +70,7 @@ app.include_router(home_router)
 app.include_router(packs_router)
 app.include_router(knowledge_router)
 app.include_router(objects_router)
+app.include_router(registry_router)
 
 @app.get("/api/superset/guest_token")
 def get_guest_token(dataset_id: int = None, dashboard_uuid: str = None):

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle, ChevronDown, ChevronRight, Circle, Code2, GitBranch, Loader2, RefreshCw, Trash2, XCircle } from 'lucide-react';
 import { Stepper } from '../ui/Stepper';
 import { BlockChecks, type BlockCheckResults } from './BlockChecks';
+import { PublishDialog, SharedBlocks } from './SharedBlocks';
 import type { BlockManifest, BlockVerification, WrapJob } from '../../../../../packages/types/src/block';
 import { api } from '../../lib/api';
 import { btn, errorBox } from '../data-sources/styles';
@@ -149,6 +150,7 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
   const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<BlockDetailData | null>(null);
   const [code, setCode] = useState('');
+  const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const filter = useCallback((j: WrapJob) => j.mode === 'verify' && j.block_id === selected, [selected]);
@@ -164,10 +166,11 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
   useEffect(() => { if (verifies[0] && !verifying && selected) { loadDetail(selected); load(); } }, [verifying]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!blocks) return <div style={muted}><Loader2 size={12} className="spin" /> Loading blocks…</div>;
-  if (!blocks.length) return <div style={muted}>No paper blocks yet. Build a paper in the sandbox, then use "Wrap as block".</div>;
+  if (!blocks.length) return <><div style={muted}>No paper blocks yet. Build a paper in the sandbox, then use "Wrap as block", or install one shared by someone else.</div><SharedBlocks onInstalled={load} /></>;
   const m = detail?.manifest;
   const dirty = detail && code !== detail.adapter;
   return (
+    <>
     <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: 14, minHeight: 0 }}>
       <div style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
         {blocks.map(b => (
@@ -189,6 +192,7 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
             <code style={{ fontSize: 11, color: 'var(--text-3)' }}>{m.id} · {m.version}</code>
             <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
               {onOpenInCanvas && <button style={btn()} onClick={() => onOpenInCanvas(canvasGraphFor(m))}><GitBranch size={12} /> Open on Canvas</button>}
+              <button style={btn()} onClick={() => setPublishing(true)} title="A signed bundle for your index repository">Publish…</button>
               <button style={btn('ghost', !!verifying)} disabled={!!verifying}
                 onClick={async () => { try { const j = await blocksApi.verify(m.id); setJobs(p => [j, ...p]); } catch (e) { setError((e as Error).message); } }}>
                 {verifying ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />} Verify again
@@ -254,6 +258,9 @@ export function BlocksPanel({ onOpenInCanvas }: { onOpenInCanvas?: (p: IncomingP
         </div>
       )}
     </div>
+    <div style={{ marginTop: 18 }}><SharedBlocks onInstalled={load} /></div>
+    {publishing && m && <PublishDialog blockId={m.id} name={m.name} onClose={() => setPublishing(false)} />}
+    </>
   );
 }
 
