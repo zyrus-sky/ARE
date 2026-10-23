@@ -199,9 +199,14 @@ OPENMMLAB_CPU = EnvOverride(
 _MMCV_BUILD_FAILED_RE = re.compile(r"Failed (?:to build|building wheel for) mmcv", re.I)
 
 
+_NO_MMCV_RE = re.compile(r"No module named 'mmcv[.']")
+
+
 def needs_openmmlab(smoke_failed: dict[str, str], install_logs: str) -> bool:
-    """mmcv failed to build, or to import: its compiled wheels must come from OpenMMLab's index."""
-    return any(m.split(".")[0] == "mmcv" for m in smoke_failed) or bool(_MMCV_BUILD_FAILED_RE.search(install_logs))
+    """mmcv failed to build or to import (itself, or inside a module that needs it, such as mmseg): its compiled
+    wheels must come from OpenMMLab's index."""
+    return (any(m.split(".")[0] == "mmcv" or _NO_MMCV_RE.search(str(e)) for m, e in smoke_failed.items())
+            or bool(_MMCV_BUILD_FAILED_RE.search(install_logs)))
 
 
 def apply_override(env: "EnvSpec", override: EnvOverride) -> "EnvSpec":
@@ -404,11 +409,18 @@ KNOWN_PATCHES: tuple[dict, ...] = (
 )
 
 _PATCH_SCRIPT = r'''
-import importlib.metadata as md, importlib.util as u, json, os, sys
+import importlib.util as u, json, os, sys
+try:                                     # Python 3.8+
+    from importlib.metadata import PackageNotFoundError as Missing, version as version_of
+except ImportError:                      # Python 3.7 images (e.g. SatMAE's recorded environment)
+    import pkg_resources
+    Missing = pkg_resources.DistributionNotFound
+    def version_of(name):
+        return pkg_resources.get_distribution(name).version
 p = json.loads(sys.argv[1])
 try:
-    version = md.version(p["package"])
-except md.PackageNotFoundError:
+    version = version_of(p["package"])
+except Missing:
     print(json.dumps({"applied": False, "why": "not installed"})); raise SystemExit
 if version not in p["versions"]:
     print(json.dumps({"applied": False, "why": "version " + version})); raise SystemExit
@@ -820,7 +832,7 @@ class ContainerBuilder:
             result.repairs.insert(0, f"rebuilt on {full}: the slim image lacks {', '.join(libs)}")
             result.attempts = first.attempts + result.attempts
             result.duration_s = round(first.duration_s + result.duration_s, 1)
-        logs = "\n".join(a.get("log_tail", "") for a in result.attempts)
+        logs = "\n".join([*(a.get("log_tail", "") for a in result.attempts), *result.notes])
         if result.status != "built" and not req.gpu and needs_openmmlab(result.smoke.get("failed") or {}, logs):
             log.info("[%s] mmcv needs OpenMMLab's wheels; rebuilding on Python %s", req.block_id, OPENMMLAB_CPU.python)
             first = result
