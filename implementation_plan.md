@@ -905,3 +905,16 @@ one at a time:
 
 **Approved 2026-10-08:** both §21.11 proposals (applied in 03b9da8) and the recommended decisions D3, D4 and D6 above.
 P5 starts with slices 1–4 (no new packages); the lens packages are confirmed before they are installed.
+
+**Status (2026-10-08, evening):**
+- **P5** slices 1–5 done: the object store (SQLite), actions by type matching with connectors, the Investigate page,
+  and the Globe (MapLibre GL + deck.gl, OpenFreeMap tiles), Scan (NiiVue) and Molecule (Mol*) lenses. Slice 6 (the
+  three demos): demo 1 runs as far as satellite previews feeding image blocks (Sentinel-2 at 10 m is too coarse for
+  tree-crown blocks; NDVI over a site needs rasterio, not installed); demo 2 runs on an uploaded CT (TotalSegmentator
+  and the other Volume tools are offered); demo 3 needs the product-sourcing plugin (F6 step 3).
+- **P6** done: signed bundles, a GitHub-backed index you create (e.g. github.com/zyrus-sky/are-blocks), installs that
+  rebuild and verify here. Blocks wrapped before builds were recorded take their weight sources from the paper's
+  intake, which can list more weights than the original build used.
+- **F6** step 1 done: STAC scene search (Earth Search) with previews, as Canvas nodes and an object connector.
+  Next: rasterio (needs approval) for band maths over a site; dcm2niix as a pack runtime; the sourcing plugin.
+- **§21.11:** both proposals applied; the live builds found two bugs in them, fixed (286b1e7).

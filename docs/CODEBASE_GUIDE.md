@@ -48,6 +48,8 @@ services/orchestrator/api.py  (FastAPI :8000) ── includes the routers below
    ├─ services/embeddings  workspace map (local embeddings, LanceDB, UMAP)
    ├─ services/reports   reports from a pipeline run or a dashboard (templates, charts, exports)
    ├─ services/orchestrator/knowledge.py  plugins' knowledge banks; webapp.py  the built app at / and the tunnel gate
+   ├─ services/objects   research objects: properties with provenance, links, actions by type matching, connectors
+   ├─ services/registry  sharing blocks: signed bundles, an index, installs that rebuild and verify here
    └─ services/sandbox   container tier (Podman or Docker) that runs every untrusted tool
 ```
 
@@ -78,7 +80,8 @@ question for Ask.
 | **Authoring** | Build charts by dragging fields onto shelves (bar, line, area, scatter, pie, histogram, box plot, heatmap, KPI, table, map); search fields; save sheets | `components/bi-studio/BIAuthoringCanvas.tsx`, `components/authoring/` | `services/data/sheets.py`, `workbook_api.py` |
 | **Dashboards** | Pin sheets and notes to a grid; drag to move and resize; click a bar, slice or row to filter the other widgets; make a report of the board | `components/dashboard/` | `workbook_api.py`, `services/reports/dashboard_report.py` (`/api/reports`) |
 | **Globe** | Layers of datasets and pipeline outputs with coordinates; a time slider; a legend; select an area and save it as a dataset | `components/bi-studio/GlobeVisualization.tsx` | `/api/query`, `/api/flow/geo-outputs` |
-| **Library** | Add papers (arXiv, DOI, URL, PDF); read the Method Card; build the paper's code; wrap it as a verified block; find papers online; read the references of plugins' knowledge banks | `components/library/` | `services/intake/` (`/api/intake`), `services/blocks/` (`/api/blocks`), `services/orchestrator/knowledge.py` (`/api/knowledge`) |
+| **Investigate** | The things you study as objects: properties that say where they came from (with history), links, the blocks, tools and connectors that can run on them; lenses: properties, graph, table, timeline, globe (MapLibre + deck.gl), scan (NiiVue), molecule (Mol*) | `components/objects/` | `services/objects/` (`/api/objects`), `services/flow/nodes_eo.py` (satellite scenes) |
+| **Library** | Add papers (arXiv, DOI, URL, PDF); read the Method Card; build the paper's code; wrap it as a verified block, check it further (L2, domain shift, spot-check), publish and install shared blocks; find papers online; read the references of plugins' knowledge banks | `components/library/` | `services/intake/` (`/api/intake`), `services/blocks/` (`/api/blocks`), `services/registry/` (`/api/registry`), `services/orchestrator/knowledge.py` (`/api/knowledge`) |
 | **Map** | See datasets, papers, pipelines and plugin references placed by how alike they are; follow links to the most similar items; leave items out | `components/map/` | `services/embeddings/workspace_map.py` (`/api/map`) |
 | **Packs** | Browse domain tools and their trust levels; run golden tests; tailor a tool; install third-party packs; turn a method in a paper into a tool | `components/packs/` | `services/packs/` (`/api/packs`, `/api/templates`, `/api/methods`) |
 | **Plugins** | Install or remove v2 plugins (zip, GitHub, folder) | `components/plugins/PluginManager.tsx` | `/api/plugins/*` in `services/orchestrator/api.py`, `plugin_install.py` |
