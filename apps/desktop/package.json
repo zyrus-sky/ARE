@@ -11,6 +11,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@deck.gl/core": "9.4.0",
+    "@deck.gl/layers": "9.4.0",
+    "@deck.gl/mapbox": "9.4.0",
+    "@niivue/niivue": "0.69.0",
     "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "^9.7.0",
     "@superset-ui/embedded-sdk": "^0.4.0",
@@ -26,6 +30,8 @@
     "@xyflow/react": "^12.11.6",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.47.0",
+    "maplibre-gl": "6.13.0",
+    "molstar": "5.13.0",
     "motion": "^13.4.0",
     "ogl": "^1.0.11",
     "react": "^19.2.8",

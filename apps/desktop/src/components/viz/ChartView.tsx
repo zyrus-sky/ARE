@@ -295,7 +295,7 @@ function Heatmap({ sheet, height, onPick, picked }: { sheet: SheetResult; height
     .sort((a, b) => (typeof a[1] === 'number' && typeof b[1] === 'number' ? a[1] - b[1] : a[0].localeCompare(b[0], undefined, { numeric: true })))
     .map(([k]) => k);
   const xs = sortCats(result.rows.map(r => r[xk])), ys = sortCats(result.rows.map(r => r[yk]));
-  const cells = new Map(result.rows.map(r => [`${label(r[xk])} ${label(r[yk])}`, r]));
+  const cells = new Map(result.rows.map(r => [`${label(r[xk])}\u0000${label(r[yk])}`, r]));
   const vals = result.rows.map(r => r[vk]).filter((v): v is number => typeof v === 'number');
   const [vmin, vmax] = vals.length ? [Math.min(...vals), Math.max(...vals)] : [0, 0];
   const share = (v: number) => (vmax > vmin ? (v - vmin) / (vmax - vmin) : 1);
@@ -307,7 +307,7 @@ function Heatmap({ sheet, height, onPick, picked }: { sheet: SheetResult; height
         {ys.map(y => [
           <div key={`y:${y}`} style={{ color: 'var(--text-2)', alignSelf: 'center', paddingRight: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 160 }} title={y}>{y}</div>,
           ...xs.map(x => {
-            const r = cells.get(`${x} ${y}`);
+            const r = cells.get(`${x}\u0000${y}`);
             const v = r?.[vk];
             const t = typeof v === 'number' ? share(v) : null;
             return (
@@ -353,7 +353,9 @@ function PointMap({ sheet, colors, height, onPick }: { sheet: SheetResult; color
     <div style={{ height, minHeight: 200, borderRadius: 'var(--radius-panel)', overflow: 'hidden' }}>
       <MapContainer bounds={bounds} boundsOptions={{ padding: [30, 30], maxZoom: 9 }} center={bounds ? undefined : [20, 0]} zoom={bounds ? undefined : 2}
         style={{ width: '100%', height: '100%', background: 'var(--surface)' }} worldCopyJump>
-        <TileLayer url={`https://{s}.basemaps.cartocdn.com/${document.documentElement.dataset.theme === 'dark' ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`} attribution="© OpenStreetMap, © CARTO" />
+        {/* OpenStreetMap's own tiles: CARTO's now need an API key; in the dark theme they are dimmed (see index.css) */}
+        <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} className="are-osm-tiles"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' />
         {pts.map((p, i) => {
           const c = enc.color ? colors[colorVals.indexOf(label(p[enc.color])) % colors.length] : colors[0];
           return (

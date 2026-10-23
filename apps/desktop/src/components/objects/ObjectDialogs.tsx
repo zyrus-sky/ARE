@@ -162,8 +162,8 @@ export function FromPaperDialog({ onClose, onDone }: { onClose: () => void; onDo
   );
 }
 
-export function FromFolderDialog({ types, onClose, onDone }: { types: ObjTypeDef[]; onClose: () => void; onDone: Done }) {
-  const [type, setType] = useState('Study');
+export function FromFolderDialog({ types, onClose, onDone, target }: { types: ObjTypeDef[]; onClose: () => void; onDone: Done; target?: ResearchObj }) {
+  const [type, setType] = useState(target?.type ?? 'Study');
   const [name, setName] = useState('');
   const [upload, setUpload] = useState<{ folder: string; files: number } | null>(null);
   const def = types.find(t => t.name === type);
@@ -175,16 +175,19 @@ export function FromFolderDialog({ types, onClose, onDone }: { types: ObjTypeDef
   const chosen = dataProps.find(p => p.name === property);
   const dt = chosen?.type ?? dataType;
   return (
-    <Shell title="An object from uploaded files" context="Scans, images, outlines or other files become a property of a new object; blocks and tools that take them are then offered as actions."
-      busy={busy} ready={!!upload && !!name.trim() && !!property.trim() && !!dt} onClose={onClose}
+    <Shell title={target ? `Add files to ${target.label}` : 'An object from uploaded files'}
+      context="Scans, images, outlines or other files become a property; blocks and tools that take them are then offered as actions."
+      busy={busy} ready={!!upload && (!!target || !!name.trim()) && !!property.trim() && !!dt} onClose={onClose}
       onGo={() => run(setBusy, setError, async () => {
-        onDone([await objectsApi.fromFolder({ folder: upload!.folder, type, label: name, property: property.trim(), data_type: dt })]);
+        onDone([await objectsApi.fromFolder({ folder: upload!.folder, type, label: name, property: property.trim(), data_type: dt, object_id: target?.id })]);
       })}>
-      <TypeSelect types={types} value={type} onChange={t => { setType(t); setProperty(''); }} name="fromfolder-type" />
-      <label style={{ display: 'grid', gap: 4 }}>
-        <span style={labelStyle}>Name</span>
-        <input name="fromfolder-name" style={input} value={name} onChange={e => setName(e.target.value)} />
-      </label>
+      {!target && <TypeSelect types={types} value={type} onChange={t => { setType(t); setProperty(''); }} name="fromfolder-type" />}
+      {!target && (
+        <label style={{ display: 'grid', gap: 4 }}>
+          <span style={labelStyle}>Name</span>
+          <input name="fromfolder-name" style={input} value={name} onChange={e => setName(e.target.value)} />
+        </label>
+      )}
       <label style={{ display: 'grid', gap: 4 }}>
         <span style={labelStyle}>The files are its</span>
         <select name="fromfolder-property" style={input} value={chosen ? property : property ? '__other' : ''}

@@ -153,6 +153,38 @@ def run(oid: str, req: RunAction) -> dict:
         raise _err(e) from e
 
 
+# ─── an object's files (the lenses read scans, outlines and structures from here) ─
+
+def _folder(oid: str, prop: str) -> Path:
+    """The folder a data-typed property points to; only folders inside the object's own files are served."""
+    o = _obj(oid)
+    p = o["properties"].get(prop)
+    if not p or not isinstance(p.get("value"), str):
+        raise HTTPException(404, "no such property")
+    root = (ROOT / "files" / oid).resolve()
+    folder = Path(p["value"]).resolve()
+    if root not in folder.parents and folder != root or not folder.is_dir():
+        raise HTTPException(404, "this property has no files kept with the object")
+    return folder
+
+
+@router.get("/{oid}/files/{prop}")
+def files(oid: str, prop: str) -> list[dict]:
+    folder = _folder(oid, prop)
+    return [{"name": str(f.relative_to(folder)).replace("\\", "/"), "bytes": f.stat().st_size}
+            for f in sorted(folder.rglob("*")) if f.is_file()][:2000]
+
+
+@router.get("/{oid}/files/{prop}/{name:path}")
+def file(oid: str, prop: str, name: str):
+    from fastapi.responses import FileResponse
+    folder = _folder(oid, prop)
+    f = (folder / name).resolve()
+    if folder not in f.parents or not f.is_file():
+        raise HTTPException(404, "file not found")
+    return FileResponse(f, filename=f.name)
+
+
 # ─── objects from what is already in ARE ──────────────────────────────────────
 
 class FromDataset(BaseModel):
@@ -218,10 +250,11 @@ def from_paper(req: FromPaper) -> dict:
 
 class FromFolder(BaseModel):
     folder: str                       # uploaded to ARE (/api/flow/uploads)
-    type: str
-    label: str
+    type: str = ""
+    label: str = ""
     property: str
     data_type: str
+    object_id: str | None = None      # add the files to this object instead of making a new one
 
 
 @router.post("/from-folder", dependencies=[Depends(require_client)])
@@ -237,8 +270,10 @@ def from_folder(req: FromFolder) -> dict:
         raise HTTPException(400, "use a folder uploaded to ARE")
     store = get_store()
     try:
-        o = store.create(req.type, req.label)
+        o = _obj(req.object_id) if req.object_id else store.create(req.type, req.label)
         dest = ROOT / "files" / o["id"] / "import" / _clean(req.property).replace(" ", "_")
+        if dest.exists():                       # the same property again: a new folder, the earlier value stays in history
+            dest = dest.with_name(f"{dest.name}-{len(list(dest.parent.glob(dest.name + '*')))}")
         shutil.copytree(src, dest)
         store.set_property(o["id"], _clean(req.property), str(dest), provenance("import", source="uploaded folder"), req.data_type)
     except ObjectError as e:

@@ -193,3 +193,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
   border-radius: var(--radius-control) !important; box-shadow: none !important;
 }
 .react-flow__minimap-mask { fill: color-mix(in srgb, var(--bg) 70%, transparent); }
+
+/* OpenStreetMap tiles in the dark theme: dimmed and inverted to match the page (ChartView's map) */
+[data-theme="dark"] .are-osm-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); }

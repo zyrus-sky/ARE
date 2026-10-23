@@ -1,5 +1,5 @@
 /** Research objects (/api/objects; services/objects, implementation_plan.md §22.1). */
-import { api } from '../../lib/api';
+import { API_BASE, api } from '../../lib/api';
 
 export interface Provenance { kind: 'user' | 'block_run' | 'connector' | 'import'; run_id?: string; block_id?: string; source?: string; at: string }
 export interface ObjProperty { value: unknown; type: string | null; provenance: Provenance; versions: number }
@@ -49,7 +49,10 @@ export const objectsApi = {
   fromDataset: (body: { dataset_id: string; type: string; label_field?: string; rows?: number[] }) =>
     api<ResearchObj[]>('/api/objects/from-dataset', json(body)),
   fromPaper: (intakeJobId: string) => api<ResearchObj>('/api/objects/from-paper', json({ intake_job_id: intakeJobId })),
-  fromFolder: (body: { folder: string; type: string; label: string; property: string; data_type: string }) =>
+  files: (id: string, prop: string) => api<{ name: string; bytes: number }[]>(`/api/objects/${enc(id)}/files/${enc(prop)}`),
+  fileUrl: (id: string, prop: string, name: string) =>
+    `${API_BASE}/api/objects/${enc(id)}/files/${enc(prop)}/${name.split('/').map(enc).join('/')}`,
+  fromFolder: (body: { folder: string; type: string; label: string; property: string; data_type: string; object_id?: string }) =>
     api<ResearchObj>('/api/objects/from-folder', json(body)),
 };
 
@@ -69,3 +72,13 @@ export function parseValue(text: string): unknown {
   if (t === 'true' || t === 'false') return t === 'true';
   return t;
 }
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
+
+/** [longitude, latitude] of an object with lat/lon (or latitude/longitude) properties, else null. */
+export function locate(o: ResearchObj): [number, number] | null {
+  const lat = num(o.properties.lat?.value ?? o.properties.latitude?.value);
+  const lon = num(o.properties.lon?.value ?? o.properties.lng?.value ?? o.properties.longitude?.value);
+  return lat != null && lon != null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? [lon, lat] : null;
+}
+

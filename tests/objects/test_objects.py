@@ -149,3 +149,40 @@ def test_api_objects_from_a_dataset_and_from_uploads(world, monkeypatch):
     assert s["properties"]["volumes"]["type"] == "Volume" and s["properties"]["volumes"]["value"].endswith("volumes")
     assert c.post("/api/objects", json={"type": "Site", "label": "x"}).status_code == 403
     assert c.delete(f"/api/objects/{oid}", headers=H).json() == {"deleted": oid}
+
+
+def test_files_are_served_only_from_the_objects_own_folder(world):
+    from services.objects import api
+    st, cat, info, tmp = world
+    app = FastAPI()
+    app.include_router(api.router)
+    c = TestClient(app)
+    up = engine.ROOT / "uploads" / "u2"
+    (up / "series").mkdir(parents=True)
+    (up / "series" / "ct.nii").write_bytes(b"NII" * 4)
+    s = c.post("/api/objects/from-folder", json={"folder": str(up), "type": "Study", "label": "CT", "property": "volumes",
+                                                 "data_type": "Volume"}, headers=H).json()
+    assert c.get(f"/api/objects/{s['id']}/files/volumes").json() == [{"name": "series/ct.nii", "bytes": 12}]
+    assert c.get(f"/api/objects/{s['id']}/files/volumes/series/ct.nii").content == b"NII" * 4
+    assert c.get(f"/api/objects/{s['id']}/files/volumes/../../objects.db").status_code == 404
+    outside = tmp / "secret"
+    outside.mkdir()
+    c.patch(f"/api/objects/{s['id']}", json={"properties": {"elsewhere": {"value": str(outside), "type": "Volume"}}}, headers=H)
+    assert c.get(f"/api/objects/{s['id']}/files/elsewhere").status_code == 404
+
+
+def test_files_can_be_added_to_an_existing_object(world):
+    from services.objects import api
+    st, *_ = world
+    app = FastAPI()
+    app.include_router(api.router)
+    c = TestClient(app)
+    s = st.create("Study", "CT")
+    up = engine.ROOT / "uploads" / "u3"
+    up.mkdir(parents=True)
+    (up / "mask.nii").write_bytes(b"M")
+    for _ in range(2):
+        got = c.post("/api/objects/from-folder", json={"folder": str(up), "object_id": s["id"], "property": "masks",
+                                                       "data_type": "LabelMap"}, headers=H).json()
+    assert got["id"] == s["id"] and got["properties"]["masks"]["type"] == "LabelMap" and got["properties"]["masks"]["versions"] == 2
+    assert c.get(f"/api/objects/{s['id']}/files/masks").json() == [{"name": "mask.nii", "bytes": 1}]

@@ -4,7 +4,7 @@
  * blocks and pack tools its data can feed, and their results come back onto it. Lenses: properties, graph, table,
  * timeline.
  */
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, type Edge, type Node, type NodeProps } from '@xyflow/react';
 import { ChevronDown, History, Link2, Loader2, Play, Plus, Trash2, X } from 'lucide-react';
 import type { RecentItem } from '../home/homeApi';
@@ -17,11 +17,15 @@ import { PageHeader } from '../shell/PageHeader';
 import { Segmented } from '../ui/Segmented';
 import { FromDatasetDialog, FromFolderDialog, FromPaperDialog, NewObjectDialog } from './ObjectDialogs';
 import {
-  FILE_TYPES, objectsApi, parseValue, provenanceText, type HistoryEntry, type ObjAction, type ObjDetail, type ObjProperty, type ObjTypeDef, type ResearchObj,
+  FILE_TYPES, locate, objectsApi, parseValue, provenanceText, type HistoryEntry, type ObjAction, type ObjDetail, type ObjProperty, type ObjTypeDef, type ResearchObj,
 } from './objectsApi';
 
-type Lens = 'properties' | 'graph' | 'table' | 'timeline';
-type DialogKind = null | 'new' | 'dataset' | 'paper' | 'folder';
+type Lens = 'properties' | 'graph' | 'table' | 'timeline' | 'globe' | 'scan' | 'molecule';
+// the lenses with large libraries load only when opened
+const ObjectsGlobe = lazy(() => import('./ObjectsGlobe'));
+const ScanViewer = lazy(() => import('./ScanViewer'));
+const MoleculeViewer = lazy(() => import('./MoleculeViewer'));
+type DialogKind = null | 'new' | 'dataset' | 'paper' | 'folder' | 'add-files';
 
 const muted: React.CSSProperties = { fontSize: 12, color: 'var(--text-3)' };
 const section: React.CSSProperties = { fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-3)', margin: '14px 0 6px' };
@@ -191,6 +195,13 @@ export function InvestigatePage({ onOpenItem }: { onOpenItem: (item: RecentItem)
   const made = (list: ResearchObj[]) => { setDialog(null); loadList(); if (list[0]) setSelected(list[0].id); };
   const typeLabel = (t: string) => types.find(x => x.name === t)?.label ?? t;
   const linkTypes = types.find(t => t.name === detail?.type)?.links ?? [];
+  // lenses this object can use: a place on the globe, scans, a molecule
+  const props = Object.values(detail?.properties ?? {});
+  const lenses: [Lens, string][] = [['properties', 'Properties'], ['graph', 'Graph'], ['table', 'Table'], ['timeline', 'Timeline'],
+    ...((objects ?? []).some(o => locate(o)) ? [['globe', 'Globe'] as [Lens, string]] : []),
+    ...(props.some(p => p.type === 'Volume') ? [['scan', 'Scan'] as [Lens, string]] : []),
+    ...(props.some(p => p.type === 'Structure') || detail?.properties.pdb_id ? [['molecule', 'Molecule'] as [Lens, string]] : [])];
+  const lensShown: Lens = lenses.some(([k]) => k === lens) ? lens : 'properties';
   const actions = (detail?.actions ?? []).filter(a => !actionQuery || `${a.label} ${a.category} ${a.description}`.toLowerCase().includes(actionQuery.toLowerCase()));
 
   return (
@@ -244,16 +255,20 @@ export function InvestigatePage({ onOpenItem }: { onOpenItem: (item: RecentItem)
                   <h2 className="serif" style={{ fontSize: 19, fontWeight: 600, margin: 0 }}>{detail.label}</h2>
                 </div>
                 <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <Segmented value={lens} options={[['properties', 'Properties'], ['graph', 'Graph'], ['table', 'Table'], ['timeline', 'Timeline']]} onChange={setLens} />
+                  <button style={btn()} onClick={() => setDialog('add-files')} title="Add scans, images, outlines or other files to this object">Add files…</button>
+                  <Segmented value={lensShown} options={lenses} onChange={setLens} />
                   <button style={{ ...btn(), width: 28, padding: 0, color: 'var(--danger)' }} aria-label="Delete object" title="Delete object"
                     onClick={() => { if (window.confirm(`Delete “${detail.label}” with its properties, links and files?`)) act(async () => { await objectsApi.remove(detail.id); setSelected(null); setDetail(null); }); }}><Trash2 size={13} /></button>
                 </span>
               </div>
 
-              {lens === 'graph' && <div style={{ marginTop: 12 }}><GraphLens detail={detail} onSelect={setSelected} /></div>}
-              {lens === 'table' && <div style={{ marginTop: 12 }}><TableLens objects={objects ?? []} current={detail} onSelect={setSelected} /></div>}
-              {lens === 'timeline' && <div style={{ marginTop: 12 }}><TimelineLens detail={detail} /></div>}
-              {lens === 'properties' && (
+              {lensShown === 'globe' && <div style={{ marginTop: 12 }}><Suspense fallback={<div style={muted}><Loader2 size={12} className="spin" /> Loading the globe…</div>}><ObjectsGlobe objects={objects ?? []} currentId={detail.id} onSelect={setSelected} /></Suspense></div>}
+              {lensShown === 'scan' && <div style={{ marginTop: 12 }}><Suspense fallback={<div style={muted}><Loader2 size={12} className="spin" /> Loading the scan viewer…</div>}><ScanViewer key={detail.id} detail={detail} /></Suspense></div>}
+              {lensShown === 'molecule' && <div style={{ marginTop: 12 }}><Suspense fallback={<div style={muted}><Loader2 size={12} className="spin" /> Loading Mol*…</div>}><MoleculeViewer key={detail.id} detail={detail} /></Suspense></div>}
+              {lensShown === 'graph' && <div style={{ marginTop: 12 }}><GraphLens detail={detail} onSelect={setSelected} /></div>}
+              {lensShown === 'table' && <div style={{ marginTop: 12 }}><TableLens objects={objects ?? []} current={detail} onSelect={setSelected} /></div>}
+              {lensShown === 'timeline' && <div style={{ marginTop: 12 }}><TimelineLens detail={detail} /></div>}
+              {lensShown === 'properties' && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(280px, 1fr)', gap: 20, alignItems: 'start' }}>
                   <div>
                     <div style={section}>Properties</div>
@@ -372,6 +387,7 @@ export function InvestigatePage({ onOpenItem }: { onOpenItem: (item: RecentItem)
       {dialog === 'dataset' && <FromDatasetDialog types={types} onClose={() => setDialog(null)} onDone={made} />}
       {dialog === 'paper' && <FromPaperDialog onClose={() => setDialog(null)} onDone={made} />}
       {dialog === 'folder' && <FromFolderDialog types={types} onClose={() => setDialog(null)} onDone={made} />}
+      {dialog === 'add-files' && detail && <FromFolderDialog types={types} target={detail} onClose={() => setDialog(null)} onDone={made} />}
     </div>
   );
 }
