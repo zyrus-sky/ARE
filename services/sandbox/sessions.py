@@ -18,7 +18,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Literal, Optional
 
 DEFAULT_TIMEOUT_SECONDS = 15.0
 MAX_OUTPUT_BYTES = 500_000  # 500 KB cap on stdout/stderr to prevent memory overflow

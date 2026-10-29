@@ -8,8 +8,8 @@ summary distributions, correlation pairs, and anomaly flags.
 from __future__ import annotations
 import json
 from pathlib import Path
-from typing import Any, Dict
-from ..sessions import IsolatedSandboxSession, SandboxResult
+from typing import Any
+from ..sessions import IsolatedSandboxSession
 
 ANALYSIS_SCRIPT_PYTHON = '''
 import sys
