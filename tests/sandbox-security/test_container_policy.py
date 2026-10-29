@@ -392,6 +392,20 @@ def test_an_extra_wheel_index_gets_a_longer_pip_timeout():
     assert all("PIP_DEFAULT_TIMEOUT" not in (e or {}) for e in docker.envs)       # only for the extra index
 
 
+def test_imports_inferred_under_the_openmmlab_override_get_its_wheels_pins_and_mmcv_full():
+    from services.sandbox.container.builder import OPENMMLAB_CPU, ContainerBuilder
+
+    calls = []
+    b = ContainerBuilder(docker=None, fetch_bytes=lambda url: b"")
+    b._install = lambda container, env, reqs, gpu, find_links=None: (calls.append((reqs, env.constraints, find_links)), (True, ""))[1]
+    assert b._install_inferred("c", ["mmcv", "einops"], gpu=False, override=OPENMMLAB_CPU) == (["mmcv", "einops"], [])
+    reqs, pins, links = calls[-1]
+    assert reqs == ["mmcv-full>=1.3.13,<1.8.0", "einops"]       # PyPI's mmcv is 2.x: no mmcv.runner, rejected by mmseg 0.x
+    assert pins == OPENMMLAB_CPU.constraints and links == OPENMMLAB_CPU.find_links
+    b._install_inferred("c", ["mmcv"], gpu=False)
+    assert calls[-1] == (["mmcv"], [], None)                      # without the override nothing changes
+
+
 def test_override_replaces_only_its_own_pins():
     from services.sandbox.container.builder import OPENMMLAB_CPU, apply_override
     env = EnvSpec(kind="package", requirements=["mmsegmentation"], installable=True, python="3.11",

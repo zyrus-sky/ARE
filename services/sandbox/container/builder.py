@@ -13,7 +13,6 @@ import json
 import logging
 import re
 import shutil
-import tempfile
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -189,13 +188,17 @@ class EnvOverride:
     constraints: list[str]
     find_links: str
     why: str
+    # packages inferred from imports that must come as another distribution under this override
+    inferred: dict[str, str] = field(default_factory=dict)
 
 
 # mmcv 1.x (mmcv-full) has compiled CPU wheels only on OpenMMLab's index, for torch ≤ 1.13 and Python ≤ 3.10
 OPENMMLAB_CPU = EnvOverride(
     python="3.9", constraints=["torch==1.13.1", "torchvision==0.14.1"],
     find_links="https://download.openmmlab.com/mmcv/dist/cpu/torch1.13/index.html",
-    why="mmcv 1.x has compiled wheels only on OpenMMLab's own index, for torch 1.13 and older and Python 3.10 and older")
+    why="mmcv 1.x has compiled wheels only on OpenMMLab's own index, for torch 1.13 and older and Python 3.10 and older",
+    # `import mmcv` from PyPI is mmcv 2.x, which mmseg 0.x rejects and which has no mmcv.runner (hls-foundation-os)
+    inferred={"mmcv": "mmcv-full>=1.3.13,<1.8.0"})
 
 _MMCV_BUILD_FAILED_RE = re.compile(r"Failed (?:to build|building wheel for) mmcv", re.I)
 
@@ -671,17 +674,23 @@ class ContainerBuilder:
         except (ValueError, IndexError):
             return []
 
-    def _install_inferred(self, container: str, reqs: list[str], gpu: bool) -> tuple[list[str], list[str]]:
-        """Install packages inferred from imports: all at once, else one by one. Returns (installed, failed)."""
-        ok, _ = self._install(container, EnvSpec("imports", reqs), reqs, gpu)
-        if ok:
+    def _install_inferred(self, container: str, reqs: list[str], gpu: bool,
+                          override: EnvOverride | None = None) -> tuple[list[str], list[str]]:
+        """Install packages inferred from imports: all at once, else one by one. Returns (installed, failed).
+        Under an override they get its pins, its wheel index and its distributions (mmcv-full for mmcv); the names
+        returned are the inferred ones."""
+        spec = {r: override.inferred.get(_req_name(r), r) if override else r for r in reqs}
+        pins = list(override.constraints) if override else []
+        links = override.find_links if override else None
+        if self._install(container, EnvSpec("imports", list(spec.values()), constraints=pins), list(spec.values()), gpu, links)[0]:
             return reqs, []
         installed, failed = [], []
-        for r in reqs:
-            (installed if self._install(container, EnvSpec("imports", [r]), [r], gpu)[0] else failed).append(r)
+        for r, s in spec.items():
+            (installed if self._install(container, EnvSpec("imports", [s], constraints=pins), [s], gpu, links)[0] else failed).append(r)
         return installed, failed
 
-    def _infer_dependencies(self, container: str, src: Path, env: EnvSpec, gpu: bool, result: BuildResult):
+    def _infer_dependencies(self, container: str, src: Path, env: EnvSpec, gpu: bool, result: BuildResult,
+                            override: EnvOverride | None = None):
         """Fill gaps the repo's own dependency list leaves: every third-party import when it declares nothing,
         otherwise only the modules its core code needs."""
         imports = scan_imports(src)
@@ -693,7 +702,7 @@ class ContainerBuilder:
         result.skipped_imports += unavailable
         if reqs:
             log.info("installing %d package(s) inferred from imports: %s", len(reqs), ", ".join(reqs))
-            installed, failed = self._install_inferred(container, reqs, gpu)
+            installed, failed = self._install_inferred(container, reqs, gpu, override)
             result.skipped_imports += [m for m in missing if to_requirements([m])[0][:1] and to_requirements([m])[0][0] in failed]
             if installed:
                 result.env_spec = f"{env.kind}+imports"
@@ -762,7 +771,7 @@ class ContainerBuilder:
         return acted
 
     def _settle_imports(self, container: str, modules: list[str], allowed: set[str], gpu: bool,
-                        result: BuildResult) -> dict[str, str]:
+                        result: BuildResult, override: EnvOverride | None = None) -> dict[str, str]:
         """Before the image is saved, import what the smoke test will import and fix what can be fixed in place:
         a module the code needs indirectly is installed, opencv's GUI build is swapped for the headless one, and a
         known patch fixes a released dependency that no longer imports.
@@ -779,7 +788,7 @@ class ContainerBuilder:
             acted = False
             if missing := missing_python_modules(failed, allowed):
                 reqs, _ = to_requirements(missing)
-                installed, _ = self._install_inferred(container, reqs, gpu)
+                installed, _ = self._install_inferred(container, reqs, gpu, override)
                 if installed:
                     result.notes.append("installed modules the code needs indirectly: " + ", ".join(installed))
                     acted = True
@@ -922,11 +931,11 @@ class ContainerBuilder:
                 if not ok:
                     return result
                 result.notes += [line[6:].strip() for line in install_log.splitlines() if line.startswith("[ARE] ")]
-                imports = self._infer_dependencies(builder, src, env, req.gpu, result)
+                imports = self._infer_dependencies(builder, src, env, req.gpu, result, override)
                 # modules that could not be installed (optional desktop plugins, CUDA-only) are reported, not smoke-tested
                 smoke_modules = [m for m in (*imports.packages, *core_modules(imports)) if m not in result.skipped_imports]
                 if smoke_modules:
-                    still = self._settle_imports(builder, smoke_modules, set(imports.counts), req.gpu, result)
+                    still = self._settle_imports(builder, smoke_modules, set(imports.counts), req.gpu, result, override)
                     if still and missing_system_libraries(still) and base.endswith("-slim"):
                         # build() rebuilds on the full image; saving this one would be wasted
                         result.smoke = {"modules": smoke_modules, "failed": still, "status": "before-commit"}

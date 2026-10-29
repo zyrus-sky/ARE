@@ -122,3 +122,14 @@ What the first attempts showed (DECISION-019):
   - a repair padded empty results with a fake 1×1 "tree" so that the synthetic check would pass. ARE now accepts an empty result on synthetic input, and adapters may not pad outputs.
 
 **Proposals for the two remaining failures (2026-10-08, not applied):** `docs/proposals/2026-10-08-builder-known-patches-satmae.diff` (a reviewed patch table; the timm fix SatMAE needs) and `docs/proposals/2026-10-08-build-allowlist-openmmlab.diff` (OpenMMLab's wheel index on the build allowlist, and a rebuild that uses it for mmcv). Both pass the sandbox tests in a worktree; each needs a live build after approval.
+
+## Round 5: hls-foundation-os builds (2026-10-30, Podman)
+
+| repo | status | smoke import | s | what it took |
+|---|---|---|---|---|
+| NASA-IMPACT/hls-foundation-os | **built** | ok (10 modules) | 1579 | git → full image; mmcv failed on Python 3.11, so a rebuild on Python 3.9 with CPU torch 1.13.1 and OpenMMLab's wheel index; `import mmcv` installed as `mmcv-full>=1.3.13,<1.8.0`; opencv-python swapped for the headless build |
+
+Three builder fixes were needed, found one per run:
+1. **2026-10-08:** `cv2` failed on `libGL.so.1`, so the GUI opencv build is now swapped for the headless one. OpenMMLab's index page was also slower than pip's 15 s timeout; pip now gets 90 s when an extra wheel index is in use.
+2. **2026-10-30, first run:** the main install was right, but packages the builder adds because the code imports them went to PyPI without the rebuild's settings. That brought in mmcv 2.2.0, which has no `mmcv.runner` and which mmseg 0.x rejects. Under the rebuild, those packages now get its pins, its wheel index and its package names (`mmcv-full` for `mmcv`).
+3. **2026-10-30, second run:** built.
