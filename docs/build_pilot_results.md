@@ -121,7 +121,7 @@ What the first attempts showed (DECISION-019):
   - it loaded its model by Hugging Face name, which needs the network; adapters now load the local weight folder and build the torchvision backbone without ImageNet weights, since the fine-tuned checkpoint replaces them;
   - a repair padded empty results with a fake 1×1 "tree" so that the synthetic check would pass. ARE now accepts an empty result on synthetic input, and adapters may not pad outputs.
 
-**Proposals for the two remaining failures (2026-10-08, not applied):** `docs/proposals/2026-10-08-builder-known-patches-satmae.diff` (a reviewed patch table; the timm fix SatMAE needs) and `docs/proposals/2026-10-08-build-allowlist-openmmlab.diff` (OpenMMLab's wheel index on the build allowlist, and a rebuild that uses it for mmcv). Both pass the sandbox tests in a worktree; each needs a live build after approval.
+**The two remaining failures (2026-10-08):** the known-patch table with the timm fix SatMAE needs, and OpenMMLab's wheel index on the build allowlist, were approved and applied the same day (`03b9da8`). SatMAE then **built**: Python 3.7 from `env.yml`, 150 recorded versions honoured, smoke import ok (6 modules), 457 s. hls-foundation-os needed two more builder fixes (round 5).
 
 ## Round 5: hls-foundation-os builds (2026-10-30, Podman)
 
