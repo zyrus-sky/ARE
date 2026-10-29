@@ -11,8 +11,7 @@ from __future__ import annotations
 import difflib
 import os
 import sys
-import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 # Ensure project root is on path for absolute imports
 _project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))

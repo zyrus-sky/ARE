@@ -9,7 +9,7 @@ Verifies:
 
 import tempfile
 from pathlib import Path
-from services.embeddings.embed import generate_embedding, extract_dataset_summary
+from services.embeddings.embed import generate_embedding
 from services.embeddings.store import VectorStore
 from services.embeddings.project import CanvasProjector
 from services.embeddings.toggle import SimilarityToggleManager

@@ -6,7 +6,6 @@ sandboxed report generation, and citation tracking.
 """
 
 import importlib.util
-import json
 from pathlib import Path
 
 _validator_path = Path("packages/plugin-sdk/validator.py")
@@ -17,7 +16,6 @@ _spec.loader.exec_module(_plugin_mod)
 validate_plugin_manifest = _plugin_mod.validate_plugin_manifest
 validate_manifest_file = _plugin_mod.validate_manifest_file
 from services.reports.render import ReportGenerator
-from services.reports.citation_tracker import CitationTracker
 
 
 def test_valid_eia_manifest():

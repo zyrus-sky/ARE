@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 try:
-    import responses as responses_lib
+    import responses as responses_lib  # noqa: F401  (only whether it is installed)
     RESPONSES_AVAILABLE = True
 except ImportError:
     RESPONSES_AVAILABLE = False

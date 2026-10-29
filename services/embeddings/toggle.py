@@ -9,7 +9,7 @@ Implements Task 2.4 per ARE_build_tasklist.md and ARE_architecture_v2.md §4A.1:
 from __future__ import annotations
 import json
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 from .embed import generate_embedding
 from .store import VectorStore
 
@@ -75,7 +75,7 @@ class SimilarityToggleManager:
 
         if should_embed:
             vector, summary = generate_embedding(file_path_or_content)
-            record = vector_store.add_node_vector(
+            vector_store.add_node_vector(
                 node_id=node_id,
                 vector=vector,
                 label=label,
@@ -96,7 +96,7 @@ class SimilarityToggleManager:
             # Placed as un-analyzed / skipped node
             dummy_vector = [0.0] * 384
             summary = f"Raw un-analyzed data: {label}"
-            record = vector_store.add_node_vector(
+            vector_store.add_node_vector(
                 node_id=node_id,
                 vector=dummy_vector,
                 label=label,
@@ -124,7 +124,7 @@ class SimilarityToggleManager:
     ) -> dict[str, Any]:
         """Executes manual on-demand embedding for a previously-skipped node (§4A.1 step 4)."""
         vector, summary = generate_embedding(file_path_or_content)
-        record = vector_store.add_node_vector(
+        vector_store.add_node_vector(
             node_id=node_id,
             vector=vector,
             label=label,

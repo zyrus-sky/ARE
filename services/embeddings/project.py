@@ -9,8 +9,7 @@ contributing explanatory terms for edge tooltips.
 from __future__ import annotations
 import math
 import re
-from collections import Counter
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 DEFAULT_SIMILARITY_THRESHOLD = 0.70
 CANVAS_SPREAD = 450.0  # Max canvas world coordinate spread in pixels

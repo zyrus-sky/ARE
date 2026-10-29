@@ -6,7 +6,7 @@ diff approval state, and canvas visualization elements.
 """
 
 from __future__ import annotations
-from typing import Any, Dict, List, Literal, Optional, TypedDict
+from typing import Any, Literal, Optional, TypedDict
 
 
 class PlanStep(TypedDict, total=False):

@@ -10,7 +10,6 @@ Plugin install is the entry point for third-party code, so these tests pin down:
 
 import io
 import json
-import shutil
 import stat
 import urllib.error
 import zipfile

@@ -6,7 +6,6 @@ the job store and the HTTP API. All network access goes through a fake Http.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
@@ -15,7 +14,6 @@ from services.intake import repo_scan
 from services.intake.http import HttpError
 from services.intake.llm import ExtractionError
 from services.intake.method_card import CARD_SCHEMA, Sources, build_method_card, static_card
-from services.intake.pdf import PaperText
 from services.intake.query import classify
 from services.intake.resolver import Resolver
 
@@ -316,7 +314,7 @@ def test_llm_values_kept_only_with_verified_quotes():
     assert card.hardware.value.min_vram_gb == 8.0  # static README evidence wins over training hardware
     assert next(p for p in card.params.value if p.name == "threshold").doc == "Mask probability threshold"
     assert card.entry_points.value[0].path == "infer.py"
-    assert f'<paper page="2">' in ext.seen_user and "<readme" in ext.seen_user
+    assert '<paper page="2">' in ext.seen_user and "<readme" in ext.seen_user
 
 
 def test_extractor_failure_falls_back_to_static():

@@ -15,7 +15,7 @@ from services.common.are_types import (
     Aggregate, DashboardSpec, DatasetInfo, Encoding, Filter, GroupBy, OrderBy, QuerySpec, SheetResult, SheetSpec,
     ShelfField,
 )
-from services.data import engine, query
+from services.data import query
 from services.data.catalog import new_id, now
 
 AGG_LABEL = {"count": "COUNT", "count_distinct": "COUNTD", "sum": "SUM", "avg": "AVG", "min": "MIN", "max": "MAX",

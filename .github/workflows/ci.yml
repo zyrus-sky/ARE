@@ -68,6 +68,10 @@ jobs:
         run: npm run typecheck
         working-directory: apps/desktop
 
+      - name: Lint
+        run: npm run lint
+        working-directory: apps/desktop
+
       - name: Build
         run: npx vite build
         working-directory: apps/desktop
@@ -85,19 +89,28 @@ jobs:
           python-version: '3.11'
 
       - name: Install ruff
-        run: pip install ruff
+        run: pip install ruff==0.17.3
 
-      - name: Lint orchestrator
-        run: ruff check services/orchestrator/
+      - name: Lint (rules in ruff.toml)
+        run: ruff check services tools tests packs
 
-      - name: Lint embeddings
-        run: ruff check services/embeddings/
+  python-tests:
+    name: Python Tests
+    runs-on: ubuntu-latest
+    env:
+      ARE_SKIP_CONTAINER_TESTS: '1'
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: Lint transcription
-        run: ruff check services/transcription/
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
 
-      - name: Lint reports
-        run: ruff check services/reports/
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt --extra-index-url https://download.pytorch.org/whl/cpu
 
-      - name: Lint sandbox
-        run: ruff check services/sandbox/
+      - name: Test
+        run: python -m pytest tests services -q

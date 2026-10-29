@@ -18,7 +18,7 @@ from typing import Any, get_args
 from pydantic import ValidationError
 
 from services.common.are_types import (
-    EntryPoint, Evidence, Evidenced, HardwareNeeds, MethodCard, MetricClaim, PaperMeta, ParamSpec, PortContract,
+    EntryPoint, Evidence, Evidenced, HardwareNeeds, MethodCard, MetricClaim, PaperMeta, PortContract,
 )
 from services.common.are_types.data import DataTypeName
 from services.intake import latex

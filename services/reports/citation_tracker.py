@@ -7,7 +7,6 @@ explicitly linked back to originating workspace canvas nodes or knowledge bank e
 
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
 
 
 @dataclass

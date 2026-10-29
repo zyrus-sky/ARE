@@ -8,7 +8,6 @@ Demonstrates:
 
 from __future__ import annotations
 import json
-import os
 import math
 from pathlib import Path
 import pandas as pd
@@ -22,9 +21,6 @@ if str(ROOT_DIR) not in sys.path:
 
 from services.transcription.model import (
     QualitativeCodebook,
-    TextSpan,
-    CodeAttachment,
-    CodeDefinition,
     ResearchMemo,
 )
 from services.embeddings.store import VectorStore, EMBEDDING_DIM

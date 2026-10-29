@@ -1,0 +1,12 @@
+# Correctness rules only (syntax errors, undefined names, unused imports and variables). Newer ruff releases enable
+# many style rules by default; the code base deliberately uses broad excepts and older regex-flag spellings.
+target-version = "py311"
+
+[lint]
+select = ["E4", "E7", "E9", "F"]
+# imports after sys.path setup in scripts and tests; short names like l in maths; small named lambdas
+ignore = ["E402", "E741", "E731"]
+
+[lint.per-file-ignores]
+# pytest fixtures are imported, then requested by name
+"tests/**" = ["F811"]

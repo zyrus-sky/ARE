@@ -8,9 +8,8 @@ nearest-neighbor cosine similarity queries.
 from __future__ import annotations
 import json
 import math
-import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 DEFAULT_DB_PATH = Path.home() / ".are" / "lancedb"
 TABLE_NAME = "research_vectors"
@@ -64,7 +63,7 @@ class VectorStore:
                 self._lance_table = self._lance_db.open_table(TABLE_NAME)
             else:
                 self._lance_table = self._lance_db.create_table(TABLE_NAME, schema=schema)
-        except Exception as e:
+        except Exception:
             # Load from JSON file cache if lancedb native is not available
             self._load_fallback_cache()
 

@@ -21,7 +21,6 @@ def test_qualitative_codebook_and_span_attachment():
     assert code_deforest.id == "code-deforest"
 
     # 2. Attach code to a specific text span in an interview transcript
-    transcript_text = "Around 2 AM we heard heavy timber machinery moving through sector 4."
     source_id = "transcript-interview-04"
 
     attachment = codebook.attach_code_to_span(

@@ -12,12 +12,10 @@ Verifies the complete research lifecycle defined across ARE_architecture_v2.md Â
 
 import tempfile
 from pathlib import Path
-from services.embeddings.embed import generate_embedding
 from services.embeddings.store import VectorStore
 from services.embeddings.project import CanvasProjector
 from services.embeddings.toggle import SimilarityToggleManager
 from services.orchestrator.graph.engine import create_agent_graph
-from services.sandbox.sessions import IsolatedSandboxSession
 from services.reports.render import ReportGenerator
 
 

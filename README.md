@@ -1,65 +1,97 @@
 # ARE — Agentic Research Engine
 
-A spatial, agentic workspace for research — an infinite canvas where dropped-in research material (datasets, documents, audio, images) is automatically embedded and positioned by semantic similarity, so that spatial layout on the canvas is itself a finding, not decoration.
+A research workspace that runs on your own computer. Bring datasets and papers; ARE turns questions into analysis
+pipelines you can inspect and rerun, turns papers into runnable code checked in a sandbox, and keeps everything
+traceable to its source.
 
-## Architecture & Documentation
+> **Status: alpha.** ARE is a single-user app for your own machine. It has no accounts or logins: anyone who can
+> reach its API can read files on your computer by their path, install plugins and use your model accounts. It
+> listens on 127.0.0.1 only; do not expose it on a network. For remote use, see
+> [`docs/remote-access.md`](docs/remote-access.md) (a Cloudflare Tunnel behind a password).
 
-- **Complete Technical Manual & Codebase Guide:** [`docs/CODEBASE_GUIDE.md`](docs/CODEBASE_GUIDE.md) — Exhaustive directory/file catalog, feature status matrix (working vs mock vs planned), UI layout, and developer maintenance guide.
-- **Canonical Architecture Spec:** [`docs/ARE_architecture.md`](docs/ARE_architecture.md) (or [`docs/ARE_architecture_v2.md`](docs/ARE_architecture_v2.md)).
-- **Build Tasklist & Progress Log:** [`docs/ARE_build_tasklist.md`](docs/ARE_build_tasklist.md).
-- **Architecture Decisions:** [`docs/DECISIONS.md`](docs/DECISIONS.md).
+## What it does
 
-## Quick Start
+- **Data:** upload files or connect folders, URLs and databases; datasets are stored as Parquet and queried with
+  DuckDB. Sheets, dashboards and a globe view work on real queries.
+- **Ask:** a question about your data becomes a pipeline on the Canvas that runs, repairs itself and answers from
+  its outputs, with caveats and charts.
+- **Canvas:** a node-based pipeline editor (statistics, simulation, geospatial, earth observation, LLM steps) with
+  cached runs, script export and an assistant that builds or changes the pipeline from a description.
+- **Library:** paper intake with a readiness report (code, weights, data) and a method card. A paper's code can be
+  built in a container sandbox and wrapped as a verified block; a paper without code can have its method
+  implemented as a node, checked against results the paper reports.
+- **Packs:** verified domain tools (medical, psychology) in Python and R, each with golden tests; any tool can be
+  tailored by the agent and is reinstalled only after you approve the diff.
+- **Find online, Map, Reports:** search the web for datasets and papers (each result confirmed on its source page),
+  a map of your workspace by similarity, and reports of a pipeline's run as Word, HTML or Markdown.
+- **Research objects:** sites, documents and scans with history, links and actions, for example NDVI and its change
+  over a site from Sentinel-2, draped over the globe.
 
-### Prerequisites
+## Quick start
 
-- **Rust** (stable) with `wasm32-unknown-unknown` target
-- **Node.js** 20+ with pnpm
-- **Python** 3.11+
-
-### Development
+Requirements: **Python 3.11** and **Node.js 20+**.
 
 ```bash
-# Start the orchestrator API (http://127.0.0.1:8000) and the web UI (http://localhost:1420)
-./run.sh            # or .\run.ps1 on Windows
+./run.sh --check      # report what is installed and what is missing (run.ps1 on Windows takes the same options)
+./run.sh --install    # install the missing Python and npm packages
+./run.sh              # start the backend (127.0.0.1:8000) and the app (http://localhost:1420)
+```
 
-# Or manually, from the repo root:
+Or by hand, from the repo root:
+
+```bash
 python -m uvicorn services.orchestrator.api:app --host 127.0.0.1 --port 8000
 cd apps/desktop && npm install && npm run dev
 ```
 
-The app currently runs as a web app (Vite + FastAPI). The Tauri shell (`apps/desktop/src-tauri/`) has not been created yet, so `pnpm tauri dev` does not work.
+ARE runs in the browser today; there is no installer or desktop shell yet.
 
-Optional environment variables for paper intake (Library page): `ANTHROPIC_API_KEY` (Claude Method Card extraction), `LLM_MODEL` (Ollama model for local extraction; otherwise the largest installed chat model is used), `GITHUB_TOKEN` (raises GitHub's API limit from 60 to 5000 calls/hour), `HF_TOKEN`, `S2_API_KEY`, `ARE_INTAKE_LLM=auto|claude|agy|local|off` (`agy` = Antigravity CLI with your own login; model via `ARE_INTAKE_AGY_MODEL`, default `gemini-3.8-flash-medium`), `ARE_INTAKE_RESEARCH=auto|off` (web research for missing code/weights/data with agy; run `python tools/agy_allow_research.py` once to allow agy to read the research sites).
+### Optional parts
 
-Sandboxed builds of paper code ("Build in sandbox" on the Library page) need a running container engine: Podman (preferred; `podman machine start`) or Docker Desktop. Choose with `ARE_CONTAINER_ENGINE=auto|podman|docker`. Set `ARE_SKIP_CONTAINER_TESTS=1` to skip the tests that start real containers.
+The core (data, Canvas, dashboards, suggested analyses) needs nothing else. The rest uses what you have:
 
-Data and canvas: datasets are stored as Parquet under `data/datasets/` and pipeline outputs are cached under `data/flow/` (`ARE_FLOW_DIR`; cache size cap `ARE_FLOW_CACHE_GB`, default 5). Upload and URL import limits: `ARE_MAX_UPLOAD_MB` (default 2048), `ARE_MAX_URL_MB` (default 1024). The canvas "LLM prompt" node and Home's Ask box use the same backend order as paper intake (Claude, agy, Ollama); suggested analyses run without any model. Voice questions are transcribed locally with faster-whisper (`ARE_ASR_MODEL`, default `base`, downloaded on first use).
+| Feature | Needs |
+|---|---|
+| Ask, Canvas assistant, method cards, implementing methods, Find online | a model: `ANTHROPIC_API_KEY` (Claude), the [Antigravity CLI](https://antigravity.google) signed in (`agy`), or a local [Ollama](https://ollama.com) model; tried in that order (`ARE_INTAKE_LLM=auto\|claude\|agy\|local\|off`) |
+| Building paper code, pack tools (Python and R), paper blocks | a container engine: Podman (`podman machine start`) or Docker Desktop (`ARE_CONTAINER_ENGINE=auto\|podman\|docker`); each pack's runtime image is built on first use |
+| Earth observation nodes | `rasterio` and `pystac-client` (in `services/orchestrator/requirements.txt`) and internet access to Earth Search |
+| Workspace map | the `all-MiniLM-L6-v2` sentence-transformers model (downloaded on first use) |
+| Voice questions | faster-whisper (`ARE_ASR_MODEL`, default `base`, downloaded on first use) |
+| Paper intake at volume | `GITHUB_TOKEN`, `HF_TOKEN`, `S2_API_KEY` raise the APIs' rate limits |
 
-### Tests
+Storage: datasets in `data/datasets/`, pipeline outputs cached in `data/flow/` (`ARE_FLOW_DIR`, cap
+`ARE_FLOW_CACHE_GB`, default 5). Upload and URL limits: `ARE_MAX_UPLOAD_MB` (2048), `ARE_MAX_URL_MB` (1024).
+
+## Tests
 
 ```bash
-python -m pytest tests services
+python -m pytest tests services                  # set ARE_SKIP_CONTAINER_TESTS=1 without a container engine
+cd apps/desktop && npm run typecheck && npm run lint
+cd apps/canvas-engine && cargo test
 ```
 
-### Where this is going
+## Documentation
 
-See [`implementation_plan.md`](implementation_plan.md): ARE v3 turns research papers into runnable, verified blocks and adds a research-objects layer (globe, scans, molecules). P0 (plugin installer hardening, shared types), P1 (paper intake: Readiness Report + Method Card, Library page) and P2 (sandboxed container builds with an allowlisting proxy) are implemented, as are F1–F3 of the functionality pass: a dataset catalog on DuckDB, Authoring/Dashboards/Globe on real queries, and a 42-node pipeline canvas with cached runs and script export, and Home's Ask (questions become canvas pipelines that run, repair themselves and are answered from their outputs). A built paper can be wrapped as a verified **paper block** (Library → "Wrap as block") and used as a Canvas node on your own files. **Packs** (nav → Packs) add verified domain tools and pretrained models; the medical pack has survival, diagnostic accuracy, Table 1, meta-analysis, DICOM/NIfTI, TotalSegmentator, TorchXRayVision, BiomedCLIP and clinical NLP, in Python and in R (metafor, survival). The psychology pack has scale scoring, reliability, EFA, CFA, measurement invariance, mediation, mixed models and power analysis, in R (psych, lavaan, lme4, pwr). Any pack tool can be **tailored** (Packs → a tool → "Tailor…"). The agent writes a changed copy, ARE tests it in the sandbox against the original's golden tests, and you approve the diff before it is installed. Packs can also be added from a GitHub link or a ZIP; they are checked first, and their tools run only in the sandbox. **Templates** (Home or the Canvas toolbar) are ready-made pipelines: fill in the inputs and run. The Canvas **Assistant** (toolbar → Assistant) builds and changes the open pipeline from a description (agy first). It test-runs what it can, shows its progress step by step, places nodes one at a time and can undo. Drop a paper's PDF or link on the Canvas to build its analysis from its methods, or to use its code as a block. Any pipeline can be saved as your own template (toolbar → bookmark icon). A paper that describes a method without code (a formula, an algorithm, a physical model, a fine-tuning method) can be **implemented as a node**. Drop it on the Canvas, use "Implement its method" on a Library paper, or use My methods on the Packs page. agy writes the code from the paper's equations. ARE checks it in the sandbox against results the paper reports (quotes verified), cases that follow from the equations, and properties that always hold. You review each equation next to its code before it is installed. Fine-tuning methods are written but not tested, with a warning that this computer may not handle them. When a dropped paper's analysis has steps no node can do, ARE builds the rest from existing nodes. It then implements those steps automatically (after checking that no node already does them). Once you approve each new node, it is placed in the pipeline and connected. **Find online** (Data page, Library, or the Canvas palette tab) has agy search the web for datasets or papers. ARE confirms each result on its source page, and for data files asks the server for their type and size, before listing it. Nothing downloads until you choose: add a dataset to ARE, download it, or drag it onto the Canvas; open a paper in the Library or drag it onto the Canvas. Simulation nodes fit to real data (synthetic tables, series futures, spread of posts, vegetation scenarios). The **Map** page places your datasets, papers and pipelines by how alike they are (a local embedding model) and names the words each link shares. **Report** (Canvas toolbar, or on an Ask answer) writes up a pipeline's run: data, every step and its settings, results with charts, and cited sources, as Word, HTML or Markdown. A guide to the code as it is today: [`docs/CODEBASE_GUIDE.md`](docs/CODEBASE_GUIDE.md).
+- [`docs/CODEBASE_GUIDE.md`](docs/CODEBASE_GUIDE.md): the code as it is today, folder by folder
+- [`implementation_plan.md`](implementation_plan.md): what is being built next
+- [`docs/DECISIONS.md`](docs/DECISIONS.md): architecture decisions
+- [`docs/DESIGN.md`](docs/DESIGN.md): UI design rules
+- [`AGENTS.md`](AGENTS.md): rules for coding agents working on this repo (trust boundaries, approvals)
+- [`docs/ARE_architecture.md`](docs/ARE_architecture.md): the original specification
 
-## Project Structure
+## Project structure
 
-See [Architecture Doc §8](docs/ARE_architecture_v2.md) for the full layout.
-
-| Directory | Description |
+| Directory | Contents |
 |---|---|
-| `apps/desktop/` | Tauri shell + React+TS+Tailwind frontend |
-| `apps/canvas-engine/` | Rust+wgpu infinite canvas, compiled to Wasm |
-| `services/` | Python backend services (orchestrator, data, flow, intake, blocks, embeddings, transcription, reports, sandbox) |
-| `plugins/` | Installed sector plugins |
-| `packages/` | Shared code (TS types, plugin SDK) |
-| `telemetry/` | OpenTelemetry configuration |
-| `tests/` | e2e, canvas, plugin-schema, sandbox-security test suites |
+| `apps/desktop/` | React + TypeScript app (Vite) |
+| `apps/canvas-engine/` | Rust/Wasm infinite canvas (experimental, not used by the app yet) |
+| `services/` | Python backend: orchestrator (FastAPI), data, flow, intake, blocks, packs, objects, embeddings, reports, transcription, sandbox |
+| `packs/` | Domain packs: tools, runtimes, templates, golden tests |
+| `packages/` | Shared types (TypeScript ↔ Python) and the plugin SDK |
+| `plugins/` | Installed plugins |
+| `tests/` | Python test suites |
+| `tools/` | Pilot and maintenance scripts |
 
 ## License
 
-Apache 2.0 — see [LICENSE](LICENSE).
+Apache 2.0, see [LICENSE](LICENSE).

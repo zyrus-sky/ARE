@@ -36,7 +36,6 @@ CORS_OPTIONS = {
 }
 
 # ---- Cache (Redis) -------------------------------------------------------
-from cachelib.redis import RedisCache  # noqa: E402
 
 CACHE_CONFIG = {
     "CACHE_TYPE": "RedisCache",

@@ -177,9 +177,10 @@ class IntakeJobStore:
             self._update(job_id, lambda j: setattr(j, "status", "done"))
         except Exception as e:  # a failed job must never take the API down
             log.exception("Intake job %s failed", job_id)
+            error = f"{type(e).__name__}: {e}"
 
             def fail(j: IntakeJob):
-                j.status, j.error = "failed", f"{type(e).__name__}: {e}"
+                j.status, j.error = "failed", error
                 for s in j.stages:
                     if s.state == "running":
                         s.state = "failed"

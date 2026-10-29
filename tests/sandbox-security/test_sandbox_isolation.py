@@ -9,10 +9,9 @@ Verifies that code executed inside the sandbox cannot:
 """
 
 import os
-import sys
 import tempfile
 from pathlib import Path
-from services.sandbox.sessions import IsolatedSandboxSession, SENSITIVE_ENV_PREFIXES
+from services.sandbox.sessions import IsolatedSandboxSession
 from services.sandbox.tools.descriptive_stats import run_descriptive_analysis
 
 
@@ -36,7 +35,7 @@ except Exception as e:
 """
         with IsolatedSandboxSession(timeout=5.0) as session:
             # When run with restricted permissions, the write is quarantined
-            result = session.run_code(malicious_code, language="python")
+            session.run_code(malicious_code, language="python")
             # Verify the host target was NOT created or modified
             assert not sentinel_path.exists(), "CRITICAL: Sandbox escaped to write to host filesystem!"
 

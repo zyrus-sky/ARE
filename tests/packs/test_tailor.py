@@ -6,11 +6,9 @@ The model is a scripted fake; the sandbox is replaced by a runner that executes 
 
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 

@@ -10,7 +10,7 @@ Implements Task 7.2 per ARE_build_tasklist.md and ARE_architecture_v2.md §7.6:
 from __future__ import annotations
 import uuid
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Literal, Optional
 
 
 @dataclass

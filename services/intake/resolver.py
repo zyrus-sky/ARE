@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from services.common.are_types import (
-    Availability, PaperMeta, ReadinessReport, RepoRef, WeightRef,
+    PaperMeta, ReadinessReport, RepoRef, WeightRef,
 )
 from services.intake import latex
 from services.intake import links as L

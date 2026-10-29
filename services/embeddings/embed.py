@@ -12,7 +12,6 @@ import math
 import os
 import re
 from pathlib import Path
-from typing import Any
 
 # Embedding dimension matching standard all-MiniLM-L6-v2
 EMBEDDING_DIM = 384

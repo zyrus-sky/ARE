@@ -2,11 +2,10 @@
 
 import math
 
-import numpy as np
 import pandas as pd
 import pingouin as pg
 from are_io import ToolInputError, column, need, params, r, run, table, write_table
-from scipy.stats import norm, t as student_t
+from scipy.stats import t as student_t
 from sklearn.metrics import cohen_kappa_score
 from statsmodels.stats.inter_rater import aggregate_raters, fleiss_kappa
 
