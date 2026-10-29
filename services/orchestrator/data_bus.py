@@ -7,7 +7,7 @@ Routes events between the three ARE v3 pillars:
 
 All events are emitted as structured dicts and passed to registered
 async handler coroutines. Uses the existing OTEL telemetry pattern —
-no second logging approach is introduced (AGENTS.md §6).
+no second logging approach is introduced (CONTRIBUTING.md §6).
 
 Usage:
     from services.orchestrator.data_bus import data_bus

@@ -24,7 +24,7 @@ Pitch: *"Science publishes its methods as PDFs. ARE turns them into tools you ca
 | C1 | §0: the core mechanic is laying out dropped data by similarity | The core is paper → block + objects. The similarity layout becomes one **lens** (view), not the core |
 | C2 | §7.4: two sandbox tiers, Extism/wasmtime and E2B | Adds a third tier, a **local container tier with GPU access** (see §7) |
 | C3 | §6: plugin manifest v2 (`ui_components`, `backend_tools`, …) | Manifest v3 adds `kind: "block"` with typed ports, runtime, trust, license and provenance. v2 plugins keep working |
-| C4 | AGENTS.md §2: no new external network calls from a sandbox tier | The **build phase** needs allowlisted network access (package indexes, Hugging Face, GitHub). The **run phase** stays network-off |
+| C4 | CONTRIBUTING.md §2: no new external network calls from a sandbox tier | The **build phase** needs allowlisted network access (package indexes, Hugging Face, GitHub). The **run phase** stays network-off |
 | C5 | README quick start says `pnpm tauri dev` | `apps/desktop/src-tauri/` does not exist. The docs need fixing (unrelated to v3, but found here) |
 
 Once approved, P0 updates `ARE_architecture.md` §0, §6 and §7.4, and adds DECISION-006 to 009 to `docs/DECISIONS.md` (see §10). The duplicate `docs/ARE_architecture_v2.md` should be removed or marked superseded.
@@ -201,7 +201,7 @@ If the block is already in the registry: `✅ Reproduced · installed in 18 s`.
 
 The planner does a bounded graph search over blocks, connectors and converters. The LLM ranks only the candidates that survive the search. Results are written back as properties or new linked objects.
 
-**Lenses (all WebGL/WebGL2-safe, per AGENTS.md §4):**
+**Lenses (all WebGL/WebGL2-safe, per CONTRIBUTING.md §4):**
 
 | Lens | Library | Notes |
 |---|---|---|
@@ -234,8 +234,8 @@ The 93 existing nodes become the hidden-by-default **core library** that the pla
 |---|---|---|
 | `services/orchestrator/api.py` | **Fix plugin install:** manifest `id` is used unsanitised as a directory name in both the zip and GitHub paths (`PLUGINS_DIR / plugin_id` → `shutil.rmtree`), which allows path traversal; no validation runs before install; the GitHub path assumes a `main` branch. Fix: slug-validate the id, resolve the path and check it's inside `PLUGINS_DIR`, call `validate_plugin_manifest` first, resolve the default branch | No (single file, orchestrator) |
 | `services/intake/` (new) | Resolver, PDF parsing, Method Card extraction, Readiness Report, intake job state | No |
-| `services/sandbox/` | New container tier: build and run, network policy, limits, GPU passthrough, pickle scanning | **Yes (AGENTS.md §2)** |
-| `packages/plugin-sdk/validator.py` | Manifest v3 (`kind: block`, typed ports, runtime, trust, license, `object_types`) alongside v2 | **Yes (AGENTS.md §2)** |
+| `services/sandbox/` | New container tier: build and run, network policy, limits, GPU passthrough, pickle scanning | **Yes (CONTRIBUTING.md §2)** |
+| `packages/plugin-sdk/validator.py` | Manifest v3 (`kind: block`, typed ports, runtime, trust, license, `object_types`) alongside v2 | **Yes (CONTRIBUTING.md §2)** |
 | `packages/types/src/` | New `data.ts` (data types + metadata), `block.ts`, `object.ts`. Python mirror in `services/common/are_types/` | No |
 | `services/converters/` (new) | Deterministic converters: dcm2niix, SimpleITK resample/reorient, rasterio reproject/resample, band ops | No |
 | `services/registry/` (new) | Local content-addressed store, signing, install | No (local). Shared registry later: D6 |
@@ -264,7 +264,7 @@ The 93 existing nodes become the hidden-by-default **core library** that the pla
 - **Weights:** safetensors preferred. Pickle formats (`.pt`, `.pth`, `.ckpt`) are scanned with picklescan and loaded **only inside the container**. The host never deserialises model files.
 - **Host side:** parses text and JSON only (PDF text, README, static code scan). Nothing from a repo is imported or executed on the host.
 - **Registry:** packages are signed. The signature and image digest are checked before running. Install re-runs L0.
-- **Tests (AGENTS.md §5), added to `tests/sandbox-security/`:**
+- **Tests (CONTRIBUTING.md §5), added to `tests/sandbox-security/`:**
   - no network at run time (DNS and socket attempts fail);
   - filesystem escape attempts;
   - a malicious pickle payload stays contained;
@@ -279,11 +279,11 @@ The 93 existing nodes become the hidden-by-default **core library** that the pla
 
 | Phase | Scope | Acceptance criteria | Tests |
 |---|---|---|---|
-| **P0 Foundations** | Installer fix (§6); data types in `packages/types` + Python mirror; spec/ADR updates; README fix | Path-traversal ids rejected; invalid manifests rejected before touching disk; docs match reality | Unit tests for installer; types compile; example plugin still renders (AGENTS.md §5) |
+| **P0 Foundations** | Installer fix (§6); data types in `packages/types` + Python mirror; spec/ADR updates; README fix | Path-traversal ids rejected; invalid manifests rejected before touching disk; docs match reality | Unit tests for installer; types compile; example plugin still renders (CONTRIBUTING.md §5) |
 | **P1 Intake (read-only)** | Resolver, Method Card, Readiness Report, Library page. **No code execution** | On the pilot set (§9), readiness correct for ≥18/20 (manually checked); 100% of non-unknown card fields carry evidence; report ≤60 s | Resolver fixtures (recorded HTTP); card schema tests |
 | **P2 Container tier** *(approval)* | Build/run tier, network policy, limits, GPU, picklescan | All §7 security tests pass; ≥7/10 pilot repos build without human help | `tests/sandbox-security/` extended |
 | **P3 Wrap + Verify** | Adapter generation, converter library, L0/L1 (L2 where eval data is public) | ≥7/10 pilot papers reach ☑️ automatically; ≥9/10 with ≤1 approved patch; median cold conversion ≤20 min | Converter golden tests; verification fixtures |
-| **P4 Canvas integration** | Typed ports, adapter chips, trust badges, status lights, output preview, domain-shift check, spot-check | Registry install → first run ≤60 s; mismatched types get a converter or a clear error, never a silent wrong run | Extend `tests/e2e/` against the Vite web build (Tauri shell not present yet; when added, use `tauri-driver`, per AGENTS.md §4); `wasm-bindgen-test` if `canvas-engine` changes |
+| **P4 Canvas integration** | Typed ports, adapter chips, trust badges, status lights, output preview, domain-shift check, spot-check | Registry install → first run ≤60 s; mismatched types get a converter or a clear error, never a silent wrong run | Extend `tests/e2e/` against the Vite web build (Tauri shell not present yet; when added, use `tauri-driver`, per CONTRIBUTING.md §4); `wasm-bindgen-test` if `canvas-engine` changes |
 | **P5 Objects + lenses** | Object service, actions by type matching, Investigate page, globe, NiiVue, Mol* | Demos 1–3 (§5) run end to end on real data | Object/provenance unit tests; planner search tests |
 | **P6 Registry sharing** | Shared registry, publish/verify flow | Decided in D6 | Signature/tamper tests |
 | **P7 Reports + discovery** | Methods-section generation; method map (similarity over Method Cards); multiverse variant runs (swap models/parameters, report agreement) | Report reproduces from the run log alone | Report snapshot tests |
@@ -339,7 +339,7 @@ Medical imaging and earth observation come first because they share the machiner
 | # | Decision | Options | Recommendation |
 |---|---|---|---|
 | D1 | GPU on macOS (no GPU inside containers) | CPU-only on Mac; native venv with weaker isolation; optional remote GPU provider (needs network approval) | CPU-only on Mac for v3; revisit remote GPU later |
-| D2 | Build-phase network allowlist (AGENTS.md §2) | Approve the list in §7 / edit it | Approve, with per-build host logging |
+| D2 | Build-phase network allowlist (CONTRIBUTING.md §2) | Approve the list in §7 / edit it | Approve, with per-build host logging |
 | D3 | Object store → DECISION-006 | SQLite; DuckDB (LanceDB stays for vectors) | SQLite for objects and links; DuckDB for analytics later. **Decided 2026-10-08: SQLite** |
 | D4 | Globe library | MapLibre GL globe + deck.gl; CesiumJS | MapLibre + deck.gl first (lighter, React-friendly); CesiumJS only if 3D terrain is a must. **Decided 2026-10-08: MapLibre GL + deck.gl** |
 | D5 | LLM for Method Card, adapter and repair | Claude API; local model; both | API by default (papers are public; **your data is never sent**); local as an option |
@@ -396,7 +396,7 @@ sources and the scripted simulation flow. The Superset panel is shown only when 
 **Build plan (2026-10-01).**
 - **Packs** live in `packs/<id>/` (first-party, in the repo) with `pack.json`, `tools/`, `runtimes/`, `templates/`,
   `playbook.md` and `knowledge/`. `services/packs/` loads and validates them. Installing third-party packs from a zip or
-  GitHub needs `packages/plugin-sdk/validator.py` to accept `kind: "pack"`: that is a diff for approval (AGENTS.md §2),
+  GitHub needs `packages/plugin-sdk/validator.py` to accept `kind: "pack"`: that is a diff for approval (CONTRIBUTING.md §2),
   not applied.
 - **Runtimes** are ARE-owned images, one per family of tools. Each is built from a local source folder holding a
   requirements list, the model files and a `main.py` that imports what the smoke test must import. The build goes
@@ -502,7 +502,7 @@ sources and the scripted simulation flow. The Superset panel is shown only when 
   - report templates.
 
   Packs install with the existing installer.
-- **Agent use.** Ask retrieves the relevant tools and playbook sections for a question and plans with them alongside the core nodes. When a tool needs tailoring, the agent writes a modified copy. You see the diff and approve it (the AGENTS.md diff gate). The copy is checked against the original's golden tests and saved as your variant, marked "modified".
+- **Agent use.** Ask retrieves the relevant tools and playbook sections for a question and plans with them alongside the core nodes. When a tool needs tailoring, the agent writes a modified copy. You see the diff and approve it (the CONTRIBUTING.md diff gate). The copy is checked against the original's golden tests and saved as your variant, marked "modified".
 - **Content.** Tools are curated by wrapping established open-source functions (scipy, statsmodels, pingouin, lifelines, scikit-learn; R psych, lavaan, lme4, survival), not hand-written. Starting packs:
   - psychology (scale scoring, reliability, factor analysis, mixed models);
   - medical (survival, ROC, DICOM/NIfTI, MONAI blocks);
@@ -786,7 +786,7 @@ a live report from a pipeline run; a browser check of the Map page and the repor
 
 **Why:** the First Review promised that Review 2 brings the visual modules up to the Canvas's standard, and an
 audit listed what is still missing. Items are done in this order, one commit each; an item that needs approval
-stops at a proposal (AGENTS.md §2, or a package install).
+stops at a proposal (CONTRIBUTING.md §2, or a package install).
 
 1. **Globe.** Several layers at once: datasets with coordinates and pipeline outputs (a run's table with
    latitude/longitude). A time slider (and play) when a layer has a date column. A legend for colour categories and
@@ -901,7 +901,7 @@ one at a time:
 | D4 | P5 slice 5 | Globe lens: reuse the three.js globe (no new package) or MapLibre GL + deck.gl. **Decided 2026-10-08: MapLibre GL + deck.gl** (§10's recommendation) |
 | D6 | P6 | Shared index: GitHub-backed (recommended), self-hosted, or local-only for now; who may publish. **Decided 2026-10-08: a GitHub-backed index; only you publish** (others install, and every install rebuilds and re-verifies) |
 | Installs | P5 slice 5, F6 | NiiVue, Mol*, (MapLibre GL + deck.gl if D4), pystac-client, dcm2niix runtime |
-| Plugin SDK | P5 slice 1 (plugin types) | manifest v3 `object_types` in `packages/plugin-sdk/validator.py` (AGENTS.md §2) |
+| Plugin SDK | P5 slice 1 (plugin types) | manifest v3 `object_types` in `packages/plugin-sdk/validator.py` (CONTRIBUTING.md §2) |
 
 **Approved 2026-10-08:** both §21.11 proposals (applied in 03b9da8) and the recommended decisions D3, D4 and D6 above.
 P5 starts with slices 1–4 (no new packages); the lens packages are confirmed before they are installed.

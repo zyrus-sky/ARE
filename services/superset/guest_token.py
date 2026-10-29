@@ -1,6 +1,6 @@
 """Superset guest-token minting service.
 
-Security contract (AGENTS.md §2):
+Security contract (CONTRIBUTING.md §2):
   - This module MUST only be called server-side from the ARE orchestrator.
   - The resulting guest token is passed to the frontend via a proxied API
     endpoint — it NEVER originates from a client-side call.

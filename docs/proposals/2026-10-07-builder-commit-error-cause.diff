@@ -1,4 +1,4 @@
-Proposal (needs approval, AGENTS.md §2): show the real reason a container commit failed.
+Proposal (needs approval, CONTRIBUTING.md §2): show the real reason a container commit failed.
 
 Podman writes image-copy progress ("Getting image source signatures", "Copying blob ...") to stderr before any
 error. The builder kept only the first 300 characters of stderr, so a failed commit was reported as

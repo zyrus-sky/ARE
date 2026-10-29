@@ -76,7 +76,7 @@ cd apps/canvas-engine && cargo test
 - [`implementation_plan.md`](implementation_plan.md): what is being built next
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): architecture decisions
 - [`docs/DESIGN.md`](docs/DESIGN.md): UI design rules
-- [`AGENTS.md`](AGENTS.md): rules for coding agents working on this repo (trust boundaries, approvals)
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): how to contribute (trust boundaries, what needs review, tests)
 - [`docs/ARE_architecture.md`](docs/ARE_architecture.md): the original specification
 
 ## Project structure

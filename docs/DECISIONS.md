@@ -80,7 +80,7 @@ should include the date, context, decision, and rationale.
 **Date:** 2026-09-30  
 **Context:** Resolving a paper (S1) needs network access to arXiv, Crossref, Semantic Scholar, Hugging Face and GitHub, and must finish in about a minute.  
 **Decision:** Resolution lives in the orchestrator process (not a sandbox tier), fetches only text/JSON/PDF with size caps and timeouts, parses Python with `ast` only, and never imports, installs or runs anything from a repository. Optional `GITHUB_TOKEN`, `HF_TOKEN`, `S2_API_KEY` are sent only to their own hosts. Repos are pinned to a commit SHA. Building and running a repo is deferred to the planned container tier (P2), which needs separate approval.  
-**Rationale:** Keeps the trust boundary where AGENTS.md puts it: untrusted code only ever runs inside a sandbox tier.  
+**Rationale:** Keeps the trust boundary where CONTRIBUTING.md puts it: untrusted code only ever runs inside a sandbox tier.  
 **Ref:** `services/intake/resolver.py`, `services/intake/repo_scan.py`
 
 ---
@@ -97,7 +97,7 @@ should include the date, context, decision, and rationale.
 ## DECISION-010: Container tier for paper blocks — internal network + allowlisting proxy (P2)
 
 **Date:** 2026-09-30  
-**Context:** Plan decision D2. Building a paper's repository needs its dependencies and weights from the internet, which AGENTS.md §2 forbids for sandbox tiers without explicit approval. The user approved the allowlist and asked for P2 to be applied directly (not only as a diff).  
+**Context:** Plan decision D2. Building a paper's repository needs its dependencies and weights from the internet, which CONTRIBUTING.md §2 forbids for sandbox tiers without explicit approval. The user approved the allowlist and asked for P2 to be applied directly (not only as a diff).  
 **Decision:** Docker-compatible engine (Docker Desktop here; Podman works through the same CLI). Build containers sit on an `--internal` network; a per-build proxy container is their only exit and enforces the allowlist in `services/sandbox/container/policy.py` (`BUILD_ALLOWLIST` + hosts named in the Readiness Report), rejecting IP literals, non-80/443 ports and hosts resolving to private/link-local addresses, and logging every request. Build containers drop all Linux capabilities. Images are produced by `docker commit` after the repo's dependencies install; repository Dockerfiles are not used (they would bypass the proxy). Automatic repairs only edit ARE's copy of the requirements or switch base images. Weights are downloaded inside the container without any tokens and scanned with a stdlib pickle-opcode scanner; a dangerous global blocks the image. Run containers have no network, a read-only root, no capabilities, run as `nobody` with resource limits and only `/in`/`/out` mounted. Builds are serialized.  
 **Rationale:** Enforcement comes from network topology, not from trusting pip or the repo to honour proxy settings: anything that ignores the proxy has no route, and external DNS does not resolve (verified by `tests/sandbox-security/test_container_tier.py`, including a malicious `setup.py` that tries to phone home).  
 **Residual risks:** container escapes via kernel bugs (gVisor/`runsc` is the hardening option on Linux); allowlisted hosts (e.g. GitHub, Hugging Face) can themselves host malicious content, which is why run-phase isolation does not rely on the build being clean.  

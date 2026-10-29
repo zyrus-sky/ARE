@@ -1,5 +1,5 @@
 """Container tier policy tests that need no Docker: run/build flags, proxy allowlist, pickle scanner,
-dependency repair rules and environment detection (implementation_plan.md §7, AGENTS.md §5)."""
+dependency repair rules and environment detection (implementation_plan.md §7, CONTRIBUTING.md §5)."""
 
 import io
 import os

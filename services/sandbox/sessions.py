@@ -1,7 +1,7 @@
 """ARE Sandbox Session Manager — E2B & Isolated Firecracker Execution Boundary.
 
 Implements Task 3.1 per ARE_build_tasklist.md:
-Boundary between agent-written R/Python code and the host system (see AGENTS.md §2).
+Boundary between agent-written R/Python code and the host system (see CONTRIBUTING.md §2).
 Enforces:
 1. Ephemeral sandboxed directories (zero persistent state between runs).
 2. Strict execution timeouts (prevents CPU/infinite loop hangs).

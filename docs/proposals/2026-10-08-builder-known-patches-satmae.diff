@@ -1,4 +1,4 @@
-Proposal (needs approval, AGENTS.md §2): known patches for installed dependencies; the first one lets SatMAE build.
+Proposal (needs approval, CONTRIBUTING.md §2): known patches for installed dependencies; the first one lets SatMAE build.
 
 SatMAE (sustainlab-group/SatMAE @0b210ac, docs/build_pilot_results.md round 2) installs its recorded environment, but
 its smoke import fails: timm==0.3.2 imports torch._six.container_abcs, which torch 1.9 removed. The MAE README (which

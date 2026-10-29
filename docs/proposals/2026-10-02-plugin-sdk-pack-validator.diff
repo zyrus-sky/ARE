@@ -1,4 +1,4 @@
-# Applied 2026-10-04 with the user's approval (AGENTS.md §2).
+# Applied 2026-10-04 with the user's approval (CONTRIBUTING.md §2).
 # Proposal: validate third-party domain packs before they are installed
 #
 # What: packages/plugin-sdk/validator.py gains validate_pack_folder(root) -> (ok, errors). The pack installer

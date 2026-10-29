@@ -1,4 +1,4 @@
-# Applied 2026-10-04 with the user's approval (AGENTS.md §2).
+# Applied 2026-10-04 with the user's approval (CONTRIBUTING.md §2).
 # Proposal: two fixes found by the first live R runtime build
 #
 # 1. policy.py: add rspm-sync.rstudio.com to R_BUILD_HOSTS. Posit Package Manager answers on p3m.dev and redirects

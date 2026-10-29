@@ -1,4 +1,4 @@
-# Applied 2026-10-04 with the user's approval (AGENTS.md §2).
+# Applied 2026-10-04 with the user's approval (CONTRIBUTING.md §2).
 # Proposal: R runtimes in the container builder
 #
 # What: services/sandbox/container/builder.py gains a separate build path for R runtimes (BuildRequest.language = "r",

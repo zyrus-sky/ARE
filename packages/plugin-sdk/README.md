@@ -3,7 +3,7 @@
 SDK for third-party developers to build ARE sector plugins.
 
 > **WARNING:** This package is part of the plugin trust boundary.
-> Do NOT modify without explicit human approval (see AGENTS.md §2).
+> Do NOT modify without explicit human approval (see CONTRIBUTING.md §2).
 
 ## Status
 

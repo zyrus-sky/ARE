@@ -1,4 +1,4 @@
-"""Container tier security tests against a real Docker engine (implementation_plan.md §7; AGENTS.md §5).
+"""Container tier security tests against a real Docker engine (implementation_plan.md §7; CONTRIBUTING.md §5).
 
 Skipped when no Docker engine is reachable or ARE_SKIP_CONTAINER_TESTS=1. The build tests need
 internet access to pypi.org through the allowlisting proxy.

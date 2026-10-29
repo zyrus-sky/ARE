@@ -4,7 +4,7 @@ This guide describes the app as it is in October 2026: what runs, where the code
 It replaces the v2 guide, which described an infinite Rust canvas and a LangGraph orchestrator as the core. Both
 are still in the repository, but nothing in the app uses them (see §7).
 
-- Rules for agents and contributors: `AGENTS.md` (trust boundaries, approvals).
+- Rules for contributors: `CONTRIBUTING.md` (trust boundaries, approvals).
 - Decisions and their reasons: `docs/DECISIONS.md` (DECISION-001 … 025).
 - Work in progress: `implementation_plan.md`.
 - UI rules: `docs/DESIGN.md`.
@@ -198,7 +198,7 @@ The similarity layout from v2, reconnected as a lens on the workspace (DECISION-
   `/download?format=md|html|docx`.
 - Stored in `data/reports/<id>/`.
 
-### 4.8 Sandbox: `services/sandbox/` (changes need approval, AGENTS.md §2)
+### 4.8 Sandbox: `services/sandbox/` (changes need approval, CONTRIBUTING.md §2)
 `container/` runs builds and tools in rootless Podman (preferred) or Docker (`ARE_CONTAINER_ENGINE`):
 - no network at run time;
 - read-only inputs;
@@ -225,7 +225,7 @@ Every pack tool, paper block and method from a paper runs here, never on the hos
 
 ## 6. Trust and safety
 
-- `AGENTS.md` is binding. Changes to `services/sandbox/` or `packages/plugin-sdk/` are proposed as a diff and wait
+- `CONTRIBUTING.md` is binding. Changes to `services/sandbox/` or `packages/plugin-sdk/` are proposed as a diff and wait
   for approval.
 - Mutating API calls need the `X-ARE-Client` header. Browsers send a CORS preflight for it, so other web pages
   cannot drive the local server.

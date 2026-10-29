@@ -1,4 +1,4 @@
-Proposal (needs approval: AGENTS.md §2, and decision D2 for the build allowlist): OpenMMLab's wheel index, so
+Proposal (needs approval: CONTRIBUTING.md §2, and decision D2 for the build allowlist): OpenMMLab's wheel index, so
 hls-foundation-os builds.
 
 hls-foundation-os (NASA-IMPACT @3b6d401, docs/build_pilot_results.md round 2) depends on mmsegmentation 0.x, which
