@@ -210,7 +210,6 @@ def test_api_round_trip(client, tmp_path):
 
 def test_api_mutations_need_client_header(client, tmp_path):
     assert client.post("/api/datasets/import", json={"kind": "file", "path": str(_csv(tmp_path))}).status_code == 403
-    assert client.post("/api/datasets/samples").status_code == 403
     r = client.post("/api/datasets/import", json={"kind": "file", "path": str(_csv(tmp_path))}, headers=H)
     assert r.status_code == 200 and r.json()["datasets"][0]["row_count"] == 4
     assert client.post("/api/datasets/import", json={"kind": "url", "url": "file:///etc/passwd"}, headers=H).status_code == 400

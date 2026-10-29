@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FlaskConical, Globe, Loader2, Plus, RefreshCw, Search } from 'lucide-react';
+import { Globe, Loader2, Plus, RefreshCw, Search } from 'lucide-react';
 import type { DatasetInfo } from '../../../../../packages/types/src/dataset';
-import { datasets as api, formatBytes, formatCount } from '../../lib/api';
+import { formatBytes, formatCount } from '../../lib/api';
 import { useDatasetStore } from '../../stores/DatasetStore';
 import { AddDataDialog } from './AddDataDialog';
 import { DatasetDetail } from './DatasetDetail';
@@ -19,7 +19,7 @@ interface Props {
 
 const KINDS = [
   { id: '', label: 'All' }, { id: 'upload', label: 'Uploads' }, { id: 'file', label: 'Files' }, { id: 'url', label: 'URLs' },
-  { id: 'database', label: 'Databases' }, { id: 'derived', label: 'Derived' }, { id: 'sample', label: 'Samples' },
+  { id: 'database', label: 'Databases' }, { id: 'derived', label: 'Derived' },
 ];
 
 /** Data page: every dataset in the backend catalog, how to add more, and what each one contains. */
@@ -30,8 +30,6 @@ export default function DataSourceManager({ onOpenInGrid, onOpenOnGlobe, initial
   const [selectedId, setSelectedId] = useState<string | null>(initialDatasetId ?? null);
   const [adding, setAdding] = useState(false);
   const [finding, setFinding] = useState(false);
-  const [sampleBusy, setSampleBusy] = useState(false);
-  const [sampleError, setSampleError] = useState<string | null>(null);
 
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -43,16 +41,6 @@ export default function DataSourceManager({ onOpenInGrid, onOpenOnGlobe, initial
   const selected = datasets.find(d => d.id === selectedId) ?? filtered[0] ?? null;
   const totalRows = datasets.reduce((n, d) => n + d.row_count, 0);
   const totalBytes = datasets.reduce((n, d) => n + d.size_bytes, 0);
-  const hasSamples = datasets.some(d => d.kind === 'sample');
-
-  const loadSamples = async () => {
-    setSampleBusy(true); setSampleError(null);
-    try {
-      const r = await api.loadSamples();
-      r.datasets.forEach(upsert);
-      if (r.datasets[0]) setSelectedId(r.datasets[0].id);
-    } catch (e) { setSampleError((e as Error).message); } finally { setSampleBusy(false); }
-  };
 
   const onImported = (added: DatasetInfo[]) => {
     added.forEach(upsert);
@@ -67,16 +55,11 @@ export default function DataSourceManager({ onOpenInGrid, onOpenOnGlobe, initial
           <button style={btn()} onClick={() => refresh()} disabled={loading} title="Reload the list" aria-label="Reload the list">
             {loading ? <Loader2 size={13} className="spin" /> : <RefreshCw size={13} />}
           </button>
-          {!hasSamples && (
-            <button style={btn('ghost', sampleBusy)} disabled={sampleBusy} onClick={loadSamples} title="Small illustrative tables shipped with ARE, tagged 'sample'">
-              {sampleBusy ? <Loader2 size={13} className="spin" /> : <FlaskConical size={13} />} Load sample data
-            </button>
-          )}
           <button style={btn()} onClick={() => setFinding(true)} title="Have agy find datasets on the web"><Globe size={13} /> Find online</button>
           <button style={btn('primary')} onClick={() => setAdding(true)}><Plus size={14} /> Add data</button>
         </>} />
 
-      {(error || sampleError) && <div style={{ ...errorBox, margin: '12px 20px 0' }}>{error ?? sampleError}</div>}
+      {error && <div style={{ ...errorBox, margin: '12px 20px 0' }}>{error}</div>}
 
       <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(280px, 340px) 1fr' }}>
         <div style={{ borderRight: '1px solid var(--line-strong)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -102,8 +85,8 @@ export default function DataSourceManager({ onOpenInGrid, onOpenOnGlobe, initial
           <div style={{ flex: 1, overflowY: 'auto' }}>
             {loaded && datasets.length === 0 && (
               <div style={{ padding: 24, fontSize: 12, color: MUTED, lineHeight: 1.6 }}>
-                No datasets yet. <b style={{ color: 'var(--text)' }}>Add data</b> to upload files or connect a folder, URL or database
-                {!hasSamples && <> — or <b style={{ color: 'var(--text)' }}>Load sample data</b> to try things out</>}.
+                No datasets yet. <b style={{ color: 'var(--text)' }}>Add data</b> to upload files or connect a folder, URL or database,
+                or <b style={{ color: 'var(--text)' }}>Find online</b>.
               </div>
             )}
             {loaded && datasets.length > 0 && filtered.length === 0 && <div style={{ padding: 24, fontSize: 12, color: MUTED }}>No dataset matches.</div>}

@@ -104,7 +104,6 @@ It also opens Activity.
 - `engine.py`: DuckDB connections and `parquet_source()`, the only way SQL reads a dataset.
 - `query.py`, `expr.py`: visual queries and calculated fields, compiled to SQL. The SQL is returned with every result.
 - `sheets.py`, `workbook_api.py`: sheets (a query plus a chart mark) and dashboards.
-- `samples.py`: the three sample datasets, labelled as samples.
 
 ### 4.2 Pipelines: `services/flow/`
 - `core.py`: `@node` registration, `NodeSpec`, `Port`, `Param`, `Artifact` (table, chart, report, text, json,
@@ -255,10 +254,10 @@ Everything in §3 and §4:
 ### Built but not connected
 | Code | What it is | State |
 |---|---|---|
-| `apps/canvas-engine/` (Rust/Wasm), `components/canvas-host/CanvasHost.tsx` | v2 infinite canvas | compiles and has tests; not mounted. React Flow is the canvas. |
+| `apps/canvas-engine/` (Rust/Wasm) | v2 infinite canvas | compiles and has tests; not mounted (its demo host, `CanvasHost.tsx`, was removed 2026-10-30). React Flow is the canvas. |
 | `services/orchestrator/graph/` | v2 LangGraph orchestrator | replaced by the Ask agent and the Canvas assistant; only `tests/test_agent_orchestrator.py` uses it |
 | `services/transcription/` | Whisper transcription, diarization, theme coding | has tests; no API or UI |
-| `services/superset/`, `components/superset/SupersetPanel.tsx` | Apache Superset embedding | the guest-token endpoint exists; the panel stays unmounted on purpose: it needs a running Superset server, and Dashboards cover the same ground |
+| `services/superset/` | Apache Superset embedding | the guest-token endpoint exists (503 unless `SUPERSET_BASE_URL` is set); the unmounted panel was removed 2026-10-30: Dashboards cover the same ground |
 | `services/embeddings/script_indexer.py` | semantic search over the older `script_library/` | `/api/scripts/*` endpoints, no UI; the command palette finds pack tools instead (by name, description and tags, from `/api/packs`) |
 
 ### Planned (see `implementation_plan.md`)

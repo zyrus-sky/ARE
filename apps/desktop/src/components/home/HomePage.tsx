@@ -5,7 +5,6 @@ import {
   ArrowRight, BarChart3, BookMarked, BookOpen, Box, ChevronRight, Database, GitBranch, Layers, Loader2, MessageSquare, Mic, Square, Upload, Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import { datasets as datasetsApi } from '../../lib/api';
 import { useDatasetStore } from '../../stores/DatasetStore';
 import type { AppPage } from '../nav/AppNavRail';
 import type { IncomingPipeline } from '../flow/FlowEditor';
@@ -50,7 +49,6 @@ export function HomePage({ sessionId, onSessionChange, onNavigate, onOpenItem, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mic, setMic] = useState<'idle' | 'recording' | 'transcribing'>('idle');
-  const [samplesBusy, setSamplesBusy] = useState(false);
   const [templates, setTemplates] = useState<TemplateSummary[] | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const lastStatus = useRef<string | null>(null);
@@ -109,13 +107,6 @@ export function HomePage({ sessionId, onSessionChange, onNavigate, onOpenItem, o
     } catch (err) { setError(`Microphone unavailable: ${(err as Error).message}`); }
   };
 
-  const loadSamples = async () => {
-    setSamplesBusy(true); setError(null);
-    try { await datasetsApi.loadSamples(); await refreshDatasets(); loadRecent(); }
-    catch (e) { setError((e as Error).message); }
-    finally { setSamplesBusy(false); }
-  };
-
   const noData = loaded && datasets.length === 0;
   const planHint = !llm ? '' : llm.can_plan
     ? `Planned with ${llm.llm.join(' → ')}; suggestions run without a model.`
@@ -165,10 +156,9 @@ export function HomePage({ sessionId, onSessionChange, onNavigate, onOpenItem, o
               <Database size={20} color="var(--text-3)" />
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 600 }}>No data yet</div>
-                <div style={{ color: 'var(--text-3)', marginTop: 2 }}>Import a file, folder, URL or database table, or load the four sample datasets to try things out.</div>
+                <div style={{ color: 'var(--text-3)', marginTop: 2 }}>Import a file, folder, URL or database table, or find data online.</div>
               </div>
               <button style={btn()} onClick={() => onNavigate('data_sources')}><Upload size={13} /> Add data</button>
-              <button style={btn()} onClick={loadSamples} disabled={samplesBusy}>{samplesBusy && <Loader2 size={13} className="spin" />} Load sample data</button>
             </div>
           )}
 

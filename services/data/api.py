@@ -21,7 +21,6 @@ from services.common.are_types import DatasetInfo, DatasetSource, QueryResult, Q
 from services.data import engine, ingest, query
 from services.data.catalog import Catalog
 from services.data.expr import quote_str
-from services.data.samples import load_samples
 
 router = APIRouter(tags=["datasets"])
 MAX_UPLOAD_BYTES = int(os.environ.get("ARE_MAX_UPLOAD_MB", "2048")) * 1024 * 1024
@@ -206,11 +205,6 @@ def refresh_dataset(dataset_id: str, database: str | None = None) -> DatasetInfo
         return ingest.refresh(get_catalog(), _dataset(dataset_id), database)
     except Exception as e:
         raise HTTPException(400, f"{str(e).splitlines()[0][:300]}") from e
-
-
-@router.post("/api/datasets/samples", dependencies=[Depends(require_client)])
-def add_samples() -> dict:
-    return {"datasets": load_samples(get_catalog())}
 
 
 # ─── read ─────────────────────────────────────────────────────────────────────

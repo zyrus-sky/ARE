@@ -90,7 +90,6 @@ export const datasets = {
   importSource: (req: ImportRequest) => api<ImportResult>('/api/datasets/import', { method: 'POST', body: json(req) }),
   inspect: (req: { path?: string; database?: string }) =>
     api<{ format?: string; sheets?: string[]; tables?: string[] }>('/api/datasets/inspect', { method: 'POST', body: json(req) }),
-  loadSamples: () => api<{ datasets: DatasetInfo[] }>('/api/datasets/samples', { method: 'POST' }),
   exportUrl: (id: string, format: 'csv' | 'parquet' | 'xlsx' | 'json') =>
     `${API_BASE}/api/datasets/${encodeURIComponent(id)}/export?format=${format}`,
 };
