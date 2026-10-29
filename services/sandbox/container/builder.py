@@ -38,6 +38,7 @@ TORCH_CPU_INDEX = "https://download.pytorch.org/whl/cpu"
 MAX_ATTEMPTS = 5
 MAX_SOURCE_BYTES = 300 * 1024 * 1024
 PIP_TIMEOUT_S = 1500
+FIND_LINKS_TIMEOUT_S = 90       # pip's socket timeout when an EnvOverride adds a wheel index (pip's default is 15)
 COMMIT_TIMEOUT_S = 1800
 _PIN_CONFLICT_RE = re.compile(r"No matching distribution found|Could not find a version that satisfies|"
                               r"ResolutionImpossible|conflicting dependencies")
@@ -381,6 +382,19 @@ def missing_system_libraries(failed_imports: dict[str, str]) -> list[str]:
     return sorted({lib for err in failed_imports.values() for lib in _MISSING_LIB_RE.findall(str(err))})
 
 
+# The X11/OpenGL libraries only opencv-python's GUI build loads. A package that imports cv2 (mmcv, under mmseg in
+# hls-foundation-os) fails with one of them and never names cv2 in its error.
+_OPENCV_GUI_LIBS = frozenset({"libGL.so.1", "libgthread-2.0.so.0", "libSM.so.6", "libICE.so.6", "libXext.so.6",
+                              "libXrender.so.1", "libX11.so.6", "libxcb.so.1"})
+
+
+def opencv_gui_failure(failed_imports: dict[str, str]) -> bool:
+    """An import failed on a library that opencv's GUI build needs: cv2 named in it, or one of its GUI libraries."""
+    return any(_MISSING_LIB_RE.search(str(e)) and ("cv2" in m or "cv2" in str(e)
+                                                   or _OPENCV_GUI_LIBS.intersection(_MISSING_LIB_RE.findall(str(e))))
+               for m, e in failed_imports.items())
+
+
 def r_status(text: str) -> dict[str, tuple[str, str]]:
     """{package: (status, detail)} from the "ARE-R ..." lines the R scripts print."""
     out: dict[str, tuple[str, str]] = {}
@@ -591,7 +605,8 @@ class ContainerBuilder:
         # environment reaches it, so nested installs also prefer CPU torch and honour our pins.
         pip_env = {} if gpu else {"PIP_EXTRA_INDEX_URL": TORCH_CPU_INDEX}
         if find_links:          # an extra wheel index from an EnvOverride, on an allowlisted host
-            pip_env = {**pip_env, "PIP_FIND_LINKS": find_links}
+            # OpenMMLab's index page is slow to answer: pip's 15 s read timeout gave up on it (hls-foundation-os)
+            pip_env = {**pip_env, "PIP_FIND_LINKS": find_links, "PIP_DEFAULT_TIMEOUT": str(FIND_LINKS_TIMEOUT_S)}
         if reqs and not self._write(container, REQS_PATH, reqs):
             return False, "could not write the requirements file into the build container"
         env_pins = list(env.constraints)
@@ -706,7 +721,7 @@ class ContainerBuilder:
 
     def _swap_opencv(self, container: str, failed: dict[str, str], result: BuildResult) -> bool:
         """cv2 failing on a missing GUI library: the headless build is the same module without X11/OpenGL."""
-        if not any(_MISSING_LIB_RE.search(str(e)) and ("cv2" in m or "cv2" in str(e)) for m, e in failed.items()):
+        if not opencv_gui_failure(failed):
             return False
         r = self.docker.exec(container, ["python", "-m", "pip", "list", "--format", "json"], timeout=120)
         try:

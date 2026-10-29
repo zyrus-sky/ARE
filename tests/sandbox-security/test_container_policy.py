@@ -182,6 +182,17 @@ def test_import_errors_name_libraries_and_installable_modules_only():
     assert missing_system_libraries({}) == [] and missing_python_modules({}, set()) == []
 
 
+def test_opencv_gui_library_errors_lead_to_the_headless_build():
+    from services.sandbox.container.builder import opencv_gui_failure
+    assert opencv_gui_failure({"cv2": "ImportError: libGL.so.1: cannot open shared object file"})
+    # hls-foundation-os: mmseg imports mmcv, which imports cv2; the error names only the library
+    assert opencv_gui_failure({"mmseg": "ImportError: libGL.so.1: cannot open shared object file: No such file or directory"})
+    assert opencv_gui_failure({"pkg": "ImportError: libgthread-2.0.so.0: cannot open shared object file"})
+    assert not opencv_gui_failure({"rasterio": "ImportError: libexpat.so.1: cannot open shared object file"})
+    assert not opencv_gui_failure({"mmseg": "ModuleNotFoundError: No module named 'mmcv'"})
+    assert not opencv_gui_failure({})
+
+
 def test_known_patches_match_only_their_own_error():
     err = {"timm": "ImportError: cannot import name 'container_abcs' from 'torch._six' (/usr/local/lib/python3.8/site-packages/torch/_six.py)"}
     assert [p["id"] for p in known_patches_for(err)] == ["timm-0.3-torch-six"]
@@ -353,6 +364,32 @@ def test_openmmlab_rebuild_only_for_mmcv_and_only_through_an_allowlisted_index()
     assert not needs_openmmlab({"timm": "ImportError"}, "Successfully installed mmcv-full-1.7.1")
     assert policy.host_allowed(urlparse(OPENMMLAB_CPU.find_links).hostname, policy.BUILD_ALLOWLIST)
     assert not policy.host_allowed("evil-openmmlab.com", policy.BUILD_ALLOWLIST)
+
+
+def test_an_extra_wheel_index_gets_a_longer_pip_timeout():
+    from types import SimpleNamespace
+
+    from services.sandbox.container.builder import FIND_LINKS_TIMEOUT_S, OPENMMLAB_CPU, ContainerBuilder
+
+    class Docker:
+        def __init__(self):
+            self.envs = []
+
+        def __call__(self, args, timeout=None, input_text=None):
+            return SimpleNamespace(ok=True, out="", err="")
+
+        def exec(self, container, cmd, timeout=None, env=None, **kw):
+            self.envs.append(env)
+            return SimpleNamespace(ok=True, out="", err="", timed_out=False)
+    docker = Docker()
+    b = ContainerBuilder(docker=docker, fetch_bytes=lambda url: b"")
+    env = EnvSpec(kind="package", installable=True)
+    assert b._install("c", env, [], gpu=False, find_links=OPENMMLAB_CPU.find_links)[0]
+    assert docker.envs[-1]["PIP_FIND_LINKS"] == OPENMMLAB_CPU.find_links
+    assert docker.envs[-1]["PIP_DEFAULT_TIMEOUT"] == str(FIND_LINKS_TIMEOUT_S)
+    docker.envs.clear()
+    assert b._install("c", env, [], gpu=False)[0]
+    assert all("PIP_DEFAULT_TIMEOUT" not in (e or {}) for e in docker.envs)       # only for the extra index
 
 
 def test_override_replaces_only_its_own_pins():
