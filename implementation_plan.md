@@ -910,11 +910,18 @@ P5 starts with slices 1–4 (no new packages); the lens packages are confirmed b
 - **P5** slices 1–5 done: the object store (SQLite), actions by type matching with connectors, the Investigate page,
   and the Globe (MapLibre GL + deck.gl, OpenFreeMap tiles), Scan (NiiVue) and Molecule (Mol*) lenses. Slice 6 (the
   three demos): demo 1 runs as far as satellite previews feeding image blocks (Sentinel-2 at 10 m is too coarse for
-  tree-crown blocks; NDVI over a site needs rasterio, not installed); demo 2: an uploaded CT is offered
+  tree-crown blocks), and since 2026-10-30 NDVI and its change over the site (below); demo 2: an uploaded CT is offered
   TotalSegmentator and the other Volume tools (not yet run on a real CT; the check used a synthetic volume); demo 3 needs the product-sourcing plugin (F6 step 3).
 - **P6** done: signed bundles, a GitHub-backed index you create (e.g. github.com/zyrus-sky/are-blocks), installs that
   rebuild and verify here. Blocks wrapped before builds were recorded take their weight sources from the paper's
   intake, which can list more weights than the original build used.
 - **F6** step 1 done: STAC scene search (Earth Search) with previews, as Canvas nodes and an object connector.
-  Next: rasterio (needs approval) for band maths over a site; dcm2niix as a pack runtime; the sourcing plugin.
+  Step 1 band maths (2026-10-30, rasterio approved): **Index over a site** and **Change over a site** (NDVI, NDWI,
+  NDMI, NBR) read only the site's window of each Sentinel-2 band over HTTPS, mask clouds with the scene
+  classification, and give a time series or a before/after comparison (mean change, share and hectares fallen or
+  risen) with GeoTIFFs; also Site connectors. Live on the Tapajós (−3.47, −55.03), Aug–Sep 2026: NDVI 0.79–0.86 on
+  clear scenes; 0.86 → 0.81, 0.76 ha fell by more than 0.1. Some scenes' files are already harmonised although the
+  catalogue lists the −0.1 offset; the node detects this per scene from the stored values and says so in its log.
+  Landsat band files are requester-pays, so band maths is Sentinel-2 only.
+  Next: showing the rasters on the Globe lens (before/after); dcm2niix as a pack runtime; the sourcing plugin.
 - **§21.11:** both proposals applied; the live builds found two bugs in them, fixed (286b1e7).

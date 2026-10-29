@@ -25,9 +25,8 @@ FILES = ROOT / "files"
 TRUST_ORDER = ["reproduced", "example", "tested", "smoke", "untested", "unverified", "failed"]
 # Connectors: nodes that fetch data for an object from its plain properties ({node param: object property}); offered
 # when the object has every property marked required (here: where it is)
-CONNECTORS: dict[str, dict] = {
-    "stac_search": {"fills": {"lat": "lat", "lon": "lon", "start": "start", "end": "end"}, "required": ("lat", "lon")},
-}
+_WHERE = {"fills": {"lat": "lat", "lon": "lon", "start": "start", "end": "end"}, "required": ("lat", "lon")}
+CONNECTORS: dict[str, dict] = {"stac_search": _WHERE, "eo_index": _WHERE, "eo_change": _WHERE}
 _active: set[str] = set()
 _lock = threading.Lock()
 
@@ -85,8 +84,10 @@ def actions_for(obj: dict, nodes: list | None = None, converters: list[dict] | N
                         "outputs": [{"id": p.id, "label": p.label, "type": p.type, "data_type": p.data_type} for p in spec.outputs]})
     out += _connectors_for(obj)
     rank = {t: k for k, t in enumerate(TRUST_ORDER)}
-    # connectors first (they bring data in), then blocks and tools, best trusted first
-    return sorted(out, key=lambda a: (0 if a.get("kind") == "connector" else 1, rank.get(a["trust"], len(rank)), a["label"].lower()))
+    # connectors first (they bring data in) in their own order, then blocks and tools, best trusted first
+    order = list(CONNECTORS)
+    return sorted(out, key=lambda a: (0, order.index(a["node"]), "") if a.get("kind") == "connector"
+                  else (1, rank.get(a["trust"], len(rank)), a["label"].lower()))
 
 
 def _connectors_for(obj: dict) -> list[dict]:
