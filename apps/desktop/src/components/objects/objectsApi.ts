@@ -28,6 +28,13 @@ export interface ObjTypeDef {
 }
 export interface HistoryEntry { name: string; type: string | null; value: unknown; provenance: Provenance; at: string }
 
+/** An index or change GeoTIFF of an object, coloured for the Globe lens (/api/objects/{id}/rasters). */
+export interface ObjRaster {
+  property: string; name: string; role: 'index' | 'before' | 'after' | 'change'; index: string;
+  scene: string | null; datetime: string | null; corners: [number, number][]; width: number; height: number;
+  mean: number | null; clear: number; legend: { min: number; max: number; stops: string[] };
+}
+
 /** Data types whose values are folders of files (packages/types/src/data.ts). */
 export const FILE_TYPES = ['Image2D', 'Volume', 'LabelMap', 'Raster', 'Geometry', 'Sequence', 'Structure', 'Audio', 'Document'];
 export const PLAIN_TYPES = ['string', 'number', 'boolean', 'date', 'url'];
@@ -54,6 +61,9 @@ export const objectsApi = {
   files: (id: string, prop: string) => api<{ name: string; bytes: number }[]>(`/api/objects/${enc(id)}/files/${enc(prop)}`),
   fileUrl: (id: string, prop: string, name: string) =>
     `${API_BASE}/api/objects/${enc(id)}/files/${enc(prop)}/${name.split('/').map(enc).join('/')}`,
+  rasters: (id: string) => api<ObjRaster[]>(`/api/objects/${enc(id)}/rasters`),
+  rasterUrl: (id: string, prop: string, name: string) =>
+    `${API_BASE}/api/objects/${enc(id)}/raster/${enc(prop)}/${name.split('/').map(enc).join('/')}`,
   fromFolder: (body: { folder: string; type: string; label: string; property: string; data_type: string; object_id?: string }) =>
     api<ResearchObj>('/api/objects/from-folder', json(body)),
 };

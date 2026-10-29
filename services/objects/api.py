@@ -185,6 +185,45 @@ def file(oid: str, prop: str, name: str):
     return FileResponse(f, filename=f.name)
 
 
+# ─── rasters on the globe (Index / Change over a site) ────────────────────────
+
+def _raster(oid: str, prop: str, name: str) -> Path:
+    folder = _folder(oid, prop)
+    f = (folder / name).resolve()
+    if folder not in f.parents or not f.is_file() or f.suffix.lower() not in (".tif", ".tiff"):
+        raise HTTPException(404, "raster not found")
+    return f
+
+
+@router.get("/{oid}/rasters")
+def rasters(oid: str) -> list[dict]:
+    """Every GeoTIFF kept in the object's Raster properties, described for the Globe lens; newest property first."""
+    from services.objects import rasters as R
+    o = _obj(oid)
+    props = sorted(((n, p) for n, p in o["properties"].items() if p.get("type") == "Raster"),
+                   key=lambda np_: (np_[1].get("provenance") or {}).get("at") or "", reverse=True)
+    out = []
+    for name, _ in props:
+        try:
+            folder = _folder(oid, name)
+        except HTTPException:
+            continue
+        for f in sorted(folder.rglob("*.tif"))[:200]:
+            try:
+                out.append({"property": name, "name": str(f.relative_to(folder)).replace("\\", "/"), **R.describe(f)})
+            except Exception:              # not a readable GeoTIFF: left out
+                continue
+    return out
+
+
+@router.get("/{oid}/raster/{prop}/{name:path}")
+def raster_png(oid: str, prop: str, name: str):
+    from fastapi.responses import Response
+
+    from services.objects import rasters as R
+    return Response(R.render_png(_raster(oid, prop, name)), media_type="image/png")
+
+
 # ─── objects from what is already in ARE ──────────────────────────────────────
 
 class FromDataset(BaseModel):

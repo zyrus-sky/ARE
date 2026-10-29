@@ -205,12 +205,14 @@ def read_index(row: dict, index: str, radius_m: float, lat: float | None = None,
             "notes": notes}
 
 
-def write_raster(path: Path, r: dict) -> None:
+def write_raster(path: Path, r: dict, **tags: str) -> None:
+    """A float32 GeoTIFF, NaN where masked; ``tags`` (role, index, scene, datetime) tell lenses what it shows."""
     import rasterio
     arr = r["array"]
     with rasterio.open(path, "w", driver="GTiff", width=arr.shape[1], height=arr.shape[0], count=1, dtype="float32",
                        crs=r["crs"], transform=r["transform"], nodata=float("nan"), compress="deflate") as dst:
         dst.write(arr, 1)
+        dst.update_tags(**{f"ARE_{k.upper()}": str(v) for k, v in tags.items()})
 
 
 def _stats(arr) -> dict:
@@ -320,7 +322,7 @@ def eo_index(ctx: Ctx, inputs, p):
         r = _read(ctx, row, index, radius, p)
         if r is not None and r["clear"] >= min_clear:
             name = _file_name(row["scene"], f"_{index}.tif")
-            write_raster(folder / name, r)
+            write_raster(folder / name, r, role="index", index=index, scene=row["scene"], datetime=row["datetime"])
             rec.update(clear_share=round(r["clear"], 3), **_stats(r["array"]), raster=name)
         else:
             rec.update(clear_share=round(r["clear"], 3) if r else None, **_stats(None), raster=None)
@@ -383,9 +385,10 @@ def eo_change(ctx: Ctx, inputs, p):
            "rose_ha": round(rose * ha, 2), "pixels_compared": n, "threshold": threshold}
     folder = ctx.out_dir / "rasters"
     folder.mkdir(parents=True, exist_ok=True)
-    write_raster(folder / f"before_{index}.tif", b)
-    write_raster(folder / f"after_{index}.tif", a)
-    write_raster(folder / f"change_{index}.tif", {**a, "array": diff.astype("float32")})
+    write_raster(folder / f"before_{index}.tif", b, role="before", index=index, scene=row_b["scene"], datetime=row_b["datetime"])
+    write_raster(folder / f"after_{index}.tif", a, role="after", index=index, scene=row_a["scene"], datetime=row_a["datetime"])
+    write_raster(folder / f"change_{index}.tif", {**a, "array": diff.astype("float32")}, role="change", index=index,
+                 scene=f"{row_b['scene']} → {row_a['scene']}", datetime=f"{row_b['datetime']} → {row_a['datetime']}")
     ctx.log(f"{INDICES[index][0]}: mean {rec['before_mean']} → {rec['after_mean']} between {rec['before_date'][:10]} and "
             f"{rec['after_date'][:10]}; fell by more than {threshold:g} over {rec['fell_ha']} ha, rose over {rec['rose_ha']} ha")
     return {"out": ctx.write_df(pd.DataFrame([rec])), "rasters": ctx.files_artifact(folder, "Raster")}

@@ -923,5 +923,8 @@ P5 starts with slices 1–4 (no new packages); the lens packages are confirmed b
   clear scenes; 0.86 → 0.81, 0.76 ha fell by more than 0.1. Some scenes' files are already harmonised although the
   catalogue lists the −0.1 offset; the node detects this per scene from the stored values and says so in its log.
   Landsat band files are requester-pays, so band maths is Sentinel-2 only.
-  Next: showing the rasters on the Globe lens (before/after); dcm2niix as a pack runtime; the sourcing plugin.
+  The Globe lens drapes them over the site (2026-10-30): Before / After / Change, or a date of an index series, on
+  fixed colour scales with a legend (`services/objects/rasters.py`, `/api/objects/{id}/rasters`). Demo 1 now runs
+  site → Sentinel-2 → change → globe; the canopy paper block on the scenes is still to add.
+  Next: dcm2niix as a pack runtime; the sourcing plugin.
 - **§21.11:** both proposals applied; the live builds found two bugs in them, fixed (286b1e7).

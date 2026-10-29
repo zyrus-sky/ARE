@@ -188,3 +188,40 @@ def test_files_can_be_added_to_an_existing_object(world):
                                                        "data_type": "LabelMap"}, headers=H).json()
     assert got["id"] == s["id"] and got["properties"]["masks"]["type"] == "LabelMap" and got["properties"]["masks"]["versions"] == 2
     assert c.get(f"/api/objects/{s['id']}/files/masks").json() == [{"name": "mask.nii", "bytes": 1}]
+
+
+def test_change_rasters_are_described_and_coloured_for_the_globe(world, monkeypatch):
+    import io
+
+    import numpy as np
+    from PIL import Image
+    from rasterio.transform import from_origin
+
+    from services.flow.nodes_eo import write_raster
+    from services.objects import api
+    st, *_ = world
+    app = FastAPI()
+    app.include_router(api.router)
+    c = TestClient(app)
+    s = st.create("Site", "Tapajos", {"lat": -3.47, "lon": -55.03})
+    monkeypatch.setattr(api, "ROOT", world[3] / "objects")                  # where the API serves an object's files from
+    folder = api.ROOT / "files" / s["id"] / "run1" / "rasters"
+    folder.mkdir(parents=True)
+    arr = np.full((4, 4), 0.8, dtype="float32")
+    arr[0, 0] = np.nan                                       # a masked pixel
+    r = {"array": arr, "crs": "EPSG:32721", "transform": from_origin(683000, 9616000, 10, 10)}
+    write_raster(folder / "before_ndvi.tif", r, role="before", index="ndvi", scene="S2B_1", datetime="2026-08-03T14:03:28Z")
+    write_raster(folder / "change_ndvi.tif", {**r, "array": arr - 1.2}, role="change", index="ndvi", scene="S2B_1 → S2B_2",
+                 datetime="2026-08-03 → 2026-09-22")
+    st.set_property(s["id"], "change rasters", str(folder), provenance("block_run", source="eo_change"), "Raster")
+    got = {x["name"]: x for x in c.get(f"/api/objects/{s['id']}/rasters").json()}
+    b, ch = got["before_ndvi.tif"], got["change_ndvi.tif"]
+    assert b["role"] == "before" and b["datetime"].startswith("2026-08-03") and b["legend"]["min"] == 0.0 and b["clear"] == 0.938
+    assert ch["role"] == "change" and ch["legend"]["min"] == -0.5 and ch["mean"] == -0.4
+    (tl_lon, tl_lat), _, (br_lon, br_lat), _ = b["corners"]
+    assert -55.5 < tl_lon < br_lon < -55.2 and -3.6 < br_lat < tl_lat < -3.3            # UTM 21S corners, in the Tapajos
+    png = c.get(f"/api/objects/{s['id']}/raster/{'change rasters'}/before_ndvi.tif")
+    img = np.asarray(Image.open(io.BytesIO(png.content)))
+    assert png.headers["content-type"] == "image/png" and img.shape == (4, 4, 4)
+    assert img[0, 0, 3] == 0 and img[1, 1, 3] == 255 and img[1, 1, 1] > img[1, 1, 0]   # masked clear; 0.8 is green
+    assert c.get(f"/api/objects/{s['id']}/raster/{'change rasters'}/../../../objects.db").status_code in (400, 404)
